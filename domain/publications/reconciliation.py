@@ -414,14 +414,14 @@ def _dissolutions(
     kept = {p for p, n in members_per_publication.items() if publication_sizes.get(p, n) > n}
     dissolved: list[DissolvedPublication] = []
     for publication_id in sorted(members_per_publication.keys() - award.awarded - kept):
-        anchor = min(
+        first = min(
             (m for m in admitted if m.publication_id == publication_id),
             key=lambda m: m.source_record_id,
             default=None,
         )
-        if anchor is None:
+        if first is None:
             continue
-        successor = award.target_of_source_record.get(anchor.source_record_id)
+        successor = award.target_of_source_record.get(first.source_record_id)
         if successor is not None and successor != publication_id:
             dissolved.append(DissolvedPublication(publication_id, successor))
     return tuple(dissolved)
