@@ -150,14 +150,12 @@ class TestStructuresFacets:
 
     def test_signals_closed_tutelles(self, sa_sync_conn):
         conn = sa_sync_conn
-        closed = insert_structure(conn, "UNIV-C", acronym="UC", structure_type="universite")
+        closed = insert_structure(
+            conn, "UNIV-C", acronym="UC", structure_type="universite", end_date="2020-12-31"
+        )
         open_ = insert_structure(conn, "UNIV-O", acronym="UO", structure_type="universite")
         insert_tutelle(conn, closed, child_id=insert_structure(conn, "LAB-C"))
         insert_tutelle(conn, open_, child_id=insert_structure(conn, "LAB-O"))
-        conn.execute(
-            text("UPDATE structures SET end_date = current_date - 1 WHERE id = :id"),
-            {"id": closed},
-        )
 
         facets = StructuresQueries(conn).structures_facets(filters=StructureFilters())
         labels = {o.value: o.label for o in facets.tutelles}

@@ -58,6 +58,30 @@ def structure_option_label(structure: str = "s") -> str:
     )
 
 
+EFFECTIVE_HR_PERIODS = """(
+    SELECT * FROM (
+        SELECT hp.id, hp.person_id, hp.unit_label, hp.structure_id, hp.start_date,
+               least(hp.end_date, s.end_date) AS end_date
+        FROM hr_periods hp
+        LEFT JOIN structures s ON s.id = hp.structure_id
+        UNION ALL
+        SELECT hp.id, hp.person_id, hp.unit_label, h.heir_id,
+               greatest(hp.start_date, closed.end_date + 1),
+               least(hp.end_date, heir.end_date)
+        FROM hr_periods hp
+        JOIN structure_heirs h ON h.structure_id = hp.structure_id
+        LEFT JOIN structure_heirs previous
+          ON previous.structure_id = h.structure_id AND previous.depth = h.depth - 1
+        JOIN structures closed ON closed.id = coalesce(previous.heir_id, h.structure_id)
+        JOIN structures heir ON heir.id = h.heir_id
+        WHERE closed.end_date IS NOT NULL
+    ) segment
+    WHERE segment.start_date IS NULL OR segment.end_date IS NULL
+       OR segment.start_date <= segment.end_date
+)"""
+"""Périodes de présence lues à travers les filiations, aux colonnes de `hr_periods`. Une période s'arrête à la fermeture de sa structure. Sa suite désigne les héritières successives (`structure_heirs`)."""
+
+
 def current_hr_period(period: str = "hp") -> str:
     """Renvoie la condition vraie quand la période de présence aliasée `period` couvre la date du jour. Une date absente est une borne ouverte."""
     return (
@@ -70,7 +94,7 @@ def current_unit(person: str = "p") -> str:
     """Renvoie la sous-requête du libellé de l'unité actuelle de la personne aliasée `person`, qui sert à départager des homonymes : structure reconnue d'abord, à défaut libellé de l'unité."""
     return f"""(
         SELECT coalesce(cu_s.acronym, cu_s.name, cu_hp.unit_label)
-        FROM hr_periods cu_hp
+        FROM {EFFECTIVE_HR_PERIODS} cu_hp
         LEFT JOIN structures cu_s ON cu_s.id = cu_hp.structure_id
         WHERE cu_hp.person_id = {person}.id AND {current_hr_period("cu_hp")}
         ORDER BY cu_hp.structure_id IS NULL, cu_hp.start_date DESC NULLS LAST, cu_hp.unit_label
@@ -82,7 +106,7 @@ def current_laboratory_label(person: str = "p") -> str:
     """Renvoie la sous-requête du premier libellé, dans l'ordre alphabétique, des structures des périodes actuelles de la personne aliasée `person`. Sert au tri."""
     return f"""(
         SELECT min(coalesce(cl_s.acronym, cl_s.name))
-        FROM hr_periods cl_hp
+        FROM {EFFECTIVE_HR_PERIODS} cl_hp
         JOIN structures cl_s ON cl_s.id = cl_hp.structure_id
         WHERE cl_hp.person_id = {person}.id AND {current_hr_period("cl_hp")}
     )"""

@@ -27,7 +27,11 @@ from infrastructure.read_models.publications.models import (
     OTHER_DOI_AGENCY,
     SOURCE_FILTER_VALUES,
 )
-from infrastructure.read_models.sql_fragments import current_hr_period, current_laboratory_label
+from infrastructure.read_models.sql_fragments import (
+    EFFECTIVE_HR_PERIODS,
+    current_hr_period,
+    current_laboratory_label,
+)
 from infrastructure.sql_fragments import (
     has_author_position,
     has_author_role,
@@ -574,7 +578,7 @@ def person_laboratory_clause(structure_ids: list[int]) -> WhereClause | None:
         return None
     return WhereClause(
         f"""EXISTS (
-            SELECT 1 FROM hr_periods lab_hp
+            SELECT 1 FROM {EFFECTIVE_HR_PERIODS} lab_hp
             WHERE lab_hp.person_id = p.id
               AND lab_hp.structure_id = ANY(:flt_laboratories)
               AND {current_hr_period("lab_hp")}
@@ -617,7 +621,7 @@ def person_in_lab_clause(lab_id: int | None) -> WhereClause | None:
         return None
     return WhereClause(
         f"""(EXISTS (
-            SELECT 1 FROM hr_periods in_lab_hp
+            SELECT 1 FROM {EFFECTIVE_HR_PERIODS} in_lab_hp
             WHERE in_lab_hp.person_id = p.id AND in_lab_hp.structure_id = :flt_person_lab_id
         ) OR EXISTS (
             SELECT 1 FROM contributions a

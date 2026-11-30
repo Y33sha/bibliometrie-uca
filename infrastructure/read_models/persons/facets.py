@@ -24,7 +24,7 @@ from infrastructure.read_models.persons.models import (
     PersonFilters,
     PersonsFacetsResponse,
 )
-from infrastructure.read_models.sql_fragments import current_hr_period
+from infrastructure.read_models.sql_fragments import EFFECTIVE_HR_PERIODS, current_hr_period
 
 _BASE_FROM = "persons p LEFT JOIN hr_records prh ON prh.person_id = p.id"
 
@@ -86,7 +86,7 @@ class PersonFacetQueries:
             text(f"""
                 SELECT s.id, coalesce(s.acronym, s.name) AS label, COUNT(DISTINCT p.id) AS n
                 FROM {_BASE_FROM}
-                JOIN hr_periods hp ON hp.person_id = p.id AND {current_hr_period("hp")}
+                JOIN {EFFECTIVE_HR_PERIODS} hp ON hp.person_id = p.id AND {current_hr_period("hp")}
                 JOIN structures s ON s.id = hp.structure_id
                 WHERE {where_sql}
                 GROUP BY s.id, label ORDER BY n DESC, label

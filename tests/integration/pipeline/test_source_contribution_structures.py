@@ -17,6 +17,7 @@ from tests.integration.helpers.sources import (
     insert_source_record,
 )
 from tests.integration.helpers.structures import (
+    insert_filiation,
     insert_persons_perimeter,
     insert_structure,
     insert_structure_name_form,
@@ -275,13 +276,7 @@ def _set_dates(conn, table: str, row_id: int, start: str | None, end: str | None
 
 def _merge(conn, origins: list[int], successor: int, effective: str) -> None:
     for origin in origins:
-        conn.execute(
-            text("""
-                INSERT INTO structure_filiations (origin_id, successor_id, filiation_type, effective_date)
-                VALUES (:o, :s, 'merger', :d)
-            """),
-            {"o": origin, "s": successor, "d": effective},
-        )
+        insert_filiation(conn, origin, successor, "merger", effective)
 
 
 def test_tutelle_datee(sa_sync_conn):
