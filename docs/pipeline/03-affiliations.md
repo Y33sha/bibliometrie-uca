@@ -1,8 +1,8 @@
-# Périmètre
+# Affiliations
 
 *À jour le 2026-11-30.*
 
-Un [périmètre](../donnees/02-entites.md#structures-et-périmètres) est un ensemble de structures. Le pipeline décide quelles contributions sources, contributions et publications relèvent du périmètre. L'appartenance au périmètre décide aussi de la création et de la suppression des publications et des personnes.
+La phase `affiliations` relie les contributions sources aux structures, et décide quelles contributions sources entrent dans le [périmètre](../donnees/02-entites.md#structures-et-périmètres), l'ensemble des structures étudiées. L'appartenance au périmètre décide aussi de la création et de la suppression des publications et des personnes.
 
 ## Indices de périmètre
 

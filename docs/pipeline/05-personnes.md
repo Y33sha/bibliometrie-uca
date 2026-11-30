@@ -23,7 +23,7 @@ Seule une contribution du périmètre est attribuée par le nom. Une contributio
 
 ## Arbitrage des identifiants
 
-Un identifiant est parfois placé sur un autre auteur que son titulaire. Une valeur d'identifiant contenue dans des contributions sources sous plusieurs noms va au nom majoritaire. Les autres contributions sources la neutralisent : elle n'y désigne aucune personne et n'y apporte aucun indice de [périmètre](03-perimetre.md).
+Un identifiant est parfois placé sur un autre auteur que son titulaire. Une valeur d'identifiant contenue dans des contributions sources sous plusieurs noms va au nom majoritaire. Les autres contributions sources la neutralisent : elle n'y désigne aucune personne et n'y apporte aucun indice de [périmètre](03-affiliations.md).
 
 ## Redécision
 

@@ -6,8 +6,8 @@ Le pipeline moissonne les sources, normalise leurs données, puis en déduit les
 
 Le [déroulement du pipeline](deroulement.html) montre le circuit des données, des sources aux personnes. Chaque tâche de la page renvoie à son code.
 
-- [Moissonnage](02-moissonnage.md) : retrouver tous les documents du périmètre, quand chaque source déclare ses propres affiliations.
-- [Périmètre](03-perimetre.md) : décider quelles contributions relèvent des structures étudiées.
+- [Moissonnage](02-moissonnage.md) : interroger les sources pour retrouver tous les documents du périmètre.
+- [Affiliations](03-affiliations.md) : relier les contributions aux structures, et décider quelles contributions entrent dans le périmètre.
 - [Publications](04-publications.md) : reconnaître le même document d'une source à l'autre.
 - [Personnes](05-personnes.md) : aligner les auteurs d'une publication d'une source à l'autre, puis attribuer chaque contribution à une personne.
 

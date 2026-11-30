@@ -42,7 +42,7 @@ nav = [
   { "Pipeline" = [
     "pipeline/01-vue-d-ensemble.md",
     "pipeline/02-moissonnage.md",
-    "pipeline/03-perimetre.md",
+    "pipeline/03-affiliations.md",
     "pipeline/04-publications.md",
     "pipeline/05-personnes.md",
   ] },

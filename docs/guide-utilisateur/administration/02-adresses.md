@@ -2,7 +2,7 @@
 
 ## Affiliations `/admin/addresses`
 
-La [phase `affiliations`](../../pipeline/03-perimetre.md) du pipeline rattache chaque adresse aux structures reconnues par leurs formes de nom. La page permet de confirmer ou de rejeter chaque rattachement, un par un ou par lot. Le bouton « Qualité de la détection » liste les rattachements créés ou rejetés à la main ([contrôle des affiliations](04-workflow.md#contrôle-des-affiliations)).
+La [phase `affiliations`](../../pipeline/03-affiliations.md) du pipeline rattache chaque adresse aux structures reconnues par leurs formes de nom. La page permet de confirmer ou de rejeter chaque rattachement, un par un ou par lot. Le bouton « Qualité de la détection » liste les rattachements créés ou rejetés à la main ([contrôle des affiliations](04-workflow.md#contrôle-des-affiliations)).
 
 ![Affiliations des adresses](../../img/screenshots/admin_addresses.png)
 

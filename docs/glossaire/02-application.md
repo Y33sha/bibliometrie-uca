@@ -87,7 +87,7 @@ Classement des sources, de celle qui fait foi à celle qui sert en dernier recou
 Intervalle pendant lequel une personne appartient à une unité, d'après le [SI RH](#si-rh). Une publication parue pendant cette période relève du périmètre par l'identifiant du chercheur.
 
 ## Périmètre
-Ensemble des structures étudiées : quelques structures racines, comme une université, et les structures qui en dépendent, comme ses laboratoires et leurs équipes. Le périmètre décide quels documents moissonner, quelles contributions comptent, et pour quels auteurs créer une personne. Voir [Périmètre](../pipeline/03-perimetre.md).
+Ensemble des structures étudiées : quelques structures racines, comme une université, et les structures qui en dépendent, comme ses laboratoires et leurs équipes. Le périmètre décide quels documents moissonner, quelles contributions comptent, et pour quels auteurs créer une personne. Voir [Affiliations](../pipeline/03-affiliations.md).
 
 ## Personne
 Chercheur identifié à travers les sources. Une personne réunit toutes les contributions d'une même personne réelle. L'interface parle de « chercheurs ». Seuls les auteurs liés au périmètre ont une personne : contribution du périmètre, présence dans le [SI RH](#si-rh) ou décision de l'administration.

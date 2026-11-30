@@ -20,7 +20,7 @@ Chaque partition aboutit à une seule publication :
 - **rattachement** : la partition contient une publication existante ;
 - **fusion** : la partition réunit plusieurs publications existantes, et une seule est conservée ;
 - **scission** : une publication existante est à cheval sur plusieurs partitions ; elle reste sur l'une d'elles, et une publication est créée pour chacune des autres ;
-- **création** : la partition ne contient aucune publication, et au moins un de ses enregistrements sources est dans le [périmètre](03-perimetre.md) ;
+- **création** : la partition ne contient aucune publication, et au moins un de ses enregistrements sources est dans le [périmètre](03-affiliations.md) ;
 - **sans suite** : à défaut, les enregistrements sources de la partition restent sans publication.
 
 *Chaque sommet du graphe est un enregistrement source. Une arête pleine relie deux enregistrements sources qui partagent une clé de confirmation. Une ligne en pointillés rattache un enregistrement source à sa publication (boîtes).*

@@ -176,7 +176,7 @@ NODES: list[Node] = [
         "num": "3",
         "title": "Affiliations",
         "role": "Relie les contributions sources aux structures, et décide lesquelles entrent dans le périmètre.",
-        "doc": "03-perimetre.md",
+        "doc": "03-affiliations.md",
         "steps": [
             step(
                 "s3-1",
@@ -272,7 +272,7 @@ NODES: list[Node] = [
         "num": None,
         "title": "Finalisation",
         "role": "Purge les publications et les référentiels vides, puis recalcule les données dérivées et les compteurs.",
-        "doc": "03-perimetre.md#créations-et-suppressions",
+        "doc": "03-affiliations.md#créations-et-suppressions",
         "technical": True,
         "steps": [
             step(
