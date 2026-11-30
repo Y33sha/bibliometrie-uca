@@ -1,5 +1,7 @@
 [project]
 site_name = "Bibliométrie UCA"
+# Le thème prévisualise au survol seulement les pages du sitemap, que site_url fait générer.
+site_url = "https://y33sha.github.io/bibliometrie-uca/"
 docs_dir = "docs"
 site_dir = "site"
 exclude_docs = """
@@ -70,6 +72,7 @@ features = [
   "navigation.sections",
   "navigation.indexes",
   "search.highlight",
+  "navigation.instant.preview",
 ]
 
 [project.markdown_extensions]
