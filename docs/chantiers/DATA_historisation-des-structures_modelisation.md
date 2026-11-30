@@ -1,0 +1,126 @@
+# Historisation des structures — note de modélisation
+
+Proposition soumise à arbitrage. Les notions et les noms suivent le cadre de référence des structures de la recherche (septembre 2025), socle de RNeST.
+
+## Principes
+
+- La reconnaissance des structures dans les adresses reste sans date. Une forme de nom désigne une structure, quelle que soit la date de la publication.
+- La date intervient après la reconnaissance : validité de la structure, de ses relations, filiation.
+- Une publication est rattachée à la structure reconnue dans son adresse, valide à sa date de publication. Les lectures rétrospectives passent par la filiation.
+- La date de référence d'une publication est la date de publication de l'enregistrement source (`source_records.publication_date`), premier jour de la période pour une date à l'année ou au mois.
+
+## Structures
+
+| Colonne | Contenu |
+|---|---|
+| `start_date`, `end_date` | Validité de la structure. Une date absente est une borne ouverte. |
+| `label` | Label national : `UMR 6296`, `UR 4281`, `FR 3490`, `FRE 2014` |
+| `structure_type` | Typologie locale, ci-dessous |
+
+L'état se déduit des dates : projet avant `start_date`, fermée après `end_date`, active sinon. L'état « en fermeture » du cadre RNeST sert aux actes administratifs ; aucune lecture n'en a l'usage.
+
+Typologie et correspondance avec le cadre RNeST :
+
+| `structure_type` | Exemples | Objet RNeST | Mission RNeST |
+|---|---|---|---|
+| `universite`, `ecole`, `chu`, `onr` | Établissements, organismes | Établissement | |
+| `labo` | UMR, UR, FRE : distingués par `label` | Entité | Recherche |
+| `uar` | Unité d'appui et de recherche | Entité | Recherche et services scientifiques, à confirmer |
+| `federation` | Fédération de recherche | Entité | Recherche, à confirmer |
+| `cir` | Centre international de recherche | À confirmer | |
+| `equipe` | Équipe interne d'un laboratoire | Entité intégrée | Recherche |
+| `plateforme` | Plateforme technologique | Entité | Services scientifiques |
+| `institut` | Institut de l'université, institut d'un organisme | Structure intermédiaire | |
+| `service` | Bibliothèque, direction | Entité | Services administratifs |
+| `site` | Commune, campus | Hors du cadre | |
+
+`institut` et `service` remplacent `admin`.
+
+## Relations
+
+`structure_relations` remplace `structure_parents` : structure, structure liée, type de relation, `start_date`, `end_date`.
+
+| Type | Relation | Cadre RNeST | Étend le périmètre |
+|---|---|---|---|
+| `principal_supervisor` | Tutelle principale d'une entité | Rattachement, tutelle principale | Oui |
+| `associate_supervisor` | Tutelle associée | Rattachement, tutelle associée | Non |
+| `participant` | Établissement apportant des moyens | Rattachement, participant | Non |
+| `host` | Établissement hébergeur | Hébergeur | Non |
+| `integrated` | Équipe ou plateforme intégrée à une entité | Intégrée | Oui |
+| `participating` | Entité participant à une autre (laboratoire dans une fédération) | Participante | Non |
+| `member` | Entité membre d'une structure intermédiaire ; structure intermédiaire rattachée à un établissement | Absente des tableaux du cadre ; rattachement | Oui |
+
+`perimeter_structures` devient la clôture des relations qui étendent le périmètre, avec ses intervalles de validité : intersection des validités des structures et des relations du chemin. Une structure a plusieurs intervalles quand ses relations changent.
+
+## Filiation
+
+`structure_filiations` : structure d'origine, structure issue, type, date d'effet.
+
+| Type | Lignes | Origine | Structure issue |
+|---|---|---|---|
+| `succession` | A → B | Fermée la veille de la date d'effet | Ouverte à la date d'effet |
+| `integration` | B → A | Fermée la veille de la date d'effet | Inchangée |
+| `merger` | A → D, B → D | Fermées la veille de la date d'effet | Ouverte à la date d'effet |
+| `spin_off` | A → B | Inchangée | Ouverte à la date d'effet |
+| `split` | A → B, A → C | Fermée la veille de la date d'effet | Ouvertes à la date d'effet |
+
+La création et l'arrêt sont des dates de validité, sans ligne de filiation.
+
+L'héritière d'une structure fermée est la structure issue d'une succession, d'une intégration ou d'une fusion, de proche en proche jusqu'à une structure ouverte. Un éclatement ne donne pas d'héritière.
+
+## Pipeline
+
+- **Appartenance au périmètre.** Une structure reconnue compte pour le périmètre si la date de publication tombe dans un de ses intervalles de `perimeter_structures`.
+- **Publication postérieure à la fermeture.** L'héritière remplace la structure reconnue. Une structure fermée sans héritière compte pour le périmètre si elle y était à sa fermeture.
+- **Moissonnage.** Les structures fermées restent interrogées : identifiants dans les sources, collection HAL.
+- **Résolution des personnes.** L'indice laboratoire du départage et de la détection des attributions suspectes compare les filiations : une structure et son héritière forment un même indice.
+- **Périmètre de création des personnes.** Même règle que le périmètre de moissonnage.
+
+## Lectures
+
+- Une structure se lit avec ses seules publications. Une option ajoute les publications de ses prédécesseurs.
+- Les filtres et les facettes proposent les structures fermées, signalées avec leurs dates.
+- Les pages de structure montrent les dates, les relations datées, les prédécesseurs et les successeurs.
+
+## Base RH
+
+- Les périodes RH restent celles de l'export, sans réécriture.
+- La lecture borne une période par la fin de validité de sa structure. Au-delà, la période désigne l'héritière : unité actuelle, filtre par laboratoire de l'annuaire, membres d'un laboratoire.
+- Entre une fusion et l'export qui la reflète, les membres des anciens laboratoires sont donc lus comme membres de l'héritière.
+- L'import résout toujours les libellés des structures fermées : leurs formes de nom restent en place.
+
+## Historique des attributs
+
+Un changement de nom ou de sigle garde la structure, comme dans le cadre RNeST. L'ancien nom reste une forme de nom. Le journal d'audit trace les modifications.
+
+## Identifiants
+
+Chaque structure d'une filiation a ses propres identifiants : ROR, RNSR, collection HAL, `api_ids`. Une structure fermée garde les siens pour le moissonnage. Une colonne recevra l'identifiant RNeST.
+
+## Reprise de l'existant
+
+- Structures et relations existantes : dates absentes.
+- Une tutelle de `structure_parents` devient `principal_supervisor`, ou `participant` pour un établissement participant au RNSR. Le rattachement à un institut devient `member`.
+- Les prédécesseurs des fusions passées restent des formes de nom de leur héritière.
+- `rnsr_id` se renseigne depuis le jeu ouvert du RNSR.
+
+## Cas du contrat
+
+| Cas | Modélisation |
+|---|---|
+| Fusion de deux laboratoires | Anciens laboratoires fermés la veille de la date d'effet. Unité issue de la fusion ouverte à la date d'effet, avec ses tutelles. Deux lignes `merger`. |
+| Laboratoire devenu équipe | Voir les points à arbitrer. |
+| Unité propre d'un organisme devenue unité mixte | Tutelle `principal_supervisor` de l'université ouverte à la date d'effet. Les publications antérieures sortent du périmètre, sauf mention de l'université dans l'adresse. |
+| Laboratoire d'une autre université, université tutelle associée | `associate_supervisor`. La structure reste hors de `perimeter_structures`. Une contribution entre dans le périmètre par une autre preuve : mention de l'université, identifiant d'une personne RH. |
+| Fédération | Tutelles `principal_supervisor`. Laboratoires `participating`. |
+
+## Points à arbitrer
+
+1. **Typologie.** `labo` et `label`, ou un type par label (`umr`, `ur`) ? Proposition : `labo` et `label`. Les labels nationaux varient (FRE, UPR, UMI) ; `laboratory_types` et le départage gardent un seul type.
+2. **États.** Dates seules, ou état stocké avec « en fermeture » ? Proposition : dates seules.
+3. **Lecture d'une héritière.** Seules ses publications par défaut, prédécesseurs en option ? Proposition : oui.
+4. **Laboratoire devenu équipe.** Intégration au sens du cadre RNeST : laboratoire fermé, héritière le laboratoire d'accueil. Ou succession vers une structure `equipe` intégrée au laboratoire d'accueil, héritière des publications signées de l'ancien nom. Proposition : succession vers une équipe si les équipes entrent dans le modèle, intégration sinon.
+5. **Structure fermée sans héritière.** Publication postérieure à la fermeture : comptée si la structure était dans le périmètre à sa fermeture, ou hors du périmètre ? Proposition : comptée.
+6. **UAR mère de laboratoires.** Deux laboratoires ont une UAR pour parent dans `structure_parents`. Relation `participating`, `member` ou `integrated` ?
+7. **Groupement d'établissements.** Le cadre RNeST relie un groupement à ses établissements membres. Faut-il cette relation, et étend-elle le périmètre ?
+8. **Éclatement.** La lecture d'une structure issue d'un éclatement, avec ses prédécesseurs, inclut-elle les publications de la structure d'origine ?

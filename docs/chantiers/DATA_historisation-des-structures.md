@@ -14,6 +14,7 @@ La délibération du conseil de la recherche du 24 novembre 2026 fixe la liste d
 **Modèle**
 
 - `structures` et `structure_parents` sont sans date. Une tutelle vaut pour toutes les années.
+- `structure_parents` réunit les tutelles, le rattachement des laboratoires aux instituts de l'université ou d'un organisme, et le rattachement de deux laboratoires à une UAR.
 - `perimeter_structures` est la clôture des tutelles depuis les racines du périmètre. Un changement de tutelle déplace la structure d'un périmètre à l'autre, avec toutes ses publications.
 - La suppression d'une structure efface en cascade ses formes de nom, ses tutelles et ses rattachements d'adresses, confirmés compris. Ses publications perdent la structure.
 - Une structure disparue et conservée figure dans les filtres, les pages et les statistiques comme les autres.
@@ -26,7 +27,7 @@ La délibération du conseil de la recherche du 24 novembre 2026 fixe la liste d
 - Les 7 fédérations et les 4 CIR sont absents de `structures`.
 - Quatre laboratoires de `structures` sont absents de la liste. Leur seule tutelle est un organisme.
 - La tutelle de l'université sur le laboratoire devenu unité mixte figure déjà dans `structure_parents`, donc pour toutes les années.
-- Tutelles : deux unités ont en base un organisme absent de la délibération. Trois unités ont dans la délibération un établissement absent de `structures`. La délibération omet les écoles et le CHU, tutelles en base de trois unités.
+- Tutelles : deux unités ont en base un organisme absent de la délibération, une UR une école. La délibération omet le CHU et les écoles d'ingénieurs, tutelles en base de trois UMR.
 
 **Usages des structures**
 
@@ -77,6 +78,10 @@ Le cadre de référence des structures de la recherche (septembre 2025) fonde le
 ## Décisions
 
 - Une fusion, une fermeture ou un changement de tutelle laisse intactes les lectures des années antérieures.
+- Le modèle suit le cadre de référence de RNeST, pour une alimentation future par RNeST.
+- Une typologie des structures reste en place.
+- Une tutelle est principale ou associée. Une tutelle associée laisse hors du périmètre la production de la structure.
+- Les relations entre structures couvrent aussi la participation à une fédération et l'intégration d'une équipe.
 
 ## Phasage
 
@@ -89,7 +94,7 @@ Le cadre de référence des structures de la recherche (septembre 2025) fonde le
 
 ### Phase 2 — Modélisation
 
-- [ ] Note de modélisation : options, correspondance avec le cadre de référence de RNeST, appliquées aux cas du contrat (fusion, laboratoire devenu équipe, changement de tutelle), à une scission, à un renommage et à la base RH
+- [x] [Note de modélisation](DATA_historisation-des-structures_modelisation.md)
 - [ ] Arbitrage du modèle
 
 ### Phase 3 — Types et relations
@@ -128,7 +133,7 @@ Le cadre de référence des structures de la recherche (septembre 2025) fonde le
 - [ ] Laboratoire devenu équipe
 - [ ] Laboratoire devenu unité mixte avec l'université
 - [ ] Fédérations et CIR
-- [ ] Écarts de tutelles avec la délibération
+- [ ] Écarts de tutelles avec la délibération, à clarifier avec la direction de la recherche
 
 ### Phase 9 — Documentation
 
@@ -136,19 +141,7 @@ Le cadre de référence des structures de la recherche (septembre 2025) fonde le
 
 ## Questions ouvertes
 
-- Date d'effet d'un changement : jour ou année ? Le RNSR date les successions à l'année. Le cadre RNeST parle de date d'effet.
 - Date d'effet des changements de la liste : début du contrat 2027-2031 ?
-- Date de référence d'une publication : date de publication ou année ?
-- Publication parue après une fusion et signée de l'ancien nom : rattachée à l'ancienne structure, à l'héritière ou aux deux ?
-- Unité issue d'une fusion : lue avec ses seules publications, ou aussi avec celles de ses prédécesseurs ? Et une structure fermée ?
-- Laboratoire devenu équipe : intégration au sens du cadre RNeST, qui ferme le laboratoire, ou entité maintenue et intégrée au laboratoire d'accueil ?
-- Scission : critère de répartition des publications antérieures entre les héritières ?
-- Renommage : une structure avec l'historique de ses noms, ou deux structures successives ?
-- Identifiants (ROR, RNSR, collection HAL, `api_ids`) : propres à chaque structure d'une filiation ?
 - RNSR : source des filiations, des tutelles et des équipes en attendant RNeST ?
 - Plateformes : quelle source ?
 - Équipes des laboratoires fusionnés : tutelle après la fusion ?
-- Périmètre de création des personnes (`perimeter_persons`) : daté lui aussi ?
-- Date de début des structures et des tutelles existantes ?
-- Fusion connue avant l'export RH qui la reflète : périodes actuelles des anciens laboratoires reportées sur l'unité issue de la fusion à la date d'effet, ou maintenues jusqu'à l'export ?
-- Période RH antérieure à une fusion : rattachée à l'ancien laboratoire ou à l'héritière ?
