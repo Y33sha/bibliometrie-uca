@@ -102,7 +102,7 @@ if tqdm is not None:
             """Renvoie les éléments parcourus sur le total, complétés à la largeur de la colonne."""
             return _counter_column(fields["n"], fields["total"])
 
-        # `tqdm` appelle `status_printer` sur l'instance : la méthode statique du parent devient une méthode d'instance.
+        # `tqdm` appelle `status_printer` sur l'instance.
         def status_printer(self, file: WritableStream) -> Callable[[str], None]:  # pyrefly: ignore[bad-override]
             """Renvoie la fonction de redessin, qui réécrit la ligne en place : retour chariot, barre, effacement de la suite.
 
