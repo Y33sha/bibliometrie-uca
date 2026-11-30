@@ -2,7 +2,7 @@
 
 *À jour le 2026-11-30.*
 
-Une [publication](../donnees/03-publications.md) réunit les enregistrements sources qui décrivent le même document, toutes sources confondues. La phase `publications` rattache chaque enregistrement source à sa publication, puis calcule les métadonnées de chaque publication.
+Une [publication](../donnees/02-entites.md#publications) réunit les enregistrements sources qui décrivent le même document, toutes sources confondues. La phase `publications` rattache chaque enregistrement source à sa publication, puis calcule les métadonnées de chaque publication.
 
 ## Reconnaître le même document
 

@@ -28,15 +28,9 @@ nav = [
   ] },
   { "Modèle de données" = [
     "donnees/01-vue-d-ensemble.md",
-    "donnees/02-sources.md",
-    "donnees/03-publications.md",
-    "donnees/04-contributions.md",
-    "donnees/05-persons.md",
-    "donnees/06-structures.md",
-    "donnees/07-publishing.md",
-    "donnees/08-ref-et-ops.md",
-    "donnees/09-donnees-derivees.md",
-    "donnees/10-index-des-tables.md",
+    "donnees/02-entites.md",
+    "donnees/03-entrees-et-decisions.md",
+    "donnees/04-donnees-derivees.md",
   ] },
   { "Sources" = [
     "sources/01-vue-d-ensemble.md",

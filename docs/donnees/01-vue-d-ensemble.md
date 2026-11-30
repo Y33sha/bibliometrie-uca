@@ -1,6 +1,6 @@
 # Modèle de données
 
-*À jour le 2026-10-26.*
+*À jour le 2026-12-01.*
 
 Le modèle sépare les données des sources et le référentiel déduit par le pipeline.
 
@@ -40,16 +40,12 @@ flowchart TB
     publications --- edition
 ```
 
+Chaque domaine a son schéma PostgreSQL. Le `search_path` de la base liste ces schémas, et les requêtes nomment les tables sans leur schéma. L'API refuse de démarrer si un schéma manque au `search_path`.
+
+`infrastructure/db/tables.py` déclare les tables et leurs colonnes, avec leurs commentaires. L'instantané `infrastructure/db/schema.sql` donne le schéma complet.
+
 ## Pages
 
-- [Enregistrements sources](02-sources.md), avec les contributions sources et le moissonnage
-- [Publications](03-publications.md), avec leurs relations et leurs sujets
-- [Contributions](04-contributions.md)
-- [Personnes](05-persons.md), avec les décisions humaines sur le rattachement des contributions
-- [Structures, périmètres et adresses](06-structures.md)
-- [Édition](07-publishing.md) : publications en série, monographies, éditeurs, plateformes, frais de publication
-- [Référentiels externes et exploitation](08-ref-et-ops.md)
-- [Données dérivées](09-donnees-derivees.md) : vues matérialisées, colonnes dérivées, files de recalcul
-- [Index des tables](10-index-des-tables.md)
-
-Chaque domaine a son schéma PostgreSQL. Le `search_path` de la base liste ces schémas, et les requêtes nomment les tables sans leur schéma. L'API refuse de démarrer si un schéma manque au `search_path`.
+- [Entités](02-entites.md) : définition de chaque entité et conditions de son existence
+- [Entrées et décisions humaines](03-entrees-et-decisions.md) : données que le pipeline ne recalcule jamais
+- [Données dérivées](04-donnees-derivees.md) : vues matérialisées, colonnes recopiées, traitement incrémental

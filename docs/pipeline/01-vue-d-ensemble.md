@@ -21,4 +21,4 @@ Les corrections des enregistrements sources, l'alignement des auteurs, l'arbitra
 
 ## Traitement incrémental
 
-Les étapes coûteuses traitent seulement ce qui a changé depuis le run précédent, inscrit dans des [files d'attente](../donnees/09-donnees-derivees.md#incrémental-ou-recalcul-complet). Une règle modifiée s'applique au stock par une [option de reconstruction](../exploitation/03-pipeline.md#reconstructions).
+Les étapes coûteuses traitent seulement ce qui a changé depuis le run précédent, inscrit dans des [files d'attente](../donnees/04-donnees-derivees.md#incrémental-ou-recalcul-complet). Une règle modifiée s'applique au stock par une [option de reconstruction](../exploitation/03-pipeline.md#reconstructions).

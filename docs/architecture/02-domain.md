@@ -4,18 +4,18 @@
 
 Le noyau contient les règles métier. Il n'ouvre aucune connexion, ignore la base et le protocole HTTP, et importe seulement la bibliothèque standard. Un contrat d'import-linter le vérifie.
 
-Les tables de chaque entité et leurs écritures sont décrites dans le [modèle de données](../donnees/01-vue-d-ensemble.md). Les docstrings de chaque module, publiées dans la référence du code, décrivent ses règles.
+Le [modèle de données](../donnees/01-vue-d-ensemble.md) définit chaque entité. Les docstrings de chaque module, publiées dans la référence du code, décrivent ses règles.
 
 ## Entités
 
 | Classe | Module | Entité |
 |---|---|---|
-| `SourceRecord` | `domain/source_records/` | [enregistrement source](../donnees/02-sources.md) |
-| `Publication` | `domain/publications/` | [publication](../donnees/03-publications.md) |
-| `IdentifierAttribution` | `domain/persons/` | attribution d'un identifiant à une [personne](../donnees/05-persons.md) |
-| `Structure` | `domain/structures/` | [structure](../donnees/06-structures.md) |
-| `Perimeter` | `domain/perimeters/` | [périmètre](../donnees/06-structures.md#périmètres) |
-| `Serial` | `domain/serials/` | [publication en série](../donnees/07-publishing.md#publications-en-série) |
+| `SourceRecord` | `domain/source_records/` | [enregistrement source](../donnees/02-entites.md#enregistrements-sources) |
+| `Publication` | `domain/publications/` | [publication](../donnees/02-entites.md#publications) |
+| `IdentifierAttribution` | `domain/persons/` | attribution d'un identifiant à une [personne](../donnees/02-entites.md#personnes) |
+| `Structure` | `domain/structures/` | [structure](../donnees/02-entites.md#structures-périmètres-et-adresses) |
+| `Perimeter` | `domain/perimeters/` | [périmètre](../donnees/02-entites.md#structures-périmètres-et-adresses) |
+| `Serial` | `domain/serials/` | [publication en série](../donnees/02-entites.md#édition) |
 
 ## Value objects
 

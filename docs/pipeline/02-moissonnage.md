@@ -2,7 +2,7 @@
 
 *À jour le 2026-11-30.*
 
-Le moissonnage écrit dans `staging` les documents renvoyés par les [sources](../sources/01-vue-d-ensemble.md). La phase `normalize` les convertit en [enregistrements sources](../donnees/02-sources.md), contributions sources et adresses. Elle traduit les données de chaque source dans un vocabulaire commun : type de document, langue, licence, forme des identifiants.
+Le moissonnage écrit dans `staging` les documents renvoyés par les [sources](../sources/01-vue-d-ensemble.md). La phase `normalize` les convertit en [enregistrements sources](../donnees/02-entites.md#enregistrements-sources), contributions sources et adresses. Elle traduit les données de chaque source dans un vocabulaire commun : type de document, langue, licence, forme des identifiants.
 
 ## Retrouver tous les documents
 
