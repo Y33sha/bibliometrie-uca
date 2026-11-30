@@ -195,6 +195,7 @@ config = Table(
         f"AND value #>> '{{}}' <> '{NO_COUNTRY_CODE}')",
         name="config_institution_country_is_code",
     ),
+    comment="Réglages du pipeline : périmètres en service, années moissonnées…",
     schema="ops",
 )
 
@@ -270,8 +271,10 @@ perimeters = Table(
         ARRAY(Integer),
         nullable=False,
         server_default=text("'{}'::integer[]"),
+        comment="Structures racines du périmètre.",
     ),
     UniqueConstraint("code", name="perimeters_code_key"),
+    comment="Ensemble de structures, désigné par ses racines.",
     schema="structures",
 )
 
@@ -348,6 +351,7 @@ structures = Table(
     UniqueConstraint("code", name="structures_code_key"),
     UniqueConstraint("ror_id", name="structures_ror_id_key"),
     CheckConstraint("start_date <= end_date", name="structures_validity"),
+    comment="Établissement, laboratoire, équipe, site ou service administratif.",
     schema="structures",
 )
 
@@ -408,15 +412,37 @@ structure_name_forms = Table(
     Column("structure_id", Integer, nullable=False),
     Column("form_text", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
-    Column("is_word_boundary", Boolean, nullable=False, server_default="false"),
-    Column("requires_context_of", ARRAY(Integer)),
-    Column("is_excluding", Boolean, nullable=False, server_default="false"),
+    Column(
+        "is_word_boundary",
+        Boolean,
+        nullable=False,
+        server_default="false",
+        comment="La forme compte seulement entourée de caractères non alphabétiques.",
+    ),
+    Column(
+        "requires_context_of",
+        ARRAY(Integer),
+        comment=(
+            "La forme compte seulement si l'une de ces structures est aussi reconnue dans "
+            "l'adresse."
+        ),
+    ),
+    Column(
+        "is_excluding",
+        Boolean,
+        nullable=False,
+        server_default="false",
+        comment=(
+            "La forme empêche la reconnaissance de sa structure dans l'adresse qui la contient."
+        ),
+    ),
     UniqueConstraint("structure_id", "form_text", name="uq_snf_structure_form"),
     # Une forme courte se reconnaît seulement aux frontières de mot. Sinon, un acronyme de quelques lettres se trouverait au milieu de n'importe quel mot d'une adresse.
     CheckConstraint(
         "char_length(form_text) > 6 OR is_word_boundary",
         name="ck_structure_name_forms_short_word_boundary",
     ),
+    comment="Formes de nom qui désignent une structure dans une adresse.",
     schema="structures",
 )
 
@@ -518,7 +544,14 @@ serials = Table(
     Column("id", Integer, primary_key=True),
     Column("title", Text, nullable=False),
     Column("title_normalized", Text, nullable=False),
-    Column("publisher_id", Integer),
+    Column(
+        "publisher_id",
+        Integer,
+        comment=(
+            "Éditeur des publications les plus récentes de la publication en série "
+            "(phase finalize)."
+        ),
+    ),
     Column("openalex_id", Text),
     Column(
         "openalex_checked_at",
@@ -555,6 +588,7 @@ serials = Table(
     # Champs saisis à la main (`domain.serials.serial.ManualField`) : le pipeline les laisse en l'état.
     Column("manual_fields", ARRAY(Text), nullable=False, server_default="{}"),
     UniqueConstraint("openalex_id", name="serials_openalex_id_key"),
+    comment="Publication en série : revue, collection d'ouvrages, recueil d'actes, média.",
     schema="publishing",
 )
 
@@ -643,7 +677,13 @@ serial_doi_namespaces = Table(
     Column("namespace", Text, primary_key=True),
     Column("serial_id", Integer, nullable=False),
     Column("dois", Integer, nullable=False),
-    Column("share", Float, nullable=False),
+    Column(
+        "share",
+        Float,
+        nullable=False,
+        comment="Part des DOI de l'espace de noms qui désignent la publication en série.",
+    ),
+    comment="Espaces de noms DOI qui désignent une publication en série.",
     schema="publishing",
 )
 
@@ -710,6 +750,7 @@ monographs = Table(
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
     UniqueConstraint("isbn", name="monographs_isbn_key"),
     UniqueConstraint("eisbn", name="monographs_eisbn_key"),
+    comment="Livre ou volume d'actes.",
     schema="publishing",
 )
 
@@ -732,6 +773,7 @@ publishers = Table(
     # Nombre de publications du périmètre de l'éditeur, somme des nombres de ses revues, tenu à jour par le pipeline et les fusions de l'administration (comme `serials.publication_count`).
     Column("publication_count", Integer, nullable=False, server_default="0"),
     UniqueConstraint("openalex_id", name="publishers_openalex_id_key"),
+    comment="Éditeur des documents, qui reçoit les frais de publication.",
     schema="publishing",
 )
 
@@ -744,6 +786,7 @@ publisher_name_forms = Table(
     Column("form_normalized", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
     UniqueConstraint("form_normalized", name="publisher_name_forms_form_normalized_key"),
+    comment="Formes de nom normalisées qui désignent un éditeur.",
     schema="publishing",
 )
 
@@ -753,7 +796,11 @@ doi_prefixes = Table(
     metadata,
     Column("prefix", Text, primary_key=True),
     Column("ra", Text, nullable=False),
-    Column("publisher_id", Integer),
+    Column(
+        "publisher_id",
+        Integer,
+        comment="Titulaire du préfixe : membre Crossref ou client DataCite.",
+    ),
     Column("publisher_name_raw", Text),
     Column("publisher_name_normalized", Text),
     Column("crossref_member_id", Integer),
@@ -763,6 +810,10 @@ doi_prefixes = Table(
     Column("fetched_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
     Column("crossref_checked_at", DateTime(timezone=True)),
     Column("datacite_checked_at", DateTime(timezone=True)),
+    comment=(
+        "Agence d'enregistrement d'un préfixe DOI et son titulaire : membre Crossref ou client "
+        "DataCite."
+    ),
     schema="publishing",
 )
 
@@ -853,8 +904,19 @@ addresses = Table(
     Column("raw_text", Text, nullable=False),
     Column("normalized_text", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
-    Column("publication_count", Integer, server_default="0"),
-    Column("countries", ARRAY(CHAR(2))),
+    Column(
+        "publication_count",
+        Integer,
+        server_default="0",
+        comment="Nombre de publications dont un enregistrement source cite l'adresse.",
+    ),
+    Column(
+        "countries",
+        ARRAY(CHAR(2)),
+        comment=(
+            "Pays retenus pour l'adresse, d'après ses pays candidats (address_country_candidates)."
+        ),
+    ),
     Column(
         "origin",
         address_origin_enum,
@@ -871,6 +933,10 @@ addresses = Table(
             " auteurs. Une adresse concaténée est sans indice de périmètre. La phase affiliations"
             " la pose sur les adresses non examinées."
         ),
+    ),
+    comment=(
+        "Texte d'affiliation donné par une source pour une contribution source, une ligne par "
+        "texte normalisé."
     ),
     schema="structures",
 )
@@ -910,6 +976,7 @@ place_name_forms = Table(
         f"kind IN ({', '.join(repr(kind.value) for kind in PlaceNameKind)})",
         name="place_name_forms_kind_check",
     ),
+    comment="Noms de pays, d'institutions et de villes, avec le pays désigné.",
     schema="ref",
 )
 
@@ -920,10 +987,22 @@ address_structures = Table(
     Column("id", Integer, primary_key=True),
     Column("address_id", Integer, nullable=False),
     Column("structure_id", Integer, nullable=False),
-    Column("matched_form_id", Integer),
-    Column("is_confirmed", Boolean),
+    Column(
+        "matched_form_id",
+        Integer,
+        comment="Forme de nom détectée. Vide pour un rattachement saisi à la main.",
+    ),
+    Column(
+        "is_confirmed",
+        Boolean,
+        comment="Vide : en attente ; vrai : confirmé ; faux : rejeté par l'administration.",
+    ),
     UniqueConstraint(
         "address_id", "structure_id", name="address_structures_address_id_structure_id_key"
+    ),
+    comment=(
+        "Rattachement d'une adresse à une structure : détecté par une forme de nom, ou saisi à "
+        "la main."
     ),
     schema="structures",
 )
@@ -1013,8 +1092,18 @@ contributions = Table(
     Column("id", Integer, primary_key=True),
     Column("publication_id", Integer, nullable=False),
     Column("person_id", Integer),
-    Column("resolution_mode", resolution_mode_enum),
-    Column("reference_position", SmallInteger),
+    Column(
+        "resolution_mode",
+        resolution_mode_enum,
+        comment=(
+            "Mode de rattachement à la personne. Renseigné si et seulement si la personne l'est."
+        ),
+    ),
+    Column(
+        "reference_position",
+        SmallInteger,
+        comment=("Position de l'auteur dans la liste d'auteurs la plus longue de la publication."),
+    ),
     Column(
         "author_positions",
         ARRAY(author_position_enum),
@@ -1025,7 +1114,7 @@ contributions = Table(
             " author_grouping les calcule depuis les listes d'auteurs de la publication."
         ),
     ),
-    Column("roles", ARRAY(Text)),
+    Column("roles", ARRAY(Text), comment="Union des rôles des contributions sources alignées."),
     # Indices de l'entrée dans le périmètre, union de ceux des contributions sources ; `in_perimeter` en découle.
     Column(
         "perimeter_evidence",
@@ -1119,6 +1208,10 @@ contributor_information = Table(
         " AND identifiers->>'idref' = upper(identifiers->>'idref')"
         " AND identifiers->>'idhal' = lower(identifiers->>'idhal')",
         name="contributor_information_identifiers_case",
+    ),
+    comment=(
+        "Nom normalisé et identifiants d'un contributeur, partagés par les contributions sources "
+        "qui ont les mêmes."
     ),
     schema="sources",
 )
@@ -1218,6 +1311,7 @@ source_contributions = Table(
         deferrable=True,
         initially="IMMEDIATE",
     ),
+    comment="Personne nommée par la source dans un enregistrement source, avec son rôle.",
     schema="sources",
     # Place gardée dans chaque page pour les mises à jour HOT de `countries`, `perimeter_evidence` et `neutralized_identifiers`.
     postgresql_with={"fillfactor": 90},
@@ -1247,6 +1341,7 @@ source_contribution_hal_structures = Table(
     PrimaryKeyConstraint(
         "source_contribution_id", "hal_structure_id", name="source_contribution_hal_structures_pkey"
     ),
+    comment="Structures HAL attribuées par la source à une contribution source.",
     schema="sources",
 )
 
@@ -1298,6 +1393,10 @@ persons = Table(
             "Nul pour une personne retenue."
         ),
     ),
+    comment=(
+        "Personne réelle, identifiée à travers les sources. Une personne a au moins une "
+        "contribution du périmètre, une fiche RH ou une décision humaine."
+    ),
     schema="persons",
 )
 
@@ -1317,6 +1416,9 @@ hr_records = Table(
     Column("grade", Text),
     UniqueConstraint("person_id", name="hr_records_person_id_key"),
     UniqueConstraint("siham_id", name="hr_records_siham_id_key"),
+    comment=(
+        "Fiche du référentiel RH d'une personne. La fiche empêche la suppression de la personne."
+    ),
     schema="persons",
 )
 
@@ -1350,15 +1452,33 @@ person_identifiers = Table(
     Column("person_id", Integer, nullable=False),
     Column("id_type", Text, nullable=False),
     Column("id_value", Text, nullable=False),
-    Column("source", identifier_origin_enum, nullable=False),
+    Column(
+        "source",
+        identifier_origin_enum,
+        nullable=False,
+        comment=(
+            "auto : identifiant lu par le pipeline ; manual : identifiant saisi par "
+            "l'administration."
+        ),
+    ),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
-    Column("status", identifier_status_enum, nullable=False, server_default="pending"),
+    Column(
+        "status",
+        identifier_status_enum,
+        nullable=False,
+        server_default="pending",
+        comment=(
+            "pending à l'entrée par le pipeline, puis confirmed ou rejected par l'administration. "
+            "Seul l'import des ORCID authentifiés pose authenticated, statut définitif."
+        ),
+    ),
     UniqueConstraint("id_type", "id_value", name="person_identifiers_id_type_id_value_key"),
     # Casse de la forme normalisée (`domain.persons.identifiers`) : idHAL en minuscules, ORCID et IdRef en majuscules.
     CheckConstraint(
         "id_value = CASE id_type WHEN 'idhal' THEN lower(id_value) ELSE upper(id_value) END",
         name="person_identifiers_id_value_case",
     ),
+    comment="Identifiants d'une personne : ORCID, idHAL, IdRef, compte HAL.",
     schema="persons",
 )
 
@@ -1370,7 +1490,16 @@ person_name_forms = Table(
     Column("name_form", Text, nullable=False),
     Column("person_id", Integer, nullable=False),
     Column("sources", ARRAY(Text), nullable=False, server_default="{}"),
-    Column("status", identifier_status_enum, nullable=False, server_default="pending"),
+    Column(
+        "status",
+        identifier_status_enum,
+        nullable=False,
+        server_default="pending",
+        comment=(
+            "pending, confirmed ou rejected. Un rejet renvoie en redécision les contributions "
+            "rattachées par la forme."
+        ),
+    ),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
     PrimaryKeyConstraint("name_form", "person_id", name="person_name_forms_pkey"),
     schema="persons",
@@ -1411,18 +1540,35 @@ publications = Table(
         Integer,
         comment="Éditeur à la date de publication : titulaire du préfixe du DOI Crossref, à défaut éditeur des enregistrements sources.",
     ),
-    Column("container_title", Text),
+    Column(
+        "container_title",
+        Text,
+        comment=(
+            "Titre du conteneur donné par une source sans série : nom du congrès d'une "
+            "communication, titre du livre d'un chapitre."
+        ),
+    ),
     Column("language", Text),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
     Column("updated_at", DateTime(timezone=True), server_default=func.now()),
     Column("countries", ARRAY(Text)),
-    Column("sources", ARRAY(source_type_enum), nullable=False, server_default="{}"),
+    Column(
+        "sources",
+        ARRAY(source_type_enum),
+        nullable=False,
+        server_default="{}",
+        comment="Sources qui décrivent la publication.",
+    ),
     Column("source_extras", Jsonb),
     Column(
         "corrections",
         Jsonb,
         nullable=False,
         server_default=text("'{}'::jsonb"),
+        comment=(
+            "Correction du type de document rejouée après l'arbitrage entre sources, avec le "
+            "type arbitré et la règle de correction."
+        ),
     ),
     Column("is_retracted", Boolean, nullable=False, server_default="false"),
     Column(
@@ -1456,6 +1602,10 @@ publications = Table(
     ),
     _lowercase_doi("publications"),
     UniqueConstraint("doi", name="publications_doi_key"),
+    comment=(
+        "Document unique : réunit les enregistrements sources qui le décrivent, toutes sources "
+        "confondues. Métadonnées consolidées depuis ces enregistrements sources."
+    ),
     schema="publications",
 )
 
@@ -1554,6 +1704,7 @@ source_records = Table(
         Jsonb,
         nullable=False,
         server_default=text("'{}'::jsonb"),
+        comment="Valeur d'origine de chaque métadonnée corrigée, avec sa règle de correction.",
     ),
     Column(
         "authors_hash",
@@ -1598,6 +1749,10 @@ source_records = Table(
     CheckConstraint(
         "jsonb_typeof(corrections) = 'object'",
         name="source_records_corrections_is_object",
+    ),
+    comment=(
+        "Description d'un document par une source. Les métadonnées sont celles de la source, "
+        "après correction (phase metadata_correction)."
     ),
     schema="sources",
 )
@@ -1741,6 +1896,7 @@ distinct_persons = Table(
         "person_id_b",
         name="distinct_persons_person_id_a_person_id_b_key",
     ),
+    comment="Paires de personnes déclarées distinctes par l'administration.",
     schema="persons",
 )
 
@@ -1783,6 +1939,7 @@ apc_payments = Table(
         "doi", "institution", "amount_eur_ht", "open_access_fee", name="apc_payments_payment_key"
     ),
     _lowercase_doi("apc_payments"),
+    comment="Paiement de frais de publication, importé d'un fichier.",
     schema="publishing",
 )
 
@@ -1846,8 +2003,17 @@ staging = Table(
             "ne déclenche pas de réécriture inutile."
         ),
     ),
-    Column("last_seen_at", DateTime(timezone=True), server_default=func.now()),
-    Column("disappeared_at", DateTime(timezone=True)),
+    Column(
+        "last_seen_at",
+        DateTime(timezone=True),
+        server_default=func.now(),
+        comment="Date du dernier moissonnage qui a renvoyé le document.",
+    ),
+    Column(
+        "disappeared_at",
+        DateTime(timezone=True),
+        comment="Date de disparition du document de sa source.",
+    ),
     # OpenAlex : une réponse de liste plafonne les auteurs à 100, le work est peut-être tronqué. Posé au moissonnage, effacé par `fetch_truncated`.
     Column("authors_truncated", Boolean, nullable=False, server_default="false"),
     # Provenance d'entrée : vocabulaire `StagingEntryMode`.
@@ -1956,7 +2122,13 @@ subjects = Table(
         comment="Forme de recherche du libellé (normalize_text), servie par un index trigram.",
     ),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
-    Column("usage_count", Integer, nullable=False, server_default="0"),
+    Column(
+        "usage_count",
+        Integer,
+        nullable=False,
+        server_default="0",
+        comment="Nombre de publications du sujet.",
+    ),
     Column("vocabulary", subject_vocabulary_enum, nullable=False),
     Column(
         "code",
@@ -1975,6 +2147,10 @@ subjects = Table(
     ),
     Column("parent_id", Integer, comment="Sujet du niveau supérieur, du même vocabulaire."),
     UniqueConstraint("vocabulary", "code", name="subjects_vocabulary_code_key"),
+    comment=(
+        "Terme d'un vocabulaire contrôlé : classement OpenAlex, domaine HAL, vedette RAMEAU, "
+        "discipline de thèse. Les mots-clés libres restent sur l'enregistrement source."
+    ),
     schema="publications",
 )
 
@@ -1984,10 +2160,17 @@ publication_subjects = Table(
     metadata,
     Column("publication_id", Integer, nullable=False),
     Column("subject_id", Integer, nullable=False),
-    Column("source", source_type_enum, nullable=False),
-    Column("rejected", Boolean, nullable=False, server_default="false"),
+    Column("source", source_type_enum, nullable=False, comment="Source qui fournit le sujet."),
+    Column(
+        "rejected",
+        Boolean,
+        nullable=False,
+        server_default="false",
+        comment="Lien exclu des décomptes, conservé aux recalculs.",
+    ),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
     PrimaryKeyConstraint("publication_id", "subject_id", "source"),
+    comment="Sujet d'une publication, ancêtres compris, par source qui le fournit.",
     schema="publications",
 )
 
