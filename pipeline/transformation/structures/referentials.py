@@ -45,6 +45,7 @@ def _refresh_ror(ctx: PhaseContext) -> PhaseMetrics:
 
 REFRESH_ROR = Task(
     "refresh_ror",
+    summary="Importe la dernière version du dump ROR.",
     reads=("ror_dump_imports", "source_contribution_rors"),
     writes=(
         "ror_organizations",
@@ -62,6 +63,7 @@ REFRESH_ROR = Task(
 
 REFRESH_HAL_STRUCTURES = Task(
     "refresh_hal_structures",
+    summary="Charge les structures HAL citées et absentes du référentiel, avec leurs parents.",
     reads=("source_contribution_hal_structures",),
     writes=(
         "hal_structures",

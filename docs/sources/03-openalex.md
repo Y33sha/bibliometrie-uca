@@ -11,10 +11,10 @@ https://developers.openalex.org/
 **Works API** (https://api.openalex.org/works) — moissonnage des publications.
 - Nécessite une adresse électronique de contact ou une clé API (création via un compte gratuit)
 - Requête par institution (filtre `lineage`) + année de publication
-- [Moissonnage par personne](../pipeline/02-harvest.md#moissonnage-par-personne-harvest_by_person) : filtre sur l'ORCID déposé (`raw_orcid`) d'un lot de 50 personnes RH
+- [Moissonnage par personne](../pipeline/02-moissonnage.md#retrouver-tous-les-documents) : filtre sur l'ORCID déposé (`raw_orcid`) d'un lot de 50 personnes RH
 - Pagination par cursor. Taille de page et débit : `pipeline/ingestion/api_params.py`
 
-**Sources API** (https://api.openalex.org/sources) — interrogée par ISSN, ou par identifiant OpenAlex pour une revue sans ISSN, par `check_serials_in_openalex` dans la phase [`publishing`](../pipeline/05-publishing.md). Donne l'identifiant OpenAlex, le type, les listes de revues (`listed_in`), l'open access intégral (`is_oa`) et l'année du passage à l'open access intégral (`oa_flip_year`) de chaque revue.
+**Sources API** (https://api.openalex.org/sources) — interrogée par ISSN, ou par identifiant OpenAlex pour une revue sans ISSN, par `check_serials_in_openalex` dans la phase `publishing`. Donne l'identifiant OpenAlex, le type, les listes de revues (`listed_in`), l'open access intégral (`is_oa`) et l'année du passage à l'open access intégral (`oa_flip_year`) de chaque revue.
 
 **Source lists API** (https://api.openalex.org/source-lists) — organisme, URL et édition chargée de chaque liste de revues.
 
@@ -32,7 +32,7 @@ https://developers.openalex.org/
 
 ## Exemple de payload
 
-Document `W4395704497` (2 auteurs, article de mathématiques). `abstract_inverted_index` élidé (reconstitué en texte pendant la [phase `normalize`](../pipeline/03-normalize.md) via `reconstruct_abstract`), `locations` réduit à un placeholder (la `primary_location` est conservée intégralement), 2 topics sur 3 abrégés.
+Document `W4395704497` (2 auteurs, article de mathématiques). `abstract_inverted_index` élidé (reconstitué en texte pendant la [phase `normalize`](../pipeline/02-moissonnage.md) via `reconstruct_abstract`), `locations` réduit à un placeholder (la `primary_location` est conservée intégralement), 2 topics sur 3 abrégés.
 
 ```json
 {
@@ -182,4 +182,4 @@ Document `W4395704497` (2 auteurs, article de mathématiques). `abstract_inverte
 - Les requêtes paginées tronquent les `authorships` à **100 auteurs** par publication. Ces works sont marqués `staging.authors_truncated` au moissonnage, et [fetch_truncated](https://github.com/Y33sha/bibliometrie-uca/blob/master/pipeline/ingestion/openalex/fetch_truncated.py) les retélécharge un par un pour lire la liste complète.
 - OpenAlex recopie parfois comme adresse de localisation un lien d'en-tête HTTP `Link` d'un entrepôt, terminé par `>` : profil ORCID d'un auteur, page de navigation de l'entrepôt. La normalisation écarte ces adresses.
 - OpenAlex rattache chaque auteur à une entité auteur construite par algorithme, souvent fautive (`author.display_name`, `author.orcid`). Le pipeline lit le nom (`raw_author_name`) et l'ORCID (`raw_orcid`) donnés par la source amont d'OpenAlex. Cet ORCID sert au rattachement des personnes, comme ceux de Crossref, DataCite, HAL et INSPIRE-HEP (`ORCID_MATCH_SOURCES`).
-- Un work du même document qu'une fiche INSPIRE-HEP est sans contributions sources ([listes d'auteurs d'INSPIRE-HEP](../pipeline/03-normalize.md#listes-dauteurs-dinspire-hep-withhold_openalex_authors)).
+- Un work du même document qu'une fiche INSPIRE-HEP est sans contributions sources ([INSPIRE-HEP](12-inspire.md)).

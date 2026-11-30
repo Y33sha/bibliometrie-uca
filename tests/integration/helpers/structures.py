@@ -8,6 +8,7 @@ import json
 
 from sqlalchemy import Connection, text
 
+from domain.structures.relations import StructureRelationType
 from pipeline.transformation.structures.perimeter import refresh_perimeter_structures
 from tests.integration.helpers.addresses import insert_address, insert_address_structure
 from tests.integration.helpers.config import set_config
@@ -31,6 +32,8 @@ def insert_structure(
     structure_type: str = "labo",
     hal_collection: str | None = None,
     api_ids: dict[str, object] | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
     reuse: bool = False,
 ) -> int:
     """Insère une structure et renvoie son `id`. `row_id` fixe l'`id`. Le nom vaut le code par défaut. `reuse` renvoie la structure de même code si elle existe."""
@@ -51,8 +54,15 @@ def insert_structure(
             "structure_type": structure_type,
             "hal_collection": hal_collection,
             "api_ids": json.dumps(api_ids) if api_ids else None,
+            "start_date": start_date,
+            "end_date": end_date,
         },
-        {"structure_type": "structure_type", "api_ids": "jsonb"},
+        {
+            "structure_type": "structure_type",
+            "api_ids": "jsonb",
+            "start_date": "date",
+            "end_date": "date",
+        },
     )
 
 
@@ -80,9 +90,38 @@ def insert_structure_name_form(
     )
 
 
+def insert_relation(conn: Connection, parent_id: int, *, child_id: int, relation_type: str) -> int:
+    """Relie `child_id` à `parent_id` par une relation sans date du type donné, et renvoie son `id`."""
+    return insert_row(
+        conn,
+        "structure_relations",
+        {"parent_id": parent_id, "child_id": child_id, "relation_type": relation_type},
+        {"relation_type": "structure_relation_type"},
+    )
+
+
+def insert_filiation(
+    conn: Connection, origin_id: int, successor_id: int, filiation_type: str, effective_date: str
+) -> int:
+    """Insère la filiation de `origin_id` vers `successor_id` et renvoie son `id`. Les dates de validité des deux structures restent inchangées."""
+    return insert_row(
+        conn,
+        "structure_filiations",
+        {
+            "origin_id": origin_id,
+            "successor_id": successor_id,
+            "filiation_type": filiation_type,
+            "effective_date": effective_date,
+        },
+        {"filiation_type": "structure_filiation_type", "effective_date": "date"},
+    )
+
+
 def insert_tutelle(conn: Connection, parent_id: int, *, child_id: int) -> int:
-    """Pose la tutelle de `parent_id` sur `child_id` et renvoie son `id`."""
-    return insert_row(conn, "structure_parents", {"parent_id": parent_id, "child_id": child_id})
+    """Pose la tutelle principale de `parent_id` sur `child_id` et renvoie son `id`."""
+    return insert_relation(
+        conn, parent_id, child_id=child_id, relation_type=StructureRelationType.PRINCIPAL_SUPERVISOR
+    )
 
 
 def insert_perimeter(

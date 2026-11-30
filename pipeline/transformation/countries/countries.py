@@ -83,6 +83,7 @@ _DETECTION_READS = (
 
 _DETECT_BY_COUNTRY_NAME = Task(
     "detect_by_country_name",
+    summary="Propose des pays d'après les noms de pays des adresses.",
     # État pays des adresses citées par une publication, relevé avant la détection.
     reads=(*_DETECTION_READS, "addresses.countries", "addresses.publication_count"),
     writes=("address_country_candidates",),
@@ -99,6 +100,7 @@ _DETECT_BY_COUNTRY_NAME = Task(
 
 _DETECT_BY_PLACE_NAME = Task(
     "detect_by_place_name",
+    summary="Propose des pays d'après les noms d'institutions et de villes des adresses.",
     reads=_DETECTION_READS,
     writes=("address_country_candidates",),
     # Adresses marquées depuis la dernière résolution, retirées de la file par `resolve_countries`.
@@ -110,6 +112,7 @@ _DETECT_BY_PLACE_NAME = Task(
 
 _RESOLVE_COUNTRIES = Task(
     "resolve_countries",
+    summary="Retient les pays de chaque adresse parmi les pays proposés.",
     reads=(
         "address_country_candidates",
         "addresses.id",
@@ -131,6 +134,7 @@ _RESOLVE_COUNTRIES = Task(
 
 _REFRESH_SOURCE_RECORD_COUNTRIES = Task(
     "refresh_source_record_countries",
+    summary="Reporte les pays des adresses sur les contributions et les enregistrements sources.",
     reads=(
         "source_contribution_countries_queue",
         "source_contributions.source_record_id",

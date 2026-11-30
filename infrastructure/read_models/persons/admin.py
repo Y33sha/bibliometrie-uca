@@ -30,6 +30,7 @@ from infrastructure.read_models.persons.models import (
     SuspectPublicationOut,
 )
 from infrastructure.read_models.sql_fragments import (
+    EFFECTIVE_HR_PERIODS,
     current_unit,
     name_form_holder,
     other_name_form_holders,
@@ -68,10 +69,10 @@ _SUSPECT_ATTRIBUTIONS_SQL = """
 """
 """Attributions suspectes en attente : contribution toujours rattachée à la personne signalée, hors épinglage."""
 
-_HR_UNITS_SQL = """
+_HR_UNITS_SQL = f"""
     SELECT hp.person_id,
            array_agg(DISTINCT coalesce(st.acronym, st.name, hp.unit_label) ORDER BY coalesce(st.acronym, st.name, hp.unit_label)) AS units
-    FROM hr_periods hp
+    FROM {EFFECTIVE_HR_PERIODS} hp
     LEFT JOIN structures st ON st.id = hp.structure_id
     WHERE hp.person_id = ANY(:ids)
     GROUP BY hp.person_id

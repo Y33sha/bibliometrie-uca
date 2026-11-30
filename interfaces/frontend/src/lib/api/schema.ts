@@ -802,7 +802,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/structures/tutelles": {
+    "/api/structures/relations": {
         parameters: {
             query?: never;
             header?: never;
@@ -812,19 +812,65 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create Tutelle
-         * @description Crée une tutelle entre deux structures.
+         * Create Relation
+         * @description Crée une relation entre une structure et sa structure parente.
          *
-         *     Une tutelle existante (même parent, même enfant) laisse la table inchangée et renvoie `{"status": "already_exists"}`. Renvoie 422 si la tutelle viole le graphe : structure liée à elle-même, ou cycle (l'enfant est déjà un ancêtre du parent). Renvoie 409 si `parent_id` ou `child_id` désigne une structure inexistante.
+         *     Renvoie 422 si la relation relie une structure à elle-même, ferme un cycle, ou commence après sa fin. Renvoie 409 si la relation existe déjà (même parent, enfant, type et date de début) ou si une structure est inexistante.
          */
-        post: operations["create_tutelle_api_structures_tutelles_post"];
+        post: operations["create_relation_api_structures_relations_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/structures/tutelles/{tutelle_id}": {
+    "/api/structures/relations/{relation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Relation
+         * @description Met à jour le type ou les dates d'une relation. `null` efface une date. Renvoie 404 si la relation est inconnue.
+         */
+        put: operations["update_relation_api_structures_relations__relation_id__put"];
+        post?: never;
+        /**
+         * Delete Relation
+         * @description Supprime une relation. Renvoie 404 si elle n'existe pas.
+         */
+        delete: operations["delete_relation_api_structures_relations__relation_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/structures/filiations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Filiation
+         * @description Crée une filiation et écrit les dates de validité qu'elle impose : fermeture de la structure d'origine la veille de la date d'effet, ouverture de la structure issue à la date d'effet, selon le type.
+         *
+         *     Renvoie 422 si une date déjà saisie diffère de la date imposée. Renvoie 409 si les deux structures sont déjà reliées par une filiation. Renvoie 404 si une structure est inconnue.
+         */
+        post: operations["create_filiation_api_structures_filiations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/structures/filiations/{filiation_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -835,10 +881,10 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete Tutelle
-         * @description Supprime une tutelle. Renvoie 404 si elle n'existe pas.
+         * Delete Filiation
+         * @description Supprime une filiation. Les dates de validité des deux structures restent en place. Renvoie 404 si la filiation est inconnue.
          */
-        delete: operations["delete_tutelle_api_structures_tutelles__tutelle_id__delete"];
+        delete: operations["delete_filiation_api_structures_filiations__filiation_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -903,7 +949,7 @@ export interface paths {
         };
         /**
          * Get Structure
-         * @description Renvoie le détail complet d'une structure : la structure, ses tutelles, ses sous-structures et ses formes de nom (`{structure, parents, children, forms}`). Renvoie 404 si la structure n'existe pas.
+         * @description Renvoie le détail complet d'une structure : la structure, ses structures parentes et filles, ses prédécesseurs et successeurs, et ses formes de nom. Renvoie 404 si la structure n'existe pas.
          */
         get: operations["get_structure_api_structures__structure_id__get"];
         /**
@@ -916,7 +962,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Structure
-         * @description Supprime une structure, avec ses formes de nom, ses tutelles et ses liens adresse-structure (`deletion-impact` les compte). Renvoie 404 si elle est inconnue.
+         * @description Supprime une structure, avec ses formes de nom, ses relations, ses filiations et ses liens adresse-structure (`deletion-impact` les compte). Renvoie 404 si elle est inconnue. Une structure disparue se ferme par une date de fin.
          */
         delete: operations["delete_structure_api_structures__structure_id__delete"];
         options?: never;
@@ -1035,7 +1081,7 @@ export interface paths {
         };
         /**
          * Get Structure Deletion Impact
-         * @description Renvoie l'effet de la suppression de la structure, pour la confirmation : formes de nom, tutelles, liens adresse-structure confirmés ou rejetés, périmètres ayant la structure pour racine. Renvoie 404 si la structure n'existe pas.
+         * @description Renvoie l'effet de la suppression de la structure, pour la confirmation : formes de nom, relations, filiations, liens adresse-structure confirmés ou rejetés, périmètres ayant la structure pour racine. Renvoie 404 si la structure n'existe pas.
          */
         get: operations["get_structure_deletion_impact_api_structures__structure_id__deletion_impact_get"];
         put?: never;
@@ -3853,6 +3899,54 @@ export interface components {
             pending: number;
         };
         /**
+         * FiliationCreate
+         * @description Filiation à créer entre une structure d'origine et une structure issue.
+         */
+        FiliationCreate: {
+            /** Origin Id */
+            origin_id: number;
+            /** Successor Id */
+            successor_id: number;
+            /** @default merger */
+            filiation_type: components["schemas"]["FiliationType"];
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+        };
+        /**
+         * FiliationLinkOut
+         * @description Structure reliée par une filiation (`structure_filiations`) : prédécesseur ou successeur.
+         */
+        FiliationLinkOut: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Acronym */
+            acronym: string | null;
+            /** Type */
+            type: string;
+            /** Filiation Id */
+            filiation_id: number;
+            /** Filiation Type */
+            filiation_type: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+        };
+        /**
+         * FiliationType
+         * @description Type d'une filiation entre une structure d'origine et une structure issue. Reflet du type PostgreSQL `structure_filiation_type`.
+         * @enum {string}
+         */
+        FiliationType: "succession" | "integration" | "merger" | "spin_off" | "split";
+        /**
          * FoundCountry
          * @description Pays trouvé pour une adresse, avec ses moyens de détection.
          */
@@ -5622,7 +5716,7 @@ export interface components {
         };
         /**
          * RelatedStructureOut
-         * @description Structure voisine (tutelle ou sous-structure) dans le détail d'une structure.
+         * @description Structure reliée par une relation (`structure_relations`) : structure parente ou structure fille.
          */
         RelatedStructureOut: {
             /** Id */
@@ -5635,8 +5729,41 @@ export interface components {
             acronym: string | null;
             /** Type */
             type: string;
-            /** Tutelle Id */
-            tutelle_id: number;
+            /** Relation Id */
+            relation_id: number;
+            /** Relation Type */
+            relation_type: string;
+            /** Start Date */
+            start_date: string | null;
+            /** End Date */
+            end_date: string | null;
+        };
+        /**
+         * RelationCreate
+         * @description Relation à créer entre une structure (`child_id`) et sa structure parente (`parent_id`).
+         */
+        RelationCreate: {
+            /** Parent Id */
+            parent_id: number;
+            /** Child Id */
+            child_id: number;
+            /** @default principal_supervisor */
+            relation_type: components["schemas"]["StructureRelationType"];
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+        };
+        /**
+         * RelationUpdate
+         * @description Champs modifiables d'une relation. Seuls les champs fournis sont écrits. `null` efface une date et vaut champ non fourni sur le type.
+         */
+        RelationUpdate: {
+            relation_type?: components["schemas"]["StructureRelationType"] | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
         };
         /** ReviewAction */
         ReviewAction: {
@@ -6279,8 +6406,8 @@ export interface components {
             type: components["schemas"]["StructureType"];
             /** Ror Id */
             ror_id?: string | null;
-            /** Rnsr Id */
-            rnsr_id?: string | null;
+            /** Rnsr Ids */
+            rnsr_ids?: string[] | null;
             /** Hal Collection */
             hal_collection?: string | null;
             /**
@@ -6290,6 +6417,13 @@ export interface components {
             api_ids?: {
                 [key: string]: string | string[];
             } | null;
+            /** Start Date */
+            start_date?: string | null;
+            /**
+             * End Date
+             * @description Fin d'activité : une structure à date de fin passée est fermée.
+             */
+            end_date?: string | null;
         };
         /**
          * StructureDeletionImpact
@@ -6298,8 +6432,10 @@ export interface components {
         StructureDeletionImpact: {
             /** Name Forms */
             name_forms: number;
-            /** Tutelles */
-            tutelles: number;
+            /** Relations */
+            relations: number;
+            /** Filiations */
+            filiations: number;
             /** Confirmed Links */
             confirmed_links: number;
             /** Rejected Links */
@@ -6317,6 +6453,10 @@ export interface components {
             parents: components["schemas"]["RelatedStructureOut"][];
             /** Children */
             children: components["schemas"]["RelatedStructureOut"][];
+            /** Predecessors */
+            predecessors: components["schemas"]["FiliationLinkOut"][];
+            /** Successors */
+            successors: components["schemas"]["FiliationLinkOut"][];
             /** Forms */
             forms: components["schemas"]["NameFormOut"][];
             /** Theses Count */
@@ -6336,6 +6476,25 @@ export interface components {
              * @description Les publications des membres pendant leur présence ont au moins une adresse brute (`get_structure_addresses`).
              */
             has_addresses: boolean;
+        };
+        /**
+         * StructureFiliationOut
+         * @description Filiation écrite, renvoyée par POST sur `/api/structures/filiations`.
+         */
+        StructureFiliationOut: {
+            /** Id */
+            id: number;
+            /** Origin Id */
+            origin_id: number;
+            /** Successor Id */
+            successor_id: number;
+            /** Filiation Type */
+            filiation_type: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
         };
         /** StructureInfo */
         StructureInfo: {
@@ -6367,6 +6526,11 @@ export interface components {
             ror_id: string | null;
             /** Hal Collection */
             hal_collection: string | null;
+            /**
+             * End Date
+             * @description Fin d'activité : une structure à date de fin passée est fermée.
+             */
+            end_date: string | null;
             /**
              * Perimeter Ids
              * @description Périmètres qui contiennent la structure, directement ou par une tutelle ; vide hors de tout périmètre.
@@ -6408,14 +6572,21 @@ export interface components {
             type: string;
             /** Ror Id */
             ror_id: string | null;
-            /** Rnsr Id */
-            rnsr_id: string | null;
+            /** Rnsr Ids */
+            rnsr_ids: string[] | null;
             /** Hal Collection */
             hal_collection: string | null;
             /** Api Ids */
             api_ids: {
                 [key: string]: string[];
             } | null;
+            /** Start Date */
+            start_date: string | null;
+            /**
+             * End Date
+             * @description Fin d'activité : une structure à date de fin passée est fermée.
+             */
+            end_date: string | null;
         };
         /**
          * StructurePartner
@@ -6489,25 +6660,35 @@ export interface components {
             name: string;
         };
         /**
-         * StructureTutelleCreateResponse
-         * @description Réponse de POST /api/structures/tutelles : la tutelle créée, ou `{status: "already_exists"}`.
+         * StructureRelationOut
+         * @description Relation écrite, renvoyée par POST et PUT sur `/api/structures/relations`.
          */
-        StructureTutelleCreateResponse: {
+        StructureRelationOut: {
             /** Id */
-            id?: number | null;
+            id: number;
             /** Parent Id */
-            parent_id?: number | null;
+            parent_id: number;
             /** Child Id */
-            child_id?: number | null;
-            /** Status */
-            status?: string | null;
+            child_id: number;
+            /** Relation Type */
+            relation_type: string;
+            /** Start Date */
+            start_date: string | null;
+            /** End Date */
+            end_date: string | null;
         };
+        /**
+         * StructureRelationType
+         * @description Type d'une relation entre une structure et sa structure parente. Reflet du type PostgreSQL `structure_relation_type`.
+         * @enum {string}
+         */
+        StructureRelationType: "principal_supervisor" | "associate_supervisor" | "participant" | "host" | "integrated" | "participating" | "member" | "grouping";
         /**
          * StructureType
          * @description Type de structure. Reflet du type PostgreSQL `structure_type`.
          * @enum {string}
          */
-        StructureType: "universite" | "chu" | "ecole" | "labo" | "equipe" | "site" | "onr" | "admin" | "autre";
+        StructureType: "universite" | "chu" | "ecole" | "onr" | "labo" | "equipe" | "plateforme" | "uar" | "federation" | "cir" | "institut" | "service" | "site" | "autre";
         /**
          * StructureUpdate
          * @description Champs modifiables d'une structure. Seuls les champs fournis sont écrits. `null` efface un champ facultatif.
@@ -6520,14 +6701,18 @@ export interface components {
             type?: components["schemas"]["StructureType"] | null;
             /** Ror Id */
             ror_id?: string | null;
-            /** Rnsr Id */
-            rnsr_id?: string | null;
+            /** Rnsr Ids */
+            rnsr_ids?: string[] | null;
             /** Hal Collection */
             hal_collection?: string | null;
             /** Api Ids */
             api_ids?: {
                 [key: string]: string | string[];
             } | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
         };
         /**
          * StructuresFacetsResponse
@@ -6835,13 +7020,6 @@ export interface components {
         TotalCountResponse: {
             /** Total */
             total: number;
-        };
-        /** TutelleCreate */
-        TutelleCreate: {
-            /** Parent Id */
-            parent_id: number;
-            /** Child Id */
-            child_id: number;
         };
         /** UpdateIdentifierStatus */
         UpdateIdentifierStatus: {
@@ -8297,7 +8475,7 @@ export interface operations {
             };
         };
     };
-    create_tutelle_api_structures_tutelles_post: {
+    create_relation_api_structures_relations_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -8306,7 +8484,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TutelleCreate"];
+                "application/json": components["schemas"]["RelationCreate"];
             };
         };
         responses: {
@@ -8316,7 +8494,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StructureTutelleCreateResponse"];
+                    "application/json": components["schemas"]["StructureRelationOut"];
                 };
             };
             /** @description Validation Error */
@@ -8330,12 +8508,111 @@ export interface operations {
             };
         };
     };
-    delete_tutelle_api_structures_tutelles__tutelle_id__delete: {
+    update_relation_api_structures_relations__relation_id__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                tutelle_id: number;
+                relation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructureRelationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_relation_api_structures_relations__relation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                relation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_filiation_api_structures_filiations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FiliationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructureFiliationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_filiation_api_structures_filiations__filiation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filiation_id: number;
             };
             cookie?: never;
         };

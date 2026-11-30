@@ -15,7 +15,7 @@ Schéma PostgreSQL `structures`.
 | `structure_name_forms` | Formes de nom qui désignent la structure dans une adresse | Une forme de six caractères ou moins exige une frontière de mot |
 | `idref_structures` | Structure d'un laboratoire partenaire de thèse, désigné par son PPN IdRef | |
 
-Les options `is_word_boundary`, `is_excluding` et `requires_context_of` règlent la [reconnaissance des formes de nom](../pipeline/04-affiliations.md) dans les adresses.
+Les options `is_word_boundary`, `is_excluding` et `requires_context_of` règlent la [reconnaissance des formes de nom](../pipeline/03-perimetre.md#indices-de-périmètre) dans les adresses.
 
 ## Périmètres
 
@@ -47,6 +47,6 @@ Les contributions sources sont reliées à leurs adresses par `source_contributi
 **Pipeline :**
 
 - Le pipeline recalcule `perimeter_structures` en tête de la première phase du run qui la lit (`harvest` ou `affiliations`).
-- La phase [`normalize`](../pipeline/03-normalize.md) crée les adresses et les pays qu'en donnent les sources.
-- La phase [`affiliations`](../pipeline/04-affiliations.md) écrit l'origine des adresses sans origine, les rattachements détectés et `idref_structures`. Elle conserve les rattachements confirmés ou saisis à la main. Elle détecte et retient les pays des adresses.
+- La phase [`normalize`](../pipeline/02-moissonnage.md) crée les adresses et les pays qu'en donnent les sources.
+- La phase [`affiliations`](../pipeline/03-perimetre.md) écrit l'origine des adresses sans origine, les rattachements détectés et `idref_structures`. Elle conserve les rattachements confirmés ou saisis à la main. Elle détecte et retient les pays des adresses.
 - La phase `publications` compte les publications des adresses.

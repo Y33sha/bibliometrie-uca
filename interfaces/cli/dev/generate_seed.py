@@ -1,7 +1,7 @@
 # STATUS: recurring (dev)
 """Génère le seed commun et le seed d'établissement à partir des données de référence de la base courante.
 
-Le seed commun (`infrastructure/db/seed.sql`) contient les référentiels partagés par tous les établissements, et la valeur initiale des clés de configuration communes (`INITIAL_CONFIG_VALUES`). Le seed d'établissement (`infrastructure/db/seed_uca.sql` pour UCA) contient les structures, leurs tutelles, les périmètres, les formes de noms, les clés de configuration propres à l'établissement. Les deux seeds se chargent indépendamment l'un de l'autre.
+Le seed commun (`infrastructure/db/seed.sql`) contient les référentiels partagés par tous les établissements, et la valeur initiale des clés de configuration communes (`INITIAL_CONFIG_VALUES`). Le seed d'établissement (`infrastructure/db/seed_uca.sql` pour UCA) contient les structures, leurs relations et leurs filiations, les périmètres, les formes de noms, les clés de configuration propres à l'établissement. Les deux seeds se chargent indépendamment l'un de l'autre.
 
 Usage :
     uv run python -m interfaces.cli.dev.generate_seed
@@ -117,12 +117,13 @@ COMMON_SEED = SeedSpec(
 
 INSTITUTION_SEED = SeedSpec(
     description=(
-        "Seed d'établissement : structures, tutelles, périmètres, formes de noms, "
+        "Seed d'établissement : structures, relations et filiations, périmètres, formes de noms, "
         "clés de configuration propres à l'établissement."
     ),
     tables=(
         {"table": tables.structures},
-        {"table": tables.structure_parents},
+        {"table": tables.structure_relations},
+        {"table": tables.structure_filiations},
         {"table": tables.perimeters},
         {"table": tables.structure_name_forms},
         {"table": tables.config, "where": f"key IN ({_INSTITUTION_KEYS_SQL})"},

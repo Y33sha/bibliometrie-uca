@@ -61,7 +61,8 @@ def _refresh_perimeter_structures(ctx: PhaseContext) -> PhaseMetrics:
 
 PERIMETER_STRUCTURES = Task(
     "perimeter_structures",
-    reads=("perimeters", "structure_parents", "structures"),
+    summary="Dresse la liste des structures de chaque périmètre.",
+    reads=("perimeters", "structure_relations", "structures"),
     writes=("perimeter_structures",),
     run=_refresh_perimeter_structures,
 )

@@ -24,7 +24,9 @@ from infrastructure.read_models.filters import (
     person_exclusion_clause,
     person_laboratory_clause,
 )
+from infrastructure.read_models.sql_fragments import structure_option_label
 from infrastructure.read_models.structures.models import (
+    FiliationLinkOut,
     NameFormOut,
     RelatedStructureOut,
     StructureDeletionImpact,
@@ -121,7 +123,7 @@ def _structure_where(
         binds["types"] = filters.types
     if skip != "tutelles" and filters.tutelle_ids:
         parts.append(
-            "EXISTS (SELECT 1 FROM structure_parents sr"
+            "EXISTS (SELECT 1 FROM structure_relations sr"
             " WHERE sr.child_id = s.id AND sr.parent_id = ANY(:tutelle_ids))"
         )
         binds["tutelle_ids"] = filters.tutelle_ids
@@ -145,7 +147,7 @@ _OUTSIDE_PERIMETERS = (
 
 _TUTELLE_LABELS = """(
     SELECT string_agg(COALESCE(sp.acronym, sp.name), ', ' ORDER BY COALESCE(sp.acronym, sp.name))
-    FROM structure_parents sr
+    FROM structure_relations sr
     JOIN structures sp ON sp.id = sr.parent_id
     WHERE sr.child_id = s.id
 )"""
@@ -162,17 +164,18 @@ _STRUCTURE_SORT: dict[str, str] = {
 
 _STRUCTURE_LIST_COLUMNS = """
     s.id, s.code, s.name, s.acronym, s.structure_type::text AS type,
-    s.ror_id, s.hal_collection,
+    s.ror_id, s.hal_collection, s.end_date,
     ARRAY(
-        SELECT ps.perimeter_id FROM perimeter_structures ps
+        SELECT DISTINCT ps.perimeter_id FROM perimeter_structures ps
         WHERE ps.structure_id = s.id ORDER BY ps.perimeter_id
     ) AS perimeter_ids,
     (SELECT json_agg(json_build_object(
          'id', sp.id, 'code', sp.code, 'name', sp.name, 'acronym', sp.acronym,
          'type', sp.structure_type::text,
-         'tutelle_id', sr.id
+         'relation_id', sr.id, 'relation_type', sr.relation_type::text,
+         'start_date', sr.start_date, 'end_date', sr.end_date
      ) ORDER BY sp.name)
-     FROM structure_parents sr
+     FROM structure_relations sr
      JOIN structures sp ON sp.id = sr.parent_id
      WHERE sr.child_id = s.id
     ) AS tutelles
@@ -188,20 +191,18 @@ def _list_item_from_row(r: Row[tuple[object, ...]]) -> StructureListItem:
         type=r.type,
         ror_id=r.ror_id,
         hal_collection=r.hal_collection,
+        end_date=r.end_date,
         perimeter_ids=list(r.perimeter_ids),
         tutelles=[RelatedStructureOut.model_validate(x) for x in (r.tutelles or [])],
     )
 
 
 def _related_from_row(row: Row[tuple[object, ...]]) -> RelatedStructureOut:
-    return RelatedStructureOut(
-        id=row.id,
-        code=row.code,
-        name=row.name,
-        acronym=row.acronym,
-        type=row.type,
-        tutelle_id=row.tutelle_id,
-    )
+    return RelatedStructureOut.model_validate(row._mapping)
+
+
+def _filiation_link_from_row(row: Row[tuple[object, ...]]) -> FiliationLinkOut:
+    return FiliationLinkOut.model_validate(row._mapping)
 
 
 def _name_form_from_row(row: Row[tuple[object, ...]]) -> NameFormOut:
@@ -271,9 +272,9 @@ class StructuresQueries:
         where, binds = _structure_where(filters, skip="tutelles")
         tutelle_rows = self._conn.execute(
             text(f"""
-                SELECT sp.id AS value, COALESCE(sp.acronym, sp.name) AS label, COUNT(*) AS n
+                SELECT sp.id AS value, {structure_option_label("sp")} AS label, COUNT(*) AS n
                 FROM structures s
-                JOIN structure_parents sr ON sr.child_id = s.id
+                JOIN structure_relations sr ON sr.child_id = s.id
                 JOIN structures sp ON sp.id = sr.parent_id
                 WHERE {where}
                 GROUP BY sp.id, label
@@ -286,7 +287,7 @@ class StructuresQueries:
         perimeter_rows = self._conn.execute(
             text(f"""
                 SELECT pe.id AS value, pe.name AS label,
-                       COUNT(s.id) AS n
+                       COUNT(DISTINCT s.id) AS n
                 FROM perimeters pe
                 LEFT JOIN perimeter_structures ps ON ps.perimeter_id = pe.id
                 LEFT JOIN structures s ON s.id = ps.structure_id AND {where}
@@ -351,11 +352,11 @@ class StructuresQueries:
         )
 
     def get_structure_detail(self, structure_id: int) -> StructureDetailResponse | None:
-        """Renvoie la structure, ses tutelles, ses sous-structures et ses formes de nom, ou `None` si la structure est absente."""
+        """Renvoie la structure, ses structures parentes et filles, ses prédécesseurs et successeurs, et ses formes de nom, ou `None` si la structure est absente."""
         struct_row = self._conn.execute(
             text("""
                 SELECT id, code, name, acronym, structure_type::text AS type,
-                       ror_id, rnsr_id, hal_collection, api_ids
+                       ror_id, rnsr_ids, hal_collection, api_ids, start_date, end_date
                 FROM structures WHERE id = :id
             """),
             {"id": structure_id},
@@ -363,29 +364,35 @@ class StructuresQueries:
         if not struct_row:
             return None
 
-        parent_rows = self._conn.execute(
-            text("""
-                SELECT sr.id AS tutelle_id,
-                       sp.id, sp.code, sp.name, sp.acronym, sp.structure_type::text AS type
-                FROM structure_parents sr
-                JOIN structures sp ON sp.id = sr.parent_id
-                WHERE sr.child_id = :id
-                ORDER BY sp.name
-            """),
-            {"id": structure_id},
-        ).all()
+        def related(own: str, other: str) -> list[RelatedStructureOut]:
+            rows = self._conn.execute(
+                text(f"""
+                    SELECT sr.id AS relation_id, sr.relation_type::text AS relation_type,
+                           sr.start_date, sr.end_date,
+                           s.id, s.code, s.name, s.acronym, s.structure_type::text AS type
+                    FROM structure_relations sr
+                    JOIN structures s ON s.id = sr.{other}
+                    WHERE sr.{own} = :id
+                    ORDER BY s.name, sr.start_date NULLS FIRST
+                """),  # noqa: S608 — colonnes choisies parmi deux constantes
+                {"id": structure_id},
+            ).all()
+            return [_related_from_row(r) for r in rows]
 
-        child_rows = self._conn.execute(
-            text("""
-                SELECT sr.id AS tutelle_id,
-                       sc.id, sc.code, sc.name, sc.acronym, sc.structure_type::text AS type
-                FROM structure_parents sr
-                JOIN structures sc ON sc.id = sr.child_id
-                WHERE sr.parent_id = :id
-                ORDER BY sc.name
-            """),
-            {"id": structure_id},
-        ).all()
+        def filiated(own: str, other: str) -> list[FiliationLinkOut]:
+            rows = self._conn.execute(
+                text(f"""
+                    SELECT f.id AS filiation_id, f.filiation_type::text AS filiation_type,
+                           f.effective_date,
+                           s.id, s.code, s.name, s.acronym, s.structure_type::text AS type
+                    FROM structure_filiations f
+                    JOIN structures s ON s.id = f.{other}
+                    WHERE f.{own} = :id
+                    ORDER BY f.effective_date, s.name
+                """),  # noqa: S608 — colonnes choisies parmi deux constantes
+                {"id": structure_id},
+            ).all()
+            return [_filiation_link_from_row(r) for r in rows]
 
         form_rows = self._conn.execute(
             text("""
@@ -422,19 +429,11 @@ class StructuresQueries:
         ).scalar_one()
 
         return StructureDetailResponse(
-            structure=StructureOut(
-                id=struct_row.id,
-                code=struct_row.code,
-                name=struct_row.name,
-                acronym=struct_row.acronym,
-                type=struct_row.type,
-                ror_id=struct_row.ror_id,
-                rnsr_id=struct_row.rnsr_id,
-                hal_collection=struct_row.hal_collection,
-                api_ids=struct_row.api_ids,
-            ),
-            parents=[_related_from_row(r) for r in parent_rows],
-            children=[_related_from_row(r) for r in child_rows],
+            structure=StructureOut.model_validate(struct_row._mapping),
+            parents=related("child_id", "parent_id"),
+            children=related("parent_id", "child_id"),
+            predecessors=filiated("successor_id", "origin_id"),
+            successors=filiated("origin_id", "successor_id"),
             forms=[_name_form_from_row(r) for r in form_rows],
             theses_count=theses_row.n,
             members_count=members_count,
@@ -576,15 +575,17 @@ class StructuresQueries:
     def get_deletion_impact(self, structure_id: int) -> StructureDeletionImpact | None:
         """Renvoie les données supprimées avec la structure, ou `None` si la structure est absente.
 
-        Ces données sont ses formes de nom, ses tutelles, ses liens adresse-structure confirmés ou rejetés, et les périmètres dont la structure est une racine.
+        Ces données sont ses formes de nom, ses relations, ses filiations, ses liens adresse-structure confirmés ou rejetés, et les périmètres dont la structure est une racine.
         """
         row = self._conn.execute(
             text("""
                 SELECT
                     (SELECT count(*) FROM structure_name_forms WHERE structure_id = s.id)
                         AS name_forms,
-                    (SELECT count(*) FROM structure_parents
-                     WHERE s.id IN (parent_id, child_id)) AS tutelles,
+                    (SELECT count(*) FROM structure_relations
+                     WHERE s.id IN (parent_id, child_id)) AS relations,
+                    (SELECT count(*) FROM structure_filiations
+                     WHERE s.id IN (origin_id, successor_id)) AS filiations,
                     (SELECT count(*) FROM address_structures
                      WHERE structure_id = s.id AND is_confirmed) AS confirmed_links,
                     (SELECT count(*) FROM address_structures

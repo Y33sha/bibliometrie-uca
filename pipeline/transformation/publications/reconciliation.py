@@ -2,7 +2,7 @@
 
 Les enregistrements sources de la file `source_record_keys_queue` et leurs voisins directs reçoivent un plan de `domain.publications.reconciliation.plan_reconciliation`, appliqué par ce module :
 
-- les enregistrements sources de chaque groupe rejoignent son ancre, ou une publication créée ;
+- les enregistrements sources de chaque groupe rejoignent sa publication cible, ou une publication créée ;
 - une publication dissoute redirige ses paiements APC et son identifiant vers son successeur, puis est supprimée (`lifecycle.dissolve`) ;
 - `lifecycle.refresh` recalcule chaque publication touchée, avant comme après la réconciliation, et supprime celles restées sans enregistrement source.
 
@@ -80,7 +80,7 @@ class ReconcileRow(NamedTuple):
     is_matchable: bool
     """Vrai si l'enregistrement source entre dans la réconciliation."""
     publication_doi: str | None
-    """DOI de la publication courante, pour choisir l'ancre ; `None` si l'enregistrement source est orphelin."""
+    """DOI de la publication courante, pour choisir la publication cible ; `None` si l'enregistrement source est orphelin."""
     in_perimeter: bool
     """Vrai si l'enregistrement source a au moins une contribution source dans le périmètre : condition de création d'une publication."""
     manual_merge_ids: list[int]
@@ -102,7 +102,7 @@ _COLS = (
     "WHERE mm.source = {a}.source AND mm.source_id = {a}.source_id "
     "ORDER BY mm.manual_merge_id) AS manual_merge_ids"
 )
-"""Colonnes du voisinage direct : enregistrements sources relevés dans la file (orphelins compris) et enregistrements sources partageant une clé de confirmation avec eux. `publication_doi` sert au choix de l'ancre. `in_perimeter` conditionne la création d'une publication pour une partition d'orphelins."""
+"""Colonnes du voisinage direct : enregistrements sources relevés dans la file (orphelins compris) et enregistrements sources partageant une clé de confirmation avec eux. `publication_doi` sert au choix de la publication cible. `in_perimeter` conditionne la création d'une publication pour une partition d'orphelins."""
 
 _CONFIRMATION_KEY_SQL = (
     "{a}.id_type::text IN "
@@ -301,7 +301,7 @@ def fetch_reconciliation_universe(conn: Connection) -> list[ReconcileRow]:
 def fetch_publication_ids_by_doi(conn: Connection) -> dict[str, int]:
     """Renvoie `doi → id` des publications à DOI.
 
-    `plan_reconciliation` peut ainsi ancrer un groupe sur la publication ayant déjà son DOI, même sans enregistrement source du voisinage rattaché à elle. Cas : publication orpheline après un TRUNCATE et un réimport des sources, ou `publications.doi` différent de ses enregistrements sources. Sinon, le groupe créerait une publication en conflit avec la contrainte unique sur le DOI.
+    `plan_reconciliation` peut ainsi donner à un groupe pour publication cible la publication ayant déjà son DOI, même sans enregistrement source du voisinage rattaché à elle. Cas : publication orpheline après un TRUNCATE et un réimport des sources, ou `publications.doi` différent de ses enregistrements sources. Sinon, le groupe créerait une publication en conflit avec la contrainte unique sur le DOI.
     """
     rows = conn.execute(text("SELECT id, doi FROM publications WHERE doi IS NOT NULL")).all()
     return {row.doi: row.id for row in rows}
@@ -425,7 +425,7 @@ def _member(row: ReconcileRow, doi_targets: dict[str, str]) -> ReconcileMember:
 def _create_new_publication(
     conn: Connection, group: WorkGroup, rows_by_source_record: dict[int, ReconcileRow]
 ) -> int:
-    """Crée la publication d'un groupe sans ancre existante (scission, ou création depuis des orphelins), d'après son enregistrement source à année de plus petit id. `lifecycle.refresh` pose ensuite les métadonnées définitives.
+    """Crée la publication d'un groupe sans publication cible (scission, ou création depuis des orphelins), d'après son enregistrement source à année de plus petit id. `lifecycle.refresh` pose ensuite les métadonnées définitives.
 
     Un groupe sans cible a toujours un membre à année. C'est soit une partition d'orphelins admise par `has_minimal_publication_metadata` (un membre à titre et année), soit la partition perdante d'une scission (membres déjà rattachés, donc à année).
     """
@@ -515,7 +515,7 @@ def _apply(conn: Connection, planned: _Planned) -> AppliedReconciliation:
     splits = 0
     assignments: dict[int, int] = {}
 
-    # Groupes : chaque enregistrement source rejoint son ancre, ou une publication créée.
+    # Groupes : chaque enregistrement source rejoint sa publication cible, ou une publication créée.
     # Une publication est créée pour des orphelins du périmètre, ou pour la partition perdante d'une scission.
     for group in plan.groups:
         target = group.target_publication_id

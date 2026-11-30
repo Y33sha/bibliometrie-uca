@@ -1,6 +1,6 @@
-"""Cohérence entre `structure_parents` et les relations parent/enfant du ROR.
+"""Cohérence entre `structure_relations` et les relations parent/enfant du ROR.
 
-La comparaison se fait sur les clôtures transitives. Un parent ROR est couvert s'il est un ancêtre dans `structure_parents`. Une tutelle est couverte si son parent est un ancêtre dans le ROR.
+La comparaison se fait sur les clôtures transitives. Un parent ROR est couvert s'il est un ancêtre dans `structure_relations`. Une tutelle est couverte si son parent est un ancêtre dans le ROR.
 """
 
 from collections import defaultdict
@@ -17,7 +17,7 @@ class TutelleCoherence:
     absent_from_ror: frozenset[tuple[int, int]]
     """Tutelles `(parent, enfant)` dont le parent est absent des ancêtres ROR de l'enfant."""
     uncovered_ror_parents: frozenset[tuple[int, int]]
-    """Couples `(parent, enfant)` de structures dont le parent ROR est absent des ancêtres de l'enfant dans `structure_parents`."""
+    """Couples `(parent, enfant)` de structures dont le parent ROR est absent des ancêtres de l'enfant dans `structure_relations`."""
     outside_parents: frozenset[tuple[int, RorId]]
     """Couples `(structure, parent ROR)` dont le parent est absent de `structures`."""
     outside_children: frozenset[tuple[int, RorId]]

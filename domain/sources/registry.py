@@ -43,7 +43,7 @@ class SourceProfile:
     aggregator: bool = False
     """Compile les enregistrements d'autres sources (dépôts HAL, Crossref, PubMed). Un enregistrement source de cette source vaut par les liens et les identifiants cités."""
     distinct_works: bool = False
-    """Deux enregistrements sources de la source désignent deux œuvres distinctes : une famille de brevets OPS par invention. Chacun est une ancre de la réconciliation, comme un DOI."""
+    """Deux enregistrements sources de la source désignent deux œuvres distinctes : une famille de brevets OPS par invention. Chacun est une clé de partition de la réconciliation, comme un DOI."""
     structure_ids: str | None = None
     """Nature des identifiants de structure de la source, affichée par le formulaire des structures (servi par `/api/sources/structure-ids`). Seules les sources qui la déclarent ont une clé dans `structures.api_ids`."""
     ranking: bool = False

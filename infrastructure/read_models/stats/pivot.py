@@ -38,6 +38,7 @@ from infrastructure.read_models.publications.filtering import (
     publication_filter_where,
 )
 from infrastructure.read_models.publications.models import NO_LICENSE, PublicationFilters
+from infrastructure.read_models.sql_fragments import structure_option_label
 from infrastructure.read_models.stats.models import (
     PivotDimensionOut,
     PivotIndicatorOut,
@@ -163,7 +164,7 @@ DIMENSIONS: dict[str, Dimension] = {
             "high",
             ordinal=False,
             comparable=True,
-            group_sql="COALESCE(ls.acronym, ls.name)",
+            group_sql=structure_option_label("ls"),
             join_sql=(
                 "JOIN publication_structures lps ON lps.publication_id = p.id "
                 f"JOIN structures ls ON ls.id = lps.structure_id AND {is_laboratory('ls')}"

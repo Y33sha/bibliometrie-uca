@@ -39,12 +39,12 @@ Les pages publiques regroupent les sujets de même libellé normalisé, tous voc
 
 ## Écriture
 
-Une métadonnée fausse se corrige par une règle de [correction](../pipeline/06-metadata-correction.md) sur l'enregistrement source.
+Une métadonnée fausse se corrige par une règle de [correction](../pipeline/04-publications.md#corriger-avant-de-regrouper) sur l'enregistrement source.
 
 **Administration** (`application/services/publication_merge.py`) : fusion manuelle de deux publications (`manual_merges`), respectée par la réconciliation.
 
 **Pipeline :**
 
-- La phase [`publications`](../pipeline/07-publications.md) regroupe les enregistrements sources en publications, puis recalcule les métadonnées de chaque publication touchée. Une publication réunie à une autre est supprimée : son identifiant redirige vers la publication conservée.
-- La phase [`finalize`](../pipeline/10-finalize.md) reporte le périmètre sur les publications et supprime les publications sans contribution rattachée.
-- Les phases [`open_access`](../pipeline/11-enrichissements.md#statut-open-access-open_access), [`relations`](../pipeline/11-enrichissements.md#relations-entre-publications-relations) et [`subjects`](../pipeline/11-enrichissements.md#sujets-subjects) écrivent le statut open access, les relations et les sujets.
+- La phase [`publications`](../pipeline/04-publications.md) regroupe les enregistrements sources en publications, puis recalcule les métadonnées de chaque publication touchée. Une publication réunie à une autre est supprimée : son identifiant redirige vers la publication conservée.
+- La phase `finalize` reporte le périmètre sur les publications et [supprime des publications](../pipeline/03-perimetre.md#créations-et-suppressions).
+- Les phases `open_access`, `relations` et `subjects` écrivent le statut open access, les relations et les sujets.

@@ -54,6 +54,7 @@ from infrastructure.read_models.publications.models import (
     PublicationFilters,
     PublicationsFacetsResponse,
 )
+from infrastructure.read_models.sql_fragments import structure_option_label
 from infrastructure.sql_fragments import is_laboratory, reaches_citation_top
 
 
@@ -91,14 +92,14 @@ class _PublicationFacetsBuilder:
         # `publication_structures` (vue matérialisée, liens sans doublon entre publication et structure) : COUNT(*) par structure, sans jointure aux contributions ni DISTINCT. `where_sql` concerne seulement `p`.
         labs_rows = self.conn.execute(
             text(f"""
-                SELECT s.id::text AS value, COALESCE(s.acronym, s.name) AS label,
+                SELECT s.id::text AS value, {structure_option_label("s")} AS label,
                        COUNT(*) AS count
                 FROM publication_structures ps
                 JOIN publications p ON p.id = ps.publication_id
                 JOIN structures s ON s.id = ps.structure_id
                 WHERE {where_sql}
                   AND {is_laboratory("s")}
-                GROUP BY s.id, s.acronym, s.name
+                GROUP BY s.id, s.acronym, s.name, s.end_date
                 ORDER BY count DESC
             """),
             binds,

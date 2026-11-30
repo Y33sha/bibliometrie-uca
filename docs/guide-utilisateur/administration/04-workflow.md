@@ -92,7 +92,7 @@ Les formes de nom ajoutées ou supprimées prennent effet au run suivant, y comp
 
 #### Fusion des doublons
 
-Quand l'auteur d'une publication n'a pas d'identifiant ([PID](../../glossaire.md#pid)), la [résolution des personnes](../../pipeline/09-persons.md) l'identifie par la forme de son nom. Plusieurs formes de nom pour une même personne créent donc des doublons.
+Quand l'auteur d'une publication n'a pas d'identifiant ([PID](../../glossaire.md#pid)), la [résolution des personnes](../../pipeline/05-personnes.md) l'identifie par la forme de son nom. Plusieurs formes de nom pour une même personne créent donc des doublons.
 
 Il faut **fusionner** les doublons, en particulier après les premiers runs. Une fusion transfère à la personne conservée :
 
@@ -110,11 +110,11 @@ Une publication attribuée à la mauvaise personne se détache depuis le volet d
 
 #### Attributions suspectes
 
-L'onglet « Attributions suspectes » de la liste des personnes présente les publications probablement signées par un homonyme, groupées par personne ([détection](../../pipeline/09-persons.md#attributions-suspectes-suspect_attributions)). On rejette ou on confirme un groupe entier, ou une publication. Le rejet détache la publication de la personne, et nourrit la détection des publications proches. La confirmation épingle la publication sur la personne, et le groupe sort de la file. La file est recalculée à chaque run.
+L'onglet « Attributions suspectes » de la liste des personnes présente les publications probablement signées par un homonyme, groupées par personne ([détection](../../pipeline/05-personnes.md#attributions-suspectes)). On rejette ou on confirme un groupe entier, ou une publication. Le rejet détache la publication de la personne, et nourrit la détection des publications proches. La confirmation épingle la publication sur la personne, et le groupe sort de la file. La file est recalculée à chaque run.
 
 #### Vérification des identifiants de personne
 
-La [résolution des personnes](../../pipeline/09-persons.md) rattache aux personnes les identifiants (ORCID, IdRef, idHAL) présents dans les publications.
+La [résolution des personnes](../../pipeline/05-personnes.md) rattache aux personnes les identifiants (ORCID, IdRef, idHAL) présents dans les publications.
 
 Un identifiant attribué à une personne est en attente (*pending*) par défaut. Après vérification, on le confirme ou on le rejette depuis le volet de la personne. On peut aussi ajouter à la main un identifiant trouvé sur https://orcid.org/ ou https://www.idref.fr/.
 
@@ -129,6 +129,6 @@ Le volet de la personne permet de corriger le nom et le prénom venus des source
 La page `admin/orphan-contributions` liste les [contributions](../../glossaire.md#contribution) de l'établissement sans personne. Deux causes :
 
 - la contribution a été détachée à la main ;
-- le pipeline n'a pas pu décider. Le plus souvent, aucun identifiant ne désigne une personne et le nom en désigne plusieurs, fréquent quand le prénom est réduit à l'initiale. Autres causes : identifiants ou épinglages contradictoires, candidats tous rejetés ([rattachement des personnes](../../pipeline/09-persons.md)).
+- le pipeline n'a pas pu décider. Le plus souvent, aucun identifiant ne désigne une personne et le nom en désigne plusieurs, fréquent quand le prénom est réduit à l'initiale. Autres causes : identifiants ou épinglages contradictoires, candidats tous rejetés ([rattachement des personnes](../../pipeline/05-personnes.md#attribuer-une-contribution-à-une-personne)).
 
 On rattache ces contributions, une par une ou par lot, à une personne existante ou à une personne créée à la main.

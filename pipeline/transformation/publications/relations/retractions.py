@@ -74,6 +74,7 @@ def mark_retracted(conn: Connection, _logger: logging.Logger) -> PhaseMetrics:
 TASKS = (
     Task(
         "flag_retracted_publications",
+        summary="Marque les publications rétractées.",
         reads=(
             "publication_relations",
             *(

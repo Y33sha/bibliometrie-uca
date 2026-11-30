@@ -99,6 +99,7 @@ def resolve(
 TASKS = (
     Task(
         "resolve_prefixes",
+        summary="Demande à doi.org l'agence de chaque préfixe DOI : Crossref, DataCite ou inconnue.",
         reads=(
             "doi_prefixes.id",
             "source_record_identifiers",

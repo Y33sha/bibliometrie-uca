@@ -434,6 +434,7 @@ def _verify_unpaywall(ctx: PhaseContext) -> PhaseMetrics:
 
 RESOLVE_DOIS = Task(
     "resolve_dois",
+    summary="Demande à doi.org l'existence et l'URL de chaque DOI.",
     reads=(
         *_LOOKUP_READS,
         "publication_relations.target_doi",
@@ -456,6 +457,7 @@ RESOLVE_DOIS = Task(
 
 VERIFY_UNPAYWALL = Task(
     "verify_unpaywall",
+    summary="Demande à Unpaywall le statut open access du DOI de chaque publication.",
     reads=(
         "publications.doi",
         "dois.doi",

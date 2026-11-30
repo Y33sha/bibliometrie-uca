@@ -30,7 +30,7 @@ def _args(**surcharges) -> argparse.Namespace:
 
 def _phase(run, name: str = "persons") -> Phase:
     """Renvoie la phase `name`, dont l'exécution appelle `run(ctx)`."""
-    return Phase(name, "Libellé", (Task("essai", run=run),), Block.ENTITIES)
+    return Phase(name, "Libellé", (Task("essai", summary="Essai.", run=run),), Block.ENTITIES)
 
 
 class _FakeRecorder:
@@ -227,7 +227,13 @@ class TestRunOnePhase:
         phase = Phase(
             "persons",
             "Libellé",
-            (Task("essai", run=lambda ctx: executee.append("essai") or PhaseMetrics()),),
+            (
+                Task(
+                    "essai",
+                    summary="Essai.",
+                    run=lambda ctx: executee.append("essai") or PhaseMetrics(),
+                ),
+            ),
             Block.ENTITIES,
             when=lambda ctx: False,
         )
@@ -237,7 +243,7 @@ class TestRunOnePhase:
                 phase,
                 options=_HAL,
                 recorder=recorder,
-                prerequisites=(Task("perimeter_structures", run=_en_echec),),
+                prerequisites=(Task("perimeter_structures", summary="Essai.", run=_en_echec),),
             )
 
         assert sortie.value.code == 1
@@ -301,7 +307,7 @@ class TestExecutePhases:
         monkeypatch.setattr(
             run_pipeline,
             "PERIMETER_STRUCTURES",
-            Task("perimeter_structures", run=lambda ctx: PhaseMetrics()),
+            Task("perimeter_structures", summary="Essai.", run=lambda ctx: PhaseMetrics()),
         )
         return recorder
 
@@ -326,6 +332,7 @@ class TestExecutePhases:
             "PERIMETER_STRUCTURES",
             Task(
                 "perimeter_structures",
+                summary="Essai.",
                 writes=("perimeter_structures",),
                 run=lambda ctx: ordre.append("perimeter_structures") or PhaseMetrics(),
             ),
@@ -334,6 +341,7 @@ class TestExecutePhases:
         def _lectrice(name: str) -> Phase:
             tache = Task(
                 "essai",
+                summary="Essai.",
                 reads=("perimeter_structures",),
                 run=lambda ctx: ordre.append(name) or PhaseMetrics(),
             )
@@ -356,6 +364,7 @@ class TestExecutePhases:
             "PERIMETER_STRUCTURES",
             Task(
                 "perimeter_structures",
+                summary="Essai.",
                 writes=("perimeter_structures",),
                 run=lambda ctx: appels.append("perimeter_structures") or PhaseMetrics(),
             ),

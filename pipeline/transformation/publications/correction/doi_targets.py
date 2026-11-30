@@ -36,12 +36,12 @@ from pipeline.transformation.publications.correction.correction_store import (
 def compute_doi_targets(
     rows: list[SecondaryFormRow],
     versioned_dois: Iterable[str] = (),
-    anchor_dois: Set[str] = frozenset(),
+    strong_dois: Set[str] = frozenset(),
 ) -> list[DoiTarget]:
     """Calcule la cible de chaque DOI déclaré forme secondaire (`doi_target`), puis de chaque DOI à suffixe de version sans cible déclarée (`version_targets`).
 
     Args:
-        anchor_dois: DOI actifs `primary` ou `derived` des enregistrements sources, parmi les formes sans version.
+        strong_dois: DOI actifs `primary` ou `derived` des enregistrements sources, parmi les formes sans version.
     """
     declarations: dict[str, list[SecondaryFormDeclaration]] = defaultdict(list)
     for row in rows:
@@ -53,7 +53,7 @@ def compute_doi_targets(
     ]
     declared_dois = {t.doi for t in declared}
     return declared + [
-        t for t in version_targets(versioned_dois, anchor_dois) if t.doi not in declared_dois
+        t for t in version_targets(versioned_dois, strong_dois) if t.doi not in declared_dois
     ]
 
 
@@ -72,7 +72,7 @@ def run(conn: Connection, logger: logging.Logger) -> PhaseMetrics:
     )
 
     unversioned = [v.unversioned for doi in versioned if (v := doi_version(doi)) is not None]
-    targets = compute_doi_targets(rows, versioned, store.fetch_anchor_dois(unversioned))
+    targets = compute_doi_targets(rows, versioned, store.fetch_strong_dois(unversioned))
     changed = store.replace_doi_targets(targets)
     logger.info(
         "%s%s, dont %s",

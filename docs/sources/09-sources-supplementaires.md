@@ -21,11 +21,11 @@ Consultée par DOI pour le statut open access des publications. Les DOI DataCite
 
 ### Données récupérées
 
-Une seule donnée consommée : le `oa_status` du payload Unpaywall, mappé sur l'enum du référentiel : `gold`, `hybrid`, `bronze`, `green`, `closed`. La phase [`dois`](../pipeline/05-publishing.md#référentiel-des-doi-dois) l'écrit par DOI dans `sources.dois`, avec la date de l'interrogation. Un DOI absent d'Unpaywall y reçoit un statut nul.
+Une seule donnée consommée : le `oa_status` du payload Unpaywall, mappé sur l'enum du référentiel : `gold`, `hybrid`, `bronze`, `green`, `closed`. La phase `open_access` l'écrit par DOI dans `sources.dois`, avec la date de l'interrogation. Un DOI absent d'Unpaywall y reçoit un statut nul.
 
 ### Particularités
 
-Le verdict d'Unpaywall relève le statut déduit des copies, sans l'abaisser ([règle](../pipeline/07-publications.md#recalcul-des-métadonnées)).
+Le verdict d'Unpaywall relève le statut déduit des copies, sans l'abaisser (`domain/publications/open_access.py`).
 
 ## doi.org
 
@@ -38,7 +38,7 @@ Aucun identifiant d'accès n'est requis. Les requêtes s'identifient par leur `U
 - `https://doi.org/ra/<préfixe>,<préfixe>` : agence d'enregistrement de chaque préfixe DOI.
 - `https://doi.org/api/handles/<doi>` : handle du DOI, 404 pour un DOI inconnu. L'URL de résolution est la valeur de type `URL` du handle.
 
-La phase [`dois`](../pipeline/05-publishing.md#référentiel-des-doi-dois) interroge les deux services.
+La phase `dois` interroge les deux services.
 
 ### Données récupérées
 
@@ -54,7 +54,7 @@ L'URL de résolution d'un DOI est aussi dans les payloads de Crossref (`resource
 
 https://www.sudoc.fr/ — catalogue collectif des bibliothèques de l'enseignement supérieur (ABES)
 
-Source des titres des revues et des liens entre leurs ISSN. Consommée par `check_issns_in_sudoc`, dans la phase [`publishing`](../pipeline/05-publishing.md).
+Source des titres des revues et des liens entre leurs ISSN. Consommée par `check_issns_in_sudoc`, dans la phase `publishing`.
 
 ### Services utilisés
 
@@ -71,7 +71,7 @@ Une notice Sudoc décrit une revue sur un support : le papier, l'en ligne et le 
 
 https://www.issn.org/ — attribue les ISSN et les ISSN-L.
 
-Donne l'ISSN-L de chaque ISSN. Consommée par `import_issnl_table`, dans la phase [`publishing`](../pipeline/05-publishing.md).
+Donne l'ISSN-L de chaque ISSN. Consommée par `import_issnl_table`, dans la phase `publishing`.
 
 ### Table utilisée
 
@@ -87,7 +87,7 @@ Stockage : `serial_issns.issnl`, `serial_issns.issnl_checked_at`. Un ISSN absent
 
 https://doaj.org/ — Directory of Open Access Journals
 
-Donne les conditions de publication des revues du DOAJ : frais, licence, droits d'auteur. Consommée par `enrich_serials_from_doaj`, dans la phase [`publishing`](../pipeline/05-publishing.md). La présence d'une revue dans le DOAJ vient d'[OpenAlex](03-openalex.md) (liste `doaj`).
+Donne les conditions de publication des revues du DOAJ : frais, licence, droits d'auteur. Consommée par `enrich_serials_from_doaj`, dans la phase `publishing`. La présence d'une revue dans le DOAJ vient d'[OpenAlex](03-openalex.md) (liste `doaj`).
 
 ### Dump utilisé
 

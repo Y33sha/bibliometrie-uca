@@ -13,9 +13,9 @@ from pipeline.task_runner import execute_tasks, run_phase
 def test_l_executeur_mesure_la_duree_des_seules_taches_executees(contexte):
     """Une tâche exécutée reçoit sa durée, rangée aussi dans le contexte. Une tâche écartée par sa condition est absente du résultat."""
     tasks = (
-        Task("une", run=lambda _ctx: PhaseMetrics()),
-        Task("ecartee", run=lambda _ctx: PhaseMetrics(), when=lambda _ctx: False),
-        Task("deux", run=lambda _ctx: PhaseMetrics()),
+        Task("une", summary="Essai.", run=lambda _ctx: PhaseMetrics()),
+        Task("ecartee", summary="Essai.", run=lambda _ctx: PhaseMetrics(), when=lambda _ctx: False),
+        Task("deux", summary="Essai.", run=lambda _ctx: PhaseMetrics()),
     )
 
     ctx = contexte()
@@ -31,6 +31,7 @@ def test_l_executeur_ecrit_le_bilan_de_chaque_section_dans_l_ordre_des_taches(co
     tasks = (
         Task(
             "issn",
+            summary="Essai.",
             run=lambda _ctx: PhaseMetrics(report="a"),
             section="Revues",
             label="ISSN",
@@ -38,14 +39,22 @@ def test_l_executeur_ecrit_le_bilan_de_chaque_section_dans_l_ordre_des_taches(co
         ),
         Task(
             "titres",
+            summary="Essai.",
             run=lambda _ctx: PhaseMetrics(report="b"),
             section="Revues",
             label="Titres",
             parallel_group="g",
         ),
-        Task("types", run=lambda _ctx: PhaseMetrics(report="c"), section="Revues", label="Types"),
+        Task(
+            "types",
+            summary="Essai.",
+            run=lambda _ctx: PhaseMetrics(report="c"),
+            section="Revues",
+            label="Types",
+        ),
         Task(
             "editeurs",
+            summary="Essai.",
             run=lambda _ctx: PhaseMetrics(),
             section="Éditeurs",
             label="Éditeurs",
@@ -71,9 +80,15 @@ def test_l_executeur_ecrit_le_bilan_de_chaque_section_dans_l_ordre_des_taches(co
 def test_la_derniere_ligne_d_une_phase_sans_section_la_ferme(contexte, caplog):
     """Les lignes d'une tâche sans section vont au seul journal. La dernière tâche exécutée ferme la phase, même suivie d'une tâche écartée."""
     tasks = (
-        Task("hal", run=lambda _ctx: PhaseMetrics(new=1), label="HAL"),
-        Task("openalex", run=lambda _ctx: PhaseMetrics(new=2), label="OpenAlex"),
-        Task("wos", run=lambda _ctx: PhaseMetrics(), label="WoS", when=lambda _ctx: False),
+        Task("hal", summary="Essai.", run=lambda _ctx: PhaseMetrics(new=1), label="HAL"),
+        Task("openalex", summary="Essai.", run=lambda _ctx: PhaseMetrics(new=2), label="OpenAlex"),
+        Task(
+            "wos",
+            summary="Essai.",
+            run=lambda _ctx: PhaseMetrics(),
+            label="WoS",
+            when=lambda _ctx: False,
+        ),
     )
 
     with caplog.at_level(logging.INFO, logger="test"):
@@ -92,8 +107,8 @@ def test_les_notes_suivent_la_ligne_de_bilan_et_ses_cas_vont_au_seul_journal(con
         return PhaseMetrics(report=report, notes=[ReportNote("1 cas", ("c1",))])
 
     tasks = (
-        Task("a", run=lambda _ctx: _metriques("a"), section="S", label="A"),
-        Task("b", run=lambda _ctx: _metriques("b"), section="S", label="B"),
+        Task("a", summary="Essai.", run=lambda _ctx: _metriques("a"), section="S", label="A"),
+        Task("b", summary="Essai.", run=lambda _ctx: _metriques("b"), section="S", label="B"),
     )
 
     with caplog.at_level(logging.INFO, logger="test"):
@@ -120,9 +135,19 @@ def test_le_bilan_d_une_tache_en_erreur_partielle_garde_ses_compteurs(contexte, 
         return metrics
 
     tasks = (
-        Task("hal", run=lambda _ctx: _metriques("harvest_error"), section="Sources", label="HAL"),
         Task(
-            "wos", run=lambda _ctx: _metriques("source_unavailable"), section="Sources", label="WoS"
+            "hal",
+            summary="Essai.",
+            run=lambda _ctx: _metriques("harvest_error"),
+            section="Sources",
+            label="HAL",
+        ),
+        Task(
+            "wos",
+            summary="Essai.",
+            run=lambda _ctx: _metriques("source_unavailable"),
+            section="Sources",
+            label="WoS",
         ),
     )
 
@@ -147,7 +172,7 @@ def test_un_groupe_parallele_ouvre_une_file_par_source(contexte):
             ordre.append(name)
             return PhaseMetrics()
 
-        return Task(name, run=run, network=network, parallel_group="g")
+        return Task(name, summary="Essai.", run=run, network=network, parallel_group="g")
 
     execute_tasks(
         (
@@ -165,7 +190,9 @@ def test_une_etape_de_premier_niveau_donne_le_titre_de_section_de_ses_taches(con
     """Les tâches d'une étape placée dans une autre écrivent sous le titre de l'étape englobante. Une tâche hors étape, ou dans une étape sans titre, garde sa `section`."""
 
     def tache(name: str, **kwargs) -> Task:
-        return Task(name, run=lambda _ctx: PhaseMetrics(report=name), label=name, **kwargs)
+        return Task(
+            name, summary="Essai.", run=lambda _ctx: PhaseMetrics(report=name), label=name, **kwargs
+        )
 
     children = (
         Step(
@@ -193,8 +220,8 @@ def test_une_etape_de_premier_niveau_donne_le_titre_de_section_de_ses_taches(con
 
 
 _TACHES = (
-    Task("une", run=lambda _ctx: PhaseMetrics(new=1)),
-    Task("deux", run=lambda _ctx: PhaseMetrics(new=2)),
+    Task("une", summary="Essai.", run=lambda _ctx: PhaseMetrics(new=1)),
+    Task("deux", summary="Essai.", run=lambda _ctx: PhaseMetrics(new=2)),
 )
 
 
@@ -216,7 +243,7 @@ def test_une_precondition_non_remplie_arrete_la_phase_avant_ses_taches(contexte)
     def check(_ctx) -> None:
         raise RuntimeError("périmètre vide")
 
-    tache = Task("une", run=lambda _ctx: appels.append("une") or PhaseMetrics())
+    tache = Task("une", summary="Essai.", run=lambda _ctx: appels.append("une") or PhaseMetrics())
     with pytest.raises(RuntimeError, match="périmètre vide"):
         run_phase(Phase("essai", "Essai", (tache,), Block.ENTITIES, check=check), contexte())
 
@@ -226,7 +253,9 @@ def test_une_precondition_non_remplie_arrete_la_phase_avant_ses_taches(contexte)
 def test_une_phase_ecartee_par_sa_condition_le_signale_sans_executer_ses_taches(contexte, caplog):
     """La condition reçoit le contexte de la phase, comme celle d'une tâche."""
     appels: list[str] = []
-    tache = Task("une", run=lambda _ctx: appels.append("une") or PhaseMetrics(new=1))
+    tache = Task(
+        "une", summary="Essai.", run=lambda _ctx: appels.append("une") or PhaseMetrics(new=1)
+    )
     phase = Phase(
         "essai",
         "Essai",
@@ -247,7 +276,7 @@ def test_une_phase_a_ligne_de_total_ecrit_le_total_de_plusieurs_taches_executees
     """Le total d'une seule tâche exécutée redirait sa ligne de bilan : la phase l'omet."""
     une_seule = (
         _TACHES[0],
-        Task("ecartee", run=lambda _ctx: PhaseMetrics(), when=lambda _ctx: False),
+        Task("ecartee", summary="Essai.", run=lambda _ctx: PhaseMetrics(), when=lambda _ctx: False),
     )
 
     with caplog.at_level(logging.INFO, logger="test"):

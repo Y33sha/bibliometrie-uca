@@ -15,9 +15,9 @@ Schéma PostgreSQL `ref`.
 | `ror_organizations` | Organisations du Research Organization Registry. `structures.ror_id` les relie aux structures | `interfaces/cli/imports/import_ror_dump.py` |
 | `ror_relations` | Relations parent-enfant entre organisations ROR | `interfaces/cli/imports/import_ror_dump.py` |
 | `ror_dump_imports` | Imports du fichier ROR, avec leur date | `interfaces/cli/imports/import_ror_dump.py` |
-| `hal_structures` | Structures du référentiel HAL citées par les contributions sources | phase [`affiliations`](../pipeline/04-affiliations.md) |
-| `hal_structure_relations` | Relations parent-enfant entre structures HAL | phase `affiliations` |
-| `hal_structure_aliases` | Fiches en double du référentiel HAL, avec la structure conservée | phase `affiliations` |
+| `hal_structures` | Structures du référentiel HAL citées par les contributions sources | phase `structures` |
+| `hal_structure_relations` | Relations parent-enfant entre structures HAL | phase `structures` |
+| `hal_structure_aliases` | Fiches en double du référentiel HAL, avec la structure conservée | phase `structures` |
 
 ## Exploitation
 

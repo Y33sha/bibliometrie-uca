@@ -343,15 +343,15 @@ def doi_target(declarations: Iterable[SecondaryFormDeclaration], *, doi: str) ->
     return DoiTarget(doi, declaration.target_doi, declaration.rule) if declaration else None
 
 
-def version_targets(dois: Iterable[str], anchor_dois: Set[str]) -> list[DoiTarget]:
-    """Renvoie la cible de chaque DOI à suffixe de version de `dois` (`doi_version`) : sa forme sans version quand c'est un DOI de `anchor_dois`, sinon la version de plus grand numéro parmi `dois`. La version la plus récente reste alors sans cible."""
+def version_targets(dois: Iterable[str], strong_dois: Set[str]) -> list[DoiTarget]:
+    """Renvoie la cible de chaque DOI à suffixe de version de `dois` (`doi_version`) : sa forme sans version quand c'est un DOI de `strong_dois`, sinon la version de plus grand numéro parmi `dois`. La version la plus récente reste alors sans cible."""
     families: dict[str, list[tuple[int, str]]] = defaultdict(list)
     for doi in set(dois):
         if (version := doi_version(doi)) is not None:
             families[version.unversioned].append((version.number, doi))
     targets: list[DoiTarget] = []
     for unversioned, versions in families.items():
-        if unversioned in anchor_dois:
+        if unversioned in strong_dois:
             targets.extend(
                 DoiTarget(doi, unversioned, DoiTargetRule.DOI_VERSION_TO_UNVERSIONED)
                 for _, doi in versions

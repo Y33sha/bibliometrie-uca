@@ -42,7 +42,9 @@ def test_l_interface_d_une_etape_omet_les_lectures_de_ses_propres_ecritures():
     """Une donnée écrite par une tâche de l'étape, puis lue par une tâche suivante, reste interne à l'étape."""
 
     def tache(name: str, reads: tuple[str, ...], writes: tuple[str, ...]) -> Task:
-        return Task(name, run=lambda _ctx: PhaseMetrics(), reads=reads, writes=writes)
+        return Task(
+            name, summary="Essai.", run=lambda _ctx: PhaseMetrics(), reads=reads, writes=writes
+        )
 
     etape = Step(
         "revues",
@@ -132,7 +134,7 @@ def test_chaque_donnee_declaree_existe_dans_le_schema():
 
 
 def _task(name: str, **declarations: tuple[str, ...]) -> Task:
-    return Task(name, run=lambda _ctx: PhaseMetrics(), **declarations)
+    return Task(name, summary="Essai.", run=lambda _ctx: PhaseMetrics(), **declarations)
 
 
 def test_lecture_non_declaree_detectee():

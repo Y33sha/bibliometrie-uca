@@ -122,7 +122,7 @@ def test_le_recapitulatif_d_une_source_suit_sa_ligne_de_bilan(lancer, caplog):
     debut = messages.index("  └─ HAL : 3 documents normalisés, 1 document écarté, 1 erreur")
     assert messages[debut : debut + 11] == [
         "  └─ HAL : 3 documents normalisés, 1 document écarté, 1 erreur",
-        "     documents écartés aux métadonnées incomplètes ou non conformes",
+        "     1 document écarté aux métadonnées incomplètes ou non conformes",
         "     hal-1",
         "     2 documents de type inconnu « study-registration »",
         "     hal-2",

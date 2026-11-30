@@ -2,9 +2,9 @@
 
 *À jour le 2026-10-26.*
 
-Une contribution est la participation d'une personne à une publication. Elle réunit les contributions sources de cette personne, au plus une par enregistrement source de la publication. Elle désigne la personne quand la [résolution des personnes](../pipeline/09-persons.md) l'a trouvée ; sinon, la contribution est orpheline. Une personne a au plus une contribution par publication.
+Une contribution est la participation d'une personne à une publication. Elle réunit les contributions sources de cette personne, au plus une par enregistrement source de la publication. Elle désigne la personne quand la [résolution des personnes](../pipeline/05-personnes.md) l'a trouvée ; sinon, la contribution est orpheline. Une personne a au plus une contribution par publication.
 
-Les contributions sources collectives et les doublons d'auteur restent hors de toute contribution, comme d'autres cas décrits par l'[alignement des auteurs](../pipeline/08-author-grouping.md#contributions-sources-écartées).
+Les contributions sources collectives et les doublons d'auteur restent hors de toute contribution ([alignement des auteurs](../pipeline/05-personnes.md#aligner-les-auteurs)).
 
 ## Tables
 
@@ -21,9 +21,9 @@ Les décisions humaines sur le rattachement sont décrites avec les [personnes](
 
 **Pipeline.**
 
-- La phase [`author_grouping`](../pipeline/08-author-grouping.md) forme les contributions et recompose leurs attributs. Une contribution garde son identifiant d'une exécution à l'autre, et sa personne avec lui.
-- La phase [`persons`](../pipeline/09-persons.md) décide la personne de chaque contribution.
-- La phase [`finalize`](../pipeline/10-finalize.md) reporte le périmètre sur les publications et supprime les publications sans contribution rattachée.
+- La phase [`author_grouping`](../pipeline/05-personnes.md#aligner-les-auteurs) forme les contributions et recompose leurs attributs. Une contribution garde son identifiant d'une exécution à l'autre, et sa personne avec lui.
+- La phase [`persons`](../pipeline/05-personnes.md) décide la personne de chaque contribution.
+- La phase `finalize` reporte le périmètre sur les publications et [supprime des publications](../pipeline/03-perimetre.md#créations-et-suppressions).
 
 **Administration** (`application/services/contributions.py`) :
 

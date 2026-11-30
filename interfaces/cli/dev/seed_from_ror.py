@@ -18,6 +18,7 @@ from domain.countries import normalize_country_code
 from domain.normalize import normalize_text
 from domain.structures.identifiers import RorId
 from domain.structures.name_forms import is_short_form
+from domain.structures.relations import StructureRelationType
 from domain.structures.structure import StructureType
 from domain.types import JsonValue, as_int, as_mapping, as_sequence, as_str
 from infrastructure.db import tables
@@ -210,9 +211,11 @@ def build_institution_seed(
                 "acronym": org.acronym,
                 "structure_type": structure_type.value,
                 "ror_id": org.ror_id,
-                "rnsr_id": None,
+                "rnsr_ids": None,
                 "hal_collection": hal_collections.get(org.ror_id),
                 "api_ids": api_ids,
+                "start_date": None,
+                "end_date": None,
             }
         )
         return structure_id
@@ -240,7 +243,16 @@ def build_institution_seed(
             skipped.append(child)
             continue
         child_id = add_structure(child, structure_type, None)
-        tutelles.append({"id": len(tutelles) + 1, "parent_id": root_id, "child_id": child_id})
+        tutelles.append(
+            {
+                "id": len(tutelles) + 1,
+                "parent_id": root_id,
+                "child_id": child_id,
+                "relation_type": StructureRelationType.PRINCIPAL_SUPERVISOR.value,
+                "start_date": None,
+                "end_date": None,
+            }
+        )
         add_forms(child, child_id, root_id)
 
     perimeters: list[dict[str, JsonValue]] = [
@@ -279,7 +291,8 @@ def build_institution_seed(
 
     rows_by_table = {
         "structures": structures,
-        "structure_parents": tutelles,
+        "structure_relations": tutelles,
+        "structure_filiations": [],
         "perimeters": perimeters,
         "structure_name_forms": forms,
         "config": config,

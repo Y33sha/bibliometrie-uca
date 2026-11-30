@@ -101,6 +101,22 @@ def is_laboratory(structure: str = "s") -> str:
     )
 
 
+FINAL_HEIRS_CTE = """final_heirs AS MATERIALIZED (
+    SELECT DISTINCT ON (structure_id) structure_id, heir_id
+    FROM structure_heirs
+    ORDER BY structure_id, depth DESC
+)"""
+"""CTE `final_heirs` : dernière héritière de chaque structure à héritière (`structure_heirs`)."""
+
+
+def final_heir(structure_id: str) -> str:
+    """Renvoie l'expression de la dernière héritière de la structure `structure_id`, à défaut la structure elle-même. La requête définit `FINAL_HEIRS_CTE`."""
+    return (
+        f"COALESCE((SELECT fh.heir_id FROM final_heirs fh WHERE fh.structure_id = {structure_id}),"
+        f" {structure_id})"
+    )
+
+
 def is_raw_address(address: str = "a") -> str:
     """Renvoie la condition vraie quand l'adresse aliasée `address` est une adresse brute. Une adresse sans origine en est exclue."""
     return f"{address}.origin = '{AddressOrigin.RAW.value}'"

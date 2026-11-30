@@ -4,12 +4,17 @@
 export const STRUCTURE_TYPES: readonly { value: string; label: string }[] = [
   { value: "labo", label: "Laboratoire" },
   { value: "equipe", label: "Équipe" },
+  { value: "plateforme", label: "Plateforme" },
+  { value: "uar", label: "Unité d'appui et de recherche" },
+  { value: "federation", label: "Fédération de recherche" },
+  { value: "cir", label: "Centre international de recherche" },
   { value: "universite", label: "Université" },
   { value: "ecole", label: "École" },
   { value: "chu", label: "CHU" },
   { value: "onr", label: "ONR" },
+  { value: "institut", label: "Institut" },
+  { value: "service", label: "Service" },
   { value: "site", label: "Site" },
-  { value: "admin", label: "Administration" },
   { value: "autre", label: "Autre" },
 ];
 
@@ -21,7 +26,12 @@ export const STRUCTURE_GROUP_LABELS: Readonly<Record<string, string>> = {
   ecole: "Écoles",
   labo: "Laboratoires",
   equipe: "Équipes",
-  admin: "Administrations",
+  plateforme: "Plateformes",
+  uar: "Unités d'appui et de recherche",
+  federation: "Fédérations de recherche",
+  cir: "Centres internationaux de recherche",
+  institut: "Instituts",
+  service: "Services",
   autre: "Autres",
   site: "Sites",
 };

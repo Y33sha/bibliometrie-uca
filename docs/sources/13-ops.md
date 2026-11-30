@@ -10,7 +10,7 @@ Open Patent Services (OPS) est l'API de l'Office européen des brevets. Elle cou
 
 Une famille de brevets réunit les demandes déposées auprès de plusieurs offices (FR, EP, WO, US…) pour une même invention. Un enregistrement source OPS est une famille INPADOC : les demandes liées par leurs priorités. Son identifiant est le numéro de la priorité la plus ancienne, c'est-à-dire de la première demande déposée pour l'invention.
 
-Le [moissonnage](../pipeline/02-harvest.md#moissonnage-par-affiliation-harvest) cherche les publications par les graphies des déposants du périmètre, renseignées dans les `api_ids` de la structure sous leur forme de comparaison (`normalize_text`). Une publication est gardée si un déposant a exactement l'une de ces graphies et si l'année de sa priorité est dans la fenêtre du run. Le moissonnage demande ensuite la famille de chaque publication gardée.
+Le [moissonnage](../pipeline/02-moissonnage.md#retrouver-tous-les-documents) cherche les publications par les graphies des déposants du périmètre, renseignées dans les `api_ids` de la structure sous leur forme de comparaison (`normalize_text`). Une publication est gardée si un déposant a exactement l'une de ces graphies et si l'année de sa priorité est dans la fenêtre du run. Le moissonnage demande ensuite la famille de chaque publication gardée.
 
 ## API utilisée
 
@@ -34,11 +34,11 @@ Le [moissonnage](../pipeline/02-harvest.md#moissonnage-par-affiliation-harvest) 
 
 Les numéros de publication (`patent_publication_number`) et de demande (`patent_application_number`) suivent le format docdb : office, puis numéro, sans code de type. Une demande internationale s'écrit sous l'office WO, sans office de dépôt (`FR2017051773` → `WO2017051773`). Une demande américaine publiée s'écrit sans le zéro qui suit l'année (`US20240211607` → `US2024211607`).
 
-Ces numéros sont des clés de confirmation de la [réconciliation](../pipeline/07-publications.md) : un dépôt HAL de brevet rejoint ainsi sa famille. Un dépôt HAL sans famille en base cherche sa famille dans OPS par numéro, à la phase [`fetch_missing`](../pipeline/02-harvest.md#documents-absents-dune-source-fetch_missing).
+Ces numéros sont des clés de confirmation de la [réconciliation](../pipeline/04-publications.md#reconnaître-le-même-document) : un dépôt HAL de brevet rejoint ainsi sa famille. Un dépôt HAL sans famille en base cherche sa famille dans OPS par numéro, à la phase [`fetch_missing`](../pipeline/02-moissonnage.md#retrouver-tous-les-documents).
 
 ### Noms des déposants et des inventeurs
 
-OPS donne chaque nom sous deux formats : le format original et le format epodoc, abrégé et suivi du pays (`UNIV CLERMONT AUVERGNE [FR]`). Un déposant prend des graphies multiples d'un office à l'autre. Les formes de comparaison de toutes ces graphies vont dans `source_extras.patent_applicant_forms`. La phase [`affiliations`](../pipeline/04-affiliations.md) les compare aux graphies de la structure : l'indice de périmètre `patent_applicant` va alors à tous les inventeurs de la famille.
+OPS donne chaque nom sous deux formats : le format original et le format epodoc, abrégé et suivi du pays (`UNIV CLERMONT AUVERGNE [FR]`). Un déposant prend des graphies multiples d'un office à l'autre. Les formes de comparaison de toutes ces graphies vont dans `source_extras.patent_applicant_forms`. La phase [`affiliations`](../pipeline/03-perimetre.md) les compare aux graphies de la structure : l'indice de périmètre `patent_applicant` va alors à tous les inventeurs de la famille.
 
 Un inventeur se rattache à une personne existante par son nom.
 

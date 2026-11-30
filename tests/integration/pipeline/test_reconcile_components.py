@@ -261,7 +261,7 @@ class TestUniverse:
 
 class TestEndToEnd:
     def test_two_publications_sharing_doi_merged(self, sa_sync_conn):
-        """Deux publications dont les enregistrements sources partagent un DOI sont fusionnées. Aucune des deux n'a le DOI : l'ancre est la publication du plus petit enregistrement source."""
+        """Deux publications dont les enregistrements sources partagent un DOI sont fusionnées. Aucune des deux n'a le DOI : la publication cible est celle du plus petit enregistrement source."""
         conn = sa_sync_conn
         publication_a = _seed_publication(conn)
         publication_b = _seed_publication(conn)
@@ -270,21 +270,21 @@ class TestEndToEnd:
 
         reconcile(conn, logger)
 
-        anchor, absorbed = (
+        target, absorbed = (
             (publication_a, publication_b)
             if source_record_a < source_record_b
             else (publication_b, publication_a)
         )
-        assert _publication_exists(conn, anchor)
+        assert _publication_exists(conn, target)
         assert not _publication_exists(conn, absorbed)
-        assert redirect_of(conn, MergedEntity.PUBLICATION, absorbed) == anchor
-        assert _source_record_state(conn, source_record_a) == (anchor, False)
-        assert _source_record_state(conn, source_record_b) == (anchor, False)
+        assert redirect_of(conn, MergedEntity.PUBLICATION, absorbed) == target
+        assert _source_record_state(conn, source_record_a) == (target, False)
+        assert _source_record_state(conn, source_record_b) == (target, False)
 
     def test_publication_keeping_sources_outside_neighborhood_survives_without_redirect(
         self, sa_sync_conn
     ):
-        """L'enregistrement source voisin rejoint l'ancre ; sa publication garde un autre enregistrement source, hors du voisinage. Elle survit, sans redirection."""
+        """L'enregistrement source voisin rejoint la publication cible ; sa publication garde un autre enregistrement source, hors du voisinage. Elle survit, sans redirection."""
         conn = sa_sync_conn
         publication_a = _seed_publication(conn)
         publication_b = _seed_publication(conn)
@@ -368,7 +368,7 @@ class TestEndToEnd:
         assert stats.detached == 2
 
     def test_merged_publication_with_excluded_record_hands_over_to_successor(self, sa_sync_conn):
-        """La publication absorbée perd aussi un enregistrement source de paratexte. Elle est dissoute : ses paiements APC et son identifiant passent à l'ancre."""
+        """La publication absorbée perd aussi un enregistrement source de paratexte. Elle est dissoute : ses paiements APC et son identifiant passent à la publication cible."""
         conn = sa_sync_conn
         publication_a = _seed_publication(conn)
         publication_b = _seed_publication(conn)
@@ -466,15 +466,15 @@ class TestEndToEnd:
 
         reconcile(conn, logger)
 
-        anchor, absorbed = (
+        target, absorbed = (
             (publication_a, publication_b)
             if source_record_a < source_record_b
             else (publication_b, publication_a)
         )
-        assert _publication_exists(conn, anchor)
+        assert _publication_exists(conn, target)
         assert not _publication_exists(conn, absorbed)
-        assert _source_record_state(conn, source_record_a) == (anchor, False)
-        assert _source_record_state(conn, source_record_b) == (anchor, False)
+        assert _source_record_state(conn, source_record_a) == (target, False)
+        assert _source_record_state(conn, source_record_b) == (target, False)
 
     def test_distinct_dois_not_merged(self, sa_sync_conn):
         """Deux publications de DOI distincts qui partagent un hal-id restent séparées : deux DOI distincts interdisent la fusion."""
@@ -715,15 +715,15 @@ class TestMetadataBlock:
 
         reconcile(conn, logger)
 
-        anchor, absorbed = (
+        target, absorbed = (
             (publication_a, publication_b)
             if source_record_a < source_record_b
             else (publication_b, publication_a)
         )
-        assert _publication_exists(conn, anchor)
+        assert _publication_exists(conn, target)
         assert not _publication_exists(conn, absorbed)
-        assert _source_record_state(conn, source_record_a) == (anchor, False)
-        assert _source_record_state(conn, source_record_b) == (anchor, False)
+        assert _source_record_state(conn, source_record_a) == (target, False)
+        assert _source_record_state(conn, source_record_b) == (target, False)
 
     def test_short_title_not_merged(self, sa_sync_conn):
         """Un titre court, sous le seuil de longueur, est exclu du bloc de métadonnées : pas de fusion."""
@@ -992,7 +992,7 @@ class TestExternalDoiCarrier:
         assert n == 1
 
 
-class TestWorkAnchors:
+class TestWorkPartitionKeys:
     def test_two_patent_families_with_the_same_metadata_split(self, sa_sync_conn):
         """Deux familles ScanR brevets du même jour, au même titre, sont deux publications."""
         conn = sa_sync_conn
@@ -1073,7 +1073,7 @@ class TestStaleMembership:
         preprint_publication, preprint_dirty = _source_record_state(conn, preprint)
         published_publication, published_dirty = _source_record_state(conn, published)
         assert preprint_publication != published_publication
-        # L'ancre est l'enregistrement source du DOI de la publication : la publication reste à la préversion.
+        # La publication a le DOI de la préversion : elle reste à la préversion.
         assert preprint_publication == publication
         assert (preprint_dirty, published_dirty) == (False, False)
         assert _distinct_dois(conn, preprint_publication) == {self.PREPRINT_DOI}

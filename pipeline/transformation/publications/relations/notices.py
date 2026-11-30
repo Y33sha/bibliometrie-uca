@@ -300,6 +300,7 @@ def rebuild(conn: Connection, logger: logging.Logger) -> PhaseMetrics:
 TASKS = (
     Task(
         "link_notices",
+        summary="Relie les publications à leurs errata et avis.",
         reads=(
             *(
                 f"source_records.{column}"

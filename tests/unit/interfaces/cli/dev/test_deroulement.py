@@ -1,4 +1,4 @@
-"""Page du déroulement du pipeline : chaque tâche rangée une fois et décrite, liens vers la documentation valides, page de la documentation à jour."""
+"""Page du déroulement du pipeline : chaque tâche rangée une fois, liens vers la documentation valides, page de la documentation à jour."""
 
 import re
 from pathlib import Path
@@ -17,7 +17,7 @@ def _anchors(page: Path) -> set[str]:
     return {_SLUG(h.replace("`", ""), "-") for h in headings}
 
 
-def test_chaque_tache_est_rangee_une_fois_et_decrite():
+def test_chaque_tache_est_rangee_une_fois():
     assert problems() == []
 
 

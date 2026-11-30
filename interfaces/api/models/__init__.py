@@ -62,10 +62,6 @@ from interfaces.api.models.publications import (
     PublicationMergeResult,
 )
 from interfaces.api.models.serials import SerialTypeChange, SerialTypeChangeImpact
-from interfaces.api.models.structures import (
-    StructureTutelleCreateResponse,
-    TutelleCreate,
-)
 
 __all__ = [
     "AddIdentifier",
@@ -107,10 +103,8 @@ __all__ = [
     "SetPersonExclusion",
     "RejectedPairItem",
     "RejectedPairsResponse",
-    "TutelleCreate",
     "ReviewAction",
     "SetCountry",
-    "StructureTutelleCreateResponse",
     "TotalCountResponse",
     "UpdateIdentifierStatus",
     "UpdateNameFormStatus",

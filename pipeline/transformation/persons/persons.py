@@ -79,6 +79,7 @@ _TIE_BREAK_PREVIOUS_RUN = ("publications.serial_id", "publications.publication_y
 _CHILDREN = (
     Task(
         "resolve_contributions",
+        summary="Rattache chaque contribution à une personne, et crée les personnes des noms inconnus.",
         reads=(
             "contributions.id",
             "contributions.publication_id",
@@ -126,6 +127,7 @@ _CHILDREN = (
     ),
     Task(
         "populate_person_name_forms",
+        summary="Régénère les formes de nom des personnes.",
         reads=(
             "persons",
             "contributions.person_id",
@@ -148,6 +150,7 @@ _CHILDREN = (
     ),
     Task(
         "purge_persons",
+        summary="Supprime les personnes sans contribution du périmètre.",
         reads=(
             "contributions.publication_id",
             "contributions.person_id",

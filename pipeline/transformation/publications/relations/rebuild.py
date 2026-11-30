@@ -571,6 +571,7 @@ def _count_by_pair_label(added_by_type: list[tuple[str, int]]) -> dict[str, int]
 TASKS = (
     Task(
         "rebuild_publication_relations",
+        summary="Reconstruit les relations entre publications : versions, preprints, clés partagées.",
         reads=(
             *(
                 f"source_records.{column}"

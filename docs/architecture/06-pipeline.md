@@ -1,6 +1,6 @@
 # Pipeline
 
-*À jour le 2026-11-04.*
+*À jour le 2026-11-30.*
 
 Le pipeline est le traitement par lots qui moissonne les sources et en déduit le référentiel. Ses [phases](../pipeline/01-vue-d-ensemble.md) sont décrites avec le pipeline. C'est un paquet racine, hors des couches : chaque tâche contient son SQL. Il importe `domain/` et `infrastructure/`. Seul `interfaces/` l'importe, par `pipeline/public.py`.
 
@@ -20,7 +20,17 @@ Le pipeline est le traitement par lots qui moissonne les sources et en déduit l
 
 ## Phases et tâches
 
+| Notion | Code | Définition |
+|---|---|---|
+| bloc | `Block` | Regroupement de phases à l'affichage |
+| phase | `Phase` | Unité du run dans les journaux, l'administration, `--from` et `--only` |
+| étape | `Step` | Regroupement de tâches d'une phase, décrit par une phrase d'entrées → sorties |
+| tâche | `Task` | Feuille de l'arborescence, avec sa phrase, ses lectures et ses écritures |
+| store | `*Store` | Accès SQL à une entité dans le pipeline |
+
 Le module de chaque phase déclare la phase (`PHASE`) et ses tâches : lectures, écritures, API, fonction et affichage. Une phase peut avoir une condition de mode, une précondition et un assemblage de ses métriques. `phases.py` donne l'ordre des phases. `run_phase` exécute les tâches d'une phase dans leur ordre, sur le contexte du run. Les tests vérifient qu'aucune tâche ne lit une donnée écrite après elle.
+
+`uv run python -m interfaces.cli.dev.pipeline_tree [PHASE] [--interface]` affiche l'arborescence. `uv run python -m interfaces.cli.dev.deroulement` régénère la page du [déroulement du pipeline](../pipeline/deroulement.html) depuis `interfaces/cli/dev/deroulement/`.
 
 Un verrou PostgreSQL limite chaque base à une exécution du pipeline à la fois. Les phases commitent par lots ([transactions](04-infrastructure.md#transactions)).
 

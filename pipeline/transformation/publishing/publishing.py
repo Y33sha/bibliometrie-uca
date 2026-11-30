@@ -192,6 +192,7 @@ def _run_enrich_serials_from_doaj(ctx: PhaseContext) -> PhaseMetrics:
 
 _RESOLVE_CROSSREF_PUBLISHERS = Task(
     "resolve_crossref_publishers",
+    summary="Demande à Crossref l'éditeur titulaire de chaque préfixe.",
     reads=(
         "doi_prefixes.id",
         "doi_prefixes.ra",
@@ -232,6 +233,7 @@ _RESOLVE_CROSSREF_PUBLISHERS = Task(
 
 _RESOLVE_DATACITE_PUBLISHERS = Task(
     "resolve_datacite_publishers",
+    summary="Demande à DataCite l'organisation et l'entrepôt de chaque préfixe.",
     reads=(
         "doi_prefixes.id",
         "doi_prefixes.ra",
@@ -268,6 +270,7 @@ _RESOLVE_DATACITE_PUBLISHERS = Task(
 
 _ATTACH_PUBLISHERS = Task(
     "attach_publishers",
+    summary="Rattache chaque enregistrement source à l'éditeur qu'il nomme.",
     reads=(
         "source_records.source",
         "source_records.doc_type",
@@ -299,6 +302,7 @@ _ATTACH_PUBLISHERS = Task(
 
 _MERGE_DUPLICATE_PUBLISHERS = Task(
     "merge_duplicate_publishers",
+    summary="Fusionne les noms d'un même éditeur.",
     reads=(
         "source_records.publisher_id",
         "source_records.publication_id",
@@ -326,6 +330,7 @@ _MERGE_DUPLICATE_PUBLISHERS = Task(
 
 _SYNC_ISSNS = Task(
     "sync_issns",
+    summary="Recense les ISSN valides des enregistrements sources.",
     reads=("source_records.biblio", "serial_issns"),
     writes=("serial_issns",),
     # Lignes vérifiées par `check_issns_in_sudoc`, revues posées par `attach_serials`, revues supprimées par `finalize.delete_empty_serials`.
@@ -337,6 +342,7 @@ _SYNC_ISSNS = Task(
 
 _CHECK_ISSNS_IN_SUDOC = Task(
     "check_issns_in_sudoc",
+    summary="Cherche la notice Sudoc de chaque ISSN : titre, statut, titres liés.",
     reads=(
         "serial_issns",
         "serials.id",
@@ -361,6 +367,7 @@ _CHECK_ISSNS_IN_SUDOC = Task(
 
 _IMPORT_ISSNL_TABLE = Task(
     "import_issnl_table",
+    summary="Importe la table des ISSN-L de l'ISSN International Centre.",
     reads=("serial_issns", "config"),
     writes=("serial_issns.issnl", "serial_issns.issnl_checked_at"),
     # Date du dernier import, posée par la tâche elle-même.
@@ -373,6 +380,7 @@ _IMPORT_ISSNL_TABLE = Task(
 
 _ATTACH_SERIALS = Task(
     "attach_serials",
+    summary="Rattache chaque enregistrement source à sa revue : ISSN-L, sinon identifiant OpenAlex, sinon titre.",
     reads=(
         "source_records.source",
         "source_records.biblio",
@@ -419,6 +427,7 @@ _ATTACH_SERIALS = Task(
 
 _CHECK_SERIALS_IN_OPENALEX = Task(
     "check_serials_in_openalex",
+    summary="Cherche chaque revue dans OpenAlex : identifiant, type, open access, listes.",
     reads=(
         "serials.id",
         "serials.openalex_id",
@@ -454,6 +463,7 @@ _CHECK_SERIALS_IN_OPENALEX = Task(
 
 _TYPE_PROCEEDINGS_SERIALS = Task(
     "type_proceedings_serials",
+    summary="Type en recueil d'actes les revues faites surtout d'articles de congrès.",
     reads=(
         "serials.id",
         "serials.title",
@@ -473,6 +483,7 @@ _TYPE_PROCEEDINGS_SERIALS = Task(
 
 _TYPE_JOURNAL_SERIALS = Task(
     "type_journal_serials",
+    summary="Type en revue les séries de type inconnu faites surtout d'articles.",
     reads=(
         "serials.id",
         "serials.title",
@@ -492,6 +503,7 @@ _TYPE_JOURNAL_SERIALS = Task(
 
 _LEARN_SERIAL_DOI_NAMESPACES = Task(
     "learn_serial_doi_namespaces",
+    summary="Calcule l'espace de noms DOI de chaque revue, par exemple 10.1016/j.physletb.",
     reads=(
         "source_record_identifiers",
         "source_records.serial_id",
@@ -508,6 +520,7 @@ _LEARN_SERIAL_DOI_NAMESPACES = Task(
 
 _SERIAL_BY_DOI = Task(
     "serial_by_doi",
+    summary="Donne sa revue à un enregistrement source sans revue, d'après son DOI.",
     reads=(
         "serial_doi_namespaces",
         "source_record_identifiers",
@@ -533,6 +546,7 @@ _SERIAL_BY_DOI = Task(
 
 _ENRICH_SERIALS_FROM_DOAJ = Task(
     "enrich_serials_from_doaj",
+    summary="Importe la fiche DOAJ de chaque revue, rattachée par ISSN.",
     reads=(
         "serial_issns",
         "serial_list_entries",
@@ -555,6 +569,7 @@ _ENRICH_SERIALS_FROM_DOAJ = Task(
 
 _MODEL_SERIALS = Task(
     "model_serials",
+    summary="Décide le modèle open access de chaque revue : diamant, open access intégral, abonnement.",
     reads=(
         "serial_list_entries",
         "serials.doaj_payload",
@@ -572,6 +587,7 @@ _MODEL_SERIALS = Task(
 
 _ATTACH_MONOGRAPHS = Task(
     "attach_monographs",
+    summary="Rattache chaque volume à sa monographie.",
     reads=(
         "source_records.biblio",
         "source_records.monograph_id",
@@ -594,6 +610,7 @@ _ATTACH_MONOGRAPHS = Task(
 
 _LINK_MONOGRAPHS_TO_COLLECTIONS = Task(
     "link_monographs_to_collections",
+    summary="Rattache chaque monographie à sa collection.",
     reads=(
         "monographs",
         "source_records.monograph_id",
@@ -618,6 +635,7 @@ _LINK_MONOGRAPHS_TO_COLLECTIONS = Task(
 
 _TYPE_PROCEEDINGS_VOLUMES = Task(
     "type_proceedings_volumes",
+    summary="Distingue les volumes d'actes des livres.",
     reads=(
         "monographs.id",
         "monographs.serial_id",

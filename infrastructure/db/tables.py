@@ -32,7 +32,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, ENUM as PgEnum
+from sqlalchemy.dialects.postgresql import ARRAY, DATERANGE, ENUM as PgEnum
 
 from domain.addresses.address_origin import AddressOrigin
 from domain.addresses.country_detection import CountryDetectionMethod
@@ -71,8 +71,10 @@ from domain.source_records.identifiers import (
 from domain.sources.lookups import LOOKUP_ID_TYPES
 from domain.sources.registry import Source
 from domain.sources.staging import StagingEntryMode
+from domain.structures.filiations import FiliationType
 from domain.structures.hal_structures import HalStructureStatus
 from domain.structures.perimeter_evidence import PerimeterEvidence
+from domain.structures.relations import StructureRelationType
 from domain.structures.ror import RorStatus, RorType
 from domain.structures.structure import StructureType
 from domain.subjects.subject import SubjectVocabulary
@@ -274,15 +276,26 @@ perimeters = Table(
 )
 
 
-# Structures de chaque périmètre : ses racines et toutes les structures sous leur tutelle, recalculées par `refresh_perimeter_structures`.
+# Structures de chaque périmètre : ses racines et leurs descendantes par les relations qui étendent un périmètre, une ligne par intervalle de validité, recalculées par `refresh_perimeter_structures`.
 perimeter_structures = Table(
     "perimeter_structures",
     metadata,
     Column("perimeter_id", Integer, nullable=False),
     Column("structure_id", Integer, nullable=False),
+    Column(
+        "validity",
+        DATERANGE,
+        nullable=False,
+        server_default=text("'(,)'::daterange"),
+        comment=(
+            "Intervalle de validité de la structure dans le périmètre : intersection des "
+            "validités des structures et des relations du chemin depuis une racine."
+        ),
+    ),
     PrimaryKeyConstraint(
         "perimeter_id",
         "structure_id",
+        "validity",
         name="perimeter_structures_pkey",
     ),
     schema="structures",
@@ -292,6 +305,12 @@ perimeter_structures = Table(
 # Les enums PostgreSQL déclarent leur type côté SQLAlchemy : un paramètre lié prend le type de l'enum (un paramètre VARCHAR échoue), et la lecture reconnaît la valeur.
 # Le domaine déclare le vocabulaire ; `create_type=False` laisse les migrations créer le type. `TestPgEnumsMatchDb` vérifie l'accord des trois.
 structure_type_enum = PgEnum(*StructureType, name="structure_type", create_type=False)
+structure_relation_type_enum = PgEnum(
+    *StructureRelationType, name="structure_relation_type", create_type=False
+)
+structure_filiation_type_enum = PgEnum(
+    *FiliationType, name="structure_filiation_type", create_type=False
+)
 
 publisher_type_enum = PgEnum(*PublisherType, name="publisher_type", create_type=False)
 
@@ -314,29 +333,70 @@ structures = Table(
     Column("acronym", Text),
     Column("structure_type", structure_type_enum, nullable=False),
     Column("ror_id", Text),
-    Column("rnsr_id", Text),
+    Column(
+        "rnsr_ids",
+        ARRAY(Text),
+        comment="Numéros RNSR de la structure : un par période de contrat quand un renouvellement en change.",
+    ),
     Column("hal_collection", Text),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
     Column("api_ids", Jsonb),
+    Column(
+        "start_date", Date, comment="Début de validité de la structure. Vide : depuis toujours."
+    ),
+    Column("end_date", Date, comment="Fin d'activité de la structure. Vide : structure ouverte."),
     UniqueConstraint("code", name="structures_code_key"),
     UniqueConstraint("ror_id", name="structures_ror_id_key"),
+    CheckConstraint("start_date <= end_date", name="structures_validity"),
     schema="structures",
 )
 
 
-structure_parents = Table(
-    "structure_parents",
+structure_relations = Table(
+    "structure_relations",
     metadata,
     Column("id", Integer, primary_key=True),
     Column("parent_id", Integer, nullable=False),
     Column("child_id", Integer, nullable=False),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
+    Column("relation_type", structure_relation_type_enum, nullable=False),
+    Column("start_date", Date, comment="Début de validité de la relation. Vide : depuis toujours."),
+    Column("end_date", Date, comment="Fin de validité de la relation. Vide : relation en cours."),
     UniqueConstraint(
         "parent_id",
         "child_id",
-        name="structure_parents_parent_id_child_id_key",
+        "relation_type",
+        "start_date",
+        name="structure_relations_key",
+        postgresql_nulls_not_distinct=True,
     ),
-    CheckConstraint("parent_id <> child_id", name="structure_parents_no_self_reference"),
+    CheckConstraint("parent_id <> child_id", name="structure_relations_no_self_reference"),
+    CheckConstraint("start_date <= end_date", name="structure_relations_validity"),
+    comment=(
+        "Relation d'une structure (child_id) à sa structure parente (parent_id) : tutelle, "
+        "participation, intégration, regroupement. Les types suivent le cadre de référence des "
+        "structures de la recherche (RNeST)."
+    ),
+    schema="structures",
+)
+
+
+structure_filiations = Table(
+    "structure_filiations",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("origin_id", Integer, nullable=False),
+    Column("successor_id", Integer, nullable=False),
+    Column("filiation_type", structure_filiation_type_enum, nullable=False),
+    Column("effective_date", Date, nullable=False),
+    Column("created_at", DateTime(timezone=True), server_default=func.now()),
+    UniqueConstraint("origin_id", "successor_id", name="structure_filiations_key"),
+    CheckConstraint("origin_id <> successor_id", name="structure_filiations_no_self_reference"),
+    comment=(
+        "Filiation d'une structure d'origine à une structure issue, à une date d'effet : "
+        "succession, intégration, fusion, essaimage, éclatement. Les types suivent le cadre de "
+        "référence des structures de la recherche (RNeST)."
+    ),
     schema="structures",
 )
 

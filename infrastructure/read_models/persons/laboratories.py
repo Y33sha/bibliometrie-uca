@@ -3,11 +3,11 @@
 from sqlalchemy import Connection, text
 
 from infrastructure.read_models.persons.models import PersonLaboratoryOut, PersonPeriodOut
-from infrastructure.read_models.sql_fragments import current_hr_period
+from infrastructure.read_models.sql_fragments import EFFECTIVE_HR_PERIODS, current_hr_period
 
 
 def person_periods(conn: Connection, person_ids: list[int]) -> dict[int, list[PersonPeriodOut]]:
-    """Renvoie les périodes de présence indexées par personne, de la plus récente à la plus ancienne."""
+    """Renvoie les périodes de présence lues à travers les filiations (`EFFECTIVE_HR_PERIODS`), indexées par personne, de la plus récente à la plus ancienne."""
     if not person_ids:
         return {}
     rows = conn.execute(
@@ -15,7 +15,7 @@ def person_periods(conn: Connection, person_ids: list[int]) -> dict[int, list[Pe
             SELECT hp.person_id, hp.unit_label, hp.structure_id,
                    coalesce(s.acronym, s.name) AS structure_label,
                    hp.start_date, hp.end_date, {current_hr_period("hp")} AS current
-            FROM hr_periods hp
+            FROM {EFFECTIVE_HR_PERIODS} hp
             LEFT JOIN structures s ON s.id = hp.structure_id
             WHERE hp.person_id = ANY(:ids)
             ORDER BY hp.end_date DESC NULLS FIRST, hp.start_date DESC NULLS LAST, hp.unit_label

@@ -1,6 +1,6 @@
 """Blocs du déroulement du pipeline, leurs étapes, leurs affluents et sorties, et les tâches du code rangées dans chacun.
 
-Un bloc du circuit principal se découpe en étapes. Un affluent alimente une étape ; une sortie dérive d'une étape. Un affluent se découpe aussi en étapes, et une étape en sous-étapes. Chaque groupe de tâches a un libellé facultatif, nom de phase ou d'étape du code. Le texte d'un bloc, d'une étape ou d'un affluent dit ce que fait le pipeline. Son lien `doc` désigne un chapitre de `docs/pipeline`, avec une ancre facultative.
+Un bloc du circuit principal se découpe en étapes. Un affluent alimente une étape ; une sortie dérive d'une étape. Un affluent se découpe aussi en étapes, et une étape en sous-étapes. Chaque groupe de tâches a un libellé facultatif, nom de phase ou d'étape du code. Le texte d'un bloc, d'une étape ou d'un affluent dit ce que fait le pipeline. Le lien `doc` d'un bloc désigne un chapitre de `docs/pipeline`, avec une ancre facultative.
 """
 
 from __future__ import annotations
@@ -27,7 +27,6 @@ class Step(TypedDict):
     text: str | None
     groups: list[Group]
     steps: list[Step]
-    doc: str | None
 
 
 class Node(TypedDict):
@@ -50,7 +49,6 @@ class Affluent(TypedDict):
     title: str
     text: str
     feeds: list[str]
-    doc: NotRequired[str]
     groups: NotRequired[list[Group]]
     steps: NotRequired[list[Step]]
 
@@ -95,7 +93,6 @@ def step(
     text: str | None,
     groups: list[Group] | None = None,
     steps: list[Step] | None = None,
-    doc: str | None = None,
 ) -> Step:
     return {
         "id": step_id,
@@ -103,7 +100,6 @@ def step(
         "text": text,
         "groups": groups or [],
         "steps": steps or [],
-        "doc": doc,
     }
 
 
@@ -124,28 +120,25 @@ NODES: list[Node] = [
         "num": "1",
         "title": "Moissonnage",
         "role": "Interroge les sources et garde chaque document tel que la source le renvoie.",
-        "doc": "02-harvest.md",
+        "doc": "02-moissonnage.md",
         "steps": [
             step(
                 "s1-1",
                 "Recherche par affiliation",
                 "Interroge chaque source sur les structures du périmètre.",
                 [group(phase("harvest"), "harvest")],
-                doc="02-harvest.md#moissonnage-par-affiliation-harvest",
             ),
             step(
                 "s1-2",
                 "Recherche par personne",
                 "Interroge les sources sur les identifiants ORCID, idHAL et IdRef des personnes du référentiel RH.",
                 [group(phase("harvest_by_person"), "harvest_by_person")],
-                doc="02-harvest.md#moissonnage-par-personne-harvest_by_person",
             ),
             step(
                 "s1-3",
                 "Recherche croisée",
                 "Cherche dans chaque source les documents trouvés dans une autre, par hal-id, NNT, numéro de brevet ou DOI.",
                 [group(phase("fetch_missing"), "fetch_missing")],
-                doc="02-harvest.md#documents-absents-dune-source-fetch_missing",
             ),
             step(
                 "s1-4",
@@ -155,7 +148,6 @@ NODES: list[Node] = [
                     group(phase("fetch_stale"), "fetch_stale"),
                     group(phase("fetch_truncated"), "fetch_truncated"),
                 ],
-                doc="02-harvest.md#documents-périmés-et-disparus-fetch_stale",
             ),
         ],
     },
@@ -164,7 +156,7 @@ NODES: list[Node] = [
         "num": "2",
         "title": "Normalisation",
         "role": "Convertit chaque document brut (JSON) en lignes SQL : enregistrement source, contributions sources, adresses.",
-        "doc": "03-normalize.md",
+        "doc": "02-moissonnage.md",
         "steps": [
             step(
                 "s2-1",
@@ -184,7 +176,7 @@ NODES: list[Node] = [
         "num": "3",
         "title": "Affiliations",
         "role": "Relie les contributions sources aux structures, et décide lesquelles entrent dans le périmètre.",
-        "doc": "04-affiliations.md#affiliations-affiliations",
+        "doc": "03-perimetre.md",
         "steps": [
             step(
                 "s3-1",
@@ -205,7 +197,7 @@ NODES: list[Node] = [
         "num": "4",
         "title": "Métadonnées",
         "role": "Corrige les métadonnées des enregistrements sources avant la réconciliation et la consolidation.",
-        "doc": "06-metadata-correction.md",
+        "doc": "04-publications.md#corriger-avant-de-regrouper",
         "steps": [
             step(
                 "s4-1",
@@ -222,7 +214,7 @@ NODES: list[Node] = [
             step(
                 "s4-3",
                 "Admission à la réconciliation",
-                "Écarte de la réconciliation les paratextes, les doublons retirés par l'éditeur, les formes secondaires et les enregistrements OpenAlex ou ScanR sans clé.",
+                "Écarte de la réconciliation les paratextes, les doublons retirés par l'éditeur, les formes secondaires et les enregistrements OpenAlex ou ScanR sans identifiant ni URL de copie.",
                 [group(phase("metadata_correction", only=("decide_matchability",)))],
             ),
         ],
@@ -232,21 +224,19 @@ NODES: list[Node] = [
         "num": "5",
         "title": "Publications",
         "role": "Regroupe les enregistrements sources d'un même document en une publication, et calcule ses métadonnées.",
-        "doc": "07-publications.md",
+        "doc": "04-publications.md",
         "steps": [
             step(
                 "s5-1",
                 "Réconciliation",
                 "Regroupe les enregistrements sources d'un même document, reconnu par DOI, NNT, hal-id, ou type, titre et année.",
                 [group(phase("publications", only=("reconcile",)))],
-                doc="07-publications.md#reconnaître-la-même-publication",
             ),
             step(
                 "s5-2",
                 "Consolidation",
                 "Calcule les métadonnées de chaque publication à partir de ses enregistrements sources : DOI, date, éditeur, pays…",
                 [group(phase("publications", only=("consolidate_publications",)))],
-                doc="07-publications.md#recalcul-des-métadonnées",
             ),
         ],
     },
@@ -255,28 +245,25 @@ NODES: list[Node] = [
         "num": "6",
         "title": "Personnes",
         "role": "Attribue chaque contribution à une personne du référentiel.",
-        "doc": "09-persons.md",
+        "doc": "05-personnes.md",
         "steps": [
             step(
                 "s6-1",
                 "Alignement des auteurs",
                 "Aligne les listes d'auteurs des enregistrements sources d'une même publication : chaque auteur devient une contribution.",
                 [group(phase("author_grouping"))],
-                doc="08-author-grouping.md",
             ),
             step(
                 "s6-2",
                 "Attribution",
                 "Rattache chaque contribution à une personne : par épinglage manuel, par identifiant (ORCID, compte HAL, IdRef), puis par forme de nom. Le contexte de la publication départage les homonymes : coauteurs, laboratoires, revue, années. Une contribution du périmètre au nom inconnu crée une personne.",
                 [group(phase("persons"))],
-                doc="09-persons.md#rattacher-une-contribution-à-une-personne",
             ),
             step(
                 "s6-3",
                 "Attributions suspectes",
                 "Repère les publications d'une personne qui s'écartent du reste de sa production ou ressemblent à des publications rejetées, et les signale pour vérification.",
                 [group(phase("suspect_attributions"))],
-                doc="09-persons.md#attributions-suspectes-suspect_attributions",
             ),
         ],
     },
@@ -285,7 +272,7 @@ NODES: list[Node] = [
         "num": None,
         "title": "Finalisation",
         "role": "Purge les publications et les référentiels vides, puis recalcule les données dérivées et les compteurs.",
-        "doc": "10-finalize.md",
+        "doc": "03-perimetre.md#créations-et-suppressions",
         "technical": True,
         "steps": [
             step(
@@ -347,7 +334,6 @@ AFFLUENTS: list[Affluent] = [
         "kind": "in",
         "title": "Référentiels de structures",
         "text": "Met à jour les organisations ROR et les structures HAL.",
-        "doc": "04-affiliations.md#référentiels-ror-et-hal-structures",
         "groups": [group(phase("structures"), "structures")],
         "feeds": ["Décision du périmètre", "Pays"],
     },
@@ -356,7 +342,6 @@ AFFLUENTS: list[Affluent] = [
         "kind": "in",
         "title": "Résolution des DOI",
         "text": "Demande à doi.org l'agence de chaque préfixe, l'existence et l'URL de chaque DOI.",
-        "doc": "05-publishing.md#référentiel-des-doi-dois",
         "groups": [group(phase("dois"), "dois")],
         "feeds": ["Éditeurs", "Nettoyage des DOI"],
     },
@@ -365,7 +350,6 @@ AFFLUENTS: list[Affluent] = [
         "kind": "in",
         "title": "Référentiels éditoriaux",
         "text": "Rattache chaque enregistrement source à son éditeur, sa revue et sa monographie.",
-        "doc": "05-publishing.md#référentiels-de-lédition-publishing",
         "steps": [
             step(
                 "e-pub",
@@ -384,7 +368,6 @@ AFFLUENTS: list[Affluent] = [
                         )
                     )
                 ],
-                doc="05-publishing.md#éditeurs",
             ),
             step(
                 "e-ser",
@@ -440,10 +423,8 @@ AFFLUENTS: list[Affluent] = [
                                 )
                             )
                         ],
-                        doc="05-publishing.md#espaces-de-noms-doi",
                     ),
                 ],
-                doc="05-publishing.md#publications-en-série",
             ),
             step(
                 "e-mon",
@@ -461,7 +442,6 @@ AFFLUENTS: list[Affluent] = [
                         )
                     )
                 ],
-                doc="05-publishing.md#monographies",
             ),
         ],
         "feeds": ["Correction des enregistrements"],
@@ -471,7 +451,6 @@ AFFLUENTS: list[Affluent] = [
         "kind": "in",
         "title": "Pays",
         "text": "Détecte les pays des adresses, et les reporte sur les enregistrements sources.",
-        "doc": "04-affiliations.md#pays-countries",
         "groups": [group(phase("countries"), "countries")],
         "feeds": ["Consolidation"],
     },
@@ -480,7 +459,6 @@ AFFLUENTS: list[Affluent] = [
         "kind": "out",
         "title": "Relations",
         "text": "Relie les publications à leurs versions, errata et avis de rétractation.",
-        "doc": "11-enrichissements.md#relations-entre-publications-relations",
         "groups": [group(phase("relations"), "relations")],
         "feeds": [],
     },
@@ -489,7 +467,6 @@ AFFLUENTS: list[Affluent] = [
         "kind": "out",
         "title": "Open access",
         "text": "Demande à Unpaywall le statut open access du DOI de chaque publication, puis calcule le statut de la publication.",
-        "doc": "11-enrichissements.md#statut-open-access-open_access",
         "groups": [group(phase("open_access"), "open_access")],
         "feeds": [],
     },
@@ -498,7 +475,6 @@ AFFLUENTS: list[Affluent] = [
         "kind": "out",
         "title": "Sujets",
         "text": "Reporte sur chaque publication les sujets donnés par les sources.",
-        "doc": "11-enrichissements.md#sujets-subjects",
         "groups": [group(phase("subjects"), "subjects")],
         "feeds": ["Attributions suspectes"],
     },
@@ -551,11 +527,6 @@ def _leaves(steps: list[Step]) -> list[Step]:
     return [leaf for s in steps for leaf in (_leaves(s["steps"]) if s["steps"] else [s])]
 
 
-def _all_steps(steps: list[Step]) -> list[Step]:
-    """Renvoie les étapes et toutes leurs sous-étapes."""
-    return [x for s in steps for x in [s, *_all_steps(s["steps"])]]
-
-
 def placed_tasks() -> list[str]:
     """Renvoie les tâches rangées dans les blocs et les affluents, dans l'ordre de la page."""
     groups = [g for n in NODES for s in _leaves(n["steps"]) for g in s["groups"]]
@@ -567,15 +538,8 @@ def placed_tasks() -> list[str]:
 
 
 def doc_links() -> dict[str, str]:
-    """Renvoie le lien `doc` de chaque bloc, étape et affluent qui en a un, par identifiant."""
-    links: dict[str, str | None] = {}
-    for n in NODES:
-        links[n["id"]] = n["doc"]
-        links.update({s["id"]: s["doc"] for s in _all_steps(n["steps"])})
-    for a in AFFLUENTS:
-        links[a["id"]] = a.get("doc")
-        links.update({s["id"]: s["doc"] for s in _all_steps(a.get("steps", []))})
-    return {k: v for k, v in links.items() if v}
+    """Renvoie le lien `doc` de chaque bloc, par identifiant."""
+    return {n["id"]: n["doc"] for n in NODES}
 
 
 def placement_problems() -> list[str]:

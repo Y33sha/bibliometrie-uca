@@ -14,6 +14,7 @@ from infrastructure.read_models.addresses.models import (
     ScopedAddressSummary,
     ScopedAddressYear,
 )
+from infrastructure.read_models.sql_fragments import EFFECTIVE_HR_PERIODS
 from infrastructure.sql_fragments import is_ranking_record, is_raw_address
 
 
@@ -37,8 +38,8 @@ def lab_members_scope(structure_id: int) -> AddressScope:
     """Renvoie le périmètre des contributions des personnes à période de présence dans la structure, sur les publications parues pendant la période. Une date à l'année ou au mois vaut jusqu'au dernier jour de l'année ou du mois : une publication de l'année du départ, datée à l'année, est exclue."""
     return AddressScope(
         # `LATERAL` et `OFFSET 0` : une recherche indexée des contributions par membre, plutôt qu'un parcours de toutes les contributions.
-        """SELECT member.id
-        FROM hr_periods hp
+        f"""SELECT member.id
+        FROM {EFFECTIVE_HR_PERIODS} hp
         CROSS JOIN LATERAL (
             SELECT g.id
             FROM contributions g

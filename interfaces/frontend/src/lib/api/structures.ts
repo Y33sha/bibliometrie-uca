@@ -4,8 +4,8 @@ import { compareStructureLabels } from '../structureLabels';
 
 type StructureListItem = components['schemas']['StructureListItem'];
 type StructureOut = components['schemas']['StructureOut'];
-type StructureTutelleCreateResponse =
-	components['schemas']['StructureTutelleCreateResponse'];
+type StructureRelationOut = components['schemas']['StructureRelationOut'];
+type StructureFiliationOut = components['schemas']['StructureFiliationOut'];
 type DeletedResponse = components['schemas']['DeletedResponse'];
 
 /**
@@ -30,12 +30,25 @@ export function remove(id: number): Promise<DeletedResponse> {
 	return del<DeletedResponse>(`/api/structures/${id}`);
 }
 
-export function createTutelle(
-	body: Record<string, unknown>
-): Promise<StructureTutelleCreateResponse> {
-	return post<StructureTutelleCreateResponse>('/api/structures/tutelles', body);
+export function createRelation(body: Record<string, unknown>): Promise<StructureRelationOut> {
+	return post<StructureRelationOut>('/api/structures/relations', body);
 }
 
-export function deleteTutelle(tutelleId: number): Promise<DeletedResponse> {
-	return del<DeletedResponse>(`/api/structures/tutelles/${tutelleId}`);
+export function updateRelation(
+	relationId: number,
+	body: Record<string, unknown>
+): Promise<StructureRelationOut> {
+	return put<StructureRelationOut>(`/api/structures/relations/${relationId}`, body);
+}
+
+export function deleteRelation(relationId: number): Promise<DeletedResponse> {
+	return del<DeletedResponse>(`/api/structures/relations/${relationId}`);
+}
+
+export function createFiliation(body: Record<string, unknown>): Promise<StructureFiliationOut> {
+	return post<StructureFiliationOut>('/api/structures/filiations', body);
+}
+
+export function deleteFiliation(filiationId: number): Promise<DeletedResponse> {
+	return del<DeletedResponse>(`/api/structures/filiations/${filiationId}`);
 }

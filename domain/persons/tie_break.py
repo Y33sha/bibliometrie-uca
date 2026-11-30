@@ -14,8 +14,8 @@ from domain.persons.contribution_matching import (
 )
 from domain.structures.structure import StructureType
 
-TIE_BREAK_STRUCTURE_TYPES: frozenset[str] = frozenset({StructureType.LABO})
-"""Types des structures du référentiel comparées par l'indice laboratoire. Le CHU est commun à trop de personnes pour départager."""
+LABORATORY_CLUE_TYPES: frozenset[str] = frozenset({StructureType.LABO})
+"""Types des structures du référentiel comparées par l'indice laboratoire, au départage et à la détection des attributions suspectes. Le CHU est commun à trop de personnes pour départager."""
 
 TIE_BREAK_HAL_STRUCTURE_TYPES: frozenset[str] = frozenset(
     {"laboratory", "researchteam", "department"}
@@ -34,7 +34,7 @@ class ContributionContext:
     persons: frozenset[Hashable]
     """Coauteurs de la publication : personnes rattachées aux autres contributions, hors rattachement par départage. La détection des attributions suspectes y place des clés de nom (`coauthor_key`)."""
     laboratories: frozenset[int]
-    """Structures du référentiel de ses contributions sources, de type `TIE_BREAK_STRUCTURE_TYPES`."""
+    """Structures du référentiel de ses contributions sources, de type `LABORATORY_CLUE_TYPES`."""
     hal_structures: frozenset[int]
     """Structures HAL de ses contributions sources, de type `TIE_BREAK_HAL_STRUCTURE_TYPES`."""
     serial_id: int | None

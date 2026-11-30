@@ -357,6 +357,7 @@ def _recompute_contribution_attributes(ctx: PhaseContext) -> PhaseMetrics:
 _CHILDREN = (
     Task(
         "align_source_contributions",
+        summary="Aligne les auteurs d'une publication d'une source à l'autre.",
         reads=(
             "publications.id",
             "publication_contributions_queue",
@@ -404,6 +405,7 @@ _CHILDREN = (
     ),
     Task(
         "recompute_contribution_attributes",
+        summary="Calcule les rôles, les indices de périmètre et les positions de chaque contribution.",
         reads=(
             "contribution_attributes_queue",
             "aligned_source_contributions",

@@ -1,10 +1,10 @@
 """Réconciliation des publications : rattachement, fusion et scission, en une seule décision.
 
-Les enregistrements sources du voisinage se répartissent en partitions : composantes connexes de clés de confirmation, coupées par leurs ancres. Une ancre est un DOI (`doi_anchors`) ou une œuvre : un enregistrement source d'une source à œuvres distinctes (`DISTINCT_WORK_SOURCES`), comme une famille de brevets ScanR. Une composante à une ancre au plus reste entière. Dans une composante à plusieurs ancres, un enregistrement source d'œuvre est sa propre ancre. Un autre enregistrement source rejoint l'ancre de son DOI `primary` ou `derived`, à défaut l'unique ancre parmi ses DOI `secondary`. Un enregistrement source dérivé suit l'ancre de son parent, l'enregistrement source dont l'identifiant primaire est son identifiant dérivé. Les enregistrements sources restants forment des sous-composantes par leurs clés partagées. Une sous-composante reliée à une seule ancre la rejoint. Une sous-composante reliée à plusieurs ancres fait le pont entre elles : elle rejoint l'unique ancre de même type de document, à défaut elle forme sa propre partition.
+Les enregistrements sources du voisinage se répartissent en partitions : composantes connexes de clés de confirmation, coupées par leurs clés de partition. Une clé de partition est un DOI (`partition_dois`) ou une œuvre : un enregistrement source d'une source à œuvres distinctes (`DISTINCT_WORK_SOURCES`), comme une famille de brevets OPS. Une composante à une clé de partition au plus reste entière. Dans une composante à plusieurs clés de partition, un enregistrement source d'œuvre est sa propre clé de partition. Un autre enregistrement source rejoint la partition de son DOI `primary` ou `derived`, à défaut celle de l'unique clé de partition parmi ses DOI `secondary` (`doi_among`). Un enregistrement source dérivé suit la clé de partition de son parent, l'enregistrement source dont l'identifiant primaire est son identifiant dérivé. Les enregistrements sources restants forment des sous-composantes par leurs clés de confirmation partagées. Une sous-composante reliée à une seule clé de partition rejoint sa partition. Une sous-composante reliée à plusieurs clés de partition fait le pont entre elles : elle rejoint l'unique partition de même type de document, à défaut elle forme sa propre partition.
 
 Un DOI appartient à une seule partition. Un DOI partagé par plusieurs partitions reste à celle qui l'a en rôle fort, et les enregistrements sources des autres le perdent. Un DOI fort dans aucune partition est retiré de toutes. Le voisinage se repartitionne ensuite sans ces DOI.
 
-Chaque partition aboutit sur une seule publication, son ancre : celle qui a déjà son DOI, sinon celle du plus petit enregistrement source rattaché. L'ancre garde son identifiant, et donc les corrections faites à la main. Une partition d'enregistrements sources orphelins, sans publication, en crée une si l'un d'eux est dans le périmètre ; sinon, elle reste orpheline. Un enregistrement source écarté (`is_matchable`) ou d'un type de document exclu (`OUT_OF_SCOPE_DOC_TYPES`) n'entre dans aucune partition, et quitte sa publication. Les types de `PARTITIONED_OUT_OF_SCOPE_DOC_TYPES` entrent dans les partitions : une partition faite seulement de ces types et d'enregistrements d'agrégateurs de types génériques (`GENERIC_DOC_TYPES`) reste sans publication, et dans une autre partition ils quittent la publication.
+Chaque partition aboutit sur une seule publication cible : celle qui a déjà son DOI, sinon celle du plus petit enregistrement source rattaché. La publication cible garde son identifiant, et donc les corrections faites à la main. Une partition d'enregistrements sources orphelins, sans publication, en crée une si l'un d'eux est dans le périmètre ; sinon, elle reste orpheline. Un enregistrement source écarté (`is_matchable`) ou d'un type de document exclu (`OUT_OF_SCOPE_DOC_TYPES`) n'entre dans aucune partition, et quitte sa publication. Les types de `PARTITIONED_OUT_OF_SCOPE_DOC_TYPES` entrent dans les partitions : une partition faite seulement de ces types et d'enregistrements d'agrégateurs de types génériques (`GENERIC_DOC_TYPES`) reste sans publication, et dans une autre partition ils quittent la publication.
 """
 
 from collections import Counter, defaultdict
@@ -19,15 +19,15 @@ from domain.publications.scope import (
     OUT_OF_SCOPE_DOC_TYPES,
     PARTITIONED_OUT_OF_SCOPE_DOC_TYPES,
 )
-from domain.source_records.keys import Derivation, DoiKeys, anchor_of, doi_anchors
+from domain.source_records.keys import Derivation, DoiKeys, doi_among, partition_dois
 from domain.sources.registry import AGGREGATOR_SOURCES, DISTINCT_WORK_SOURCES
 
 MANUAL_MERGE_KEY = "manual_merge"
 """Nom de clé des jetons de fusion manuelle, valeur de clé = identifiant de la fusion manuelle."""
 
 
-class Anchor(NamedTuple):
-    """Ancre d'une partition : un DOI, ou l'enregistrement source d'une œuvre."""
+class PartitionKey(NamedTuple):
+    """Clé de partition : un DOI, ou l'enregistrement source d'une œuvre. Deux clés de partition distinctes désignent deux documents distincts."""
 
     kind: str
     """`doi` ou `work`."""
@@ -109,10 +109,10 @@ class WorkGroup:
     """Œuvre : enregistrements sources à rattacher à une seule publication."""
 
     target_publication_id: int | None
-    """Ancre conservée, ou `None` pour créer une publication."""
+    """Publication cible, ou `None` pour créer une publication."""
     source_record_ids: tuple[int, ...]
     doi: str | None = None
-    """Ancre DOI de la partition."""
+    """Clé de partition DOI de la partition."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,24 +135,24 @@ class ReconcilePlan:
     """DOI retirés par `_unique_doi_partitions`, en couples (enregistrement source, DOI cible appliquée)."""
 
 
-def _derived_anchors(
-    members: list[ReconcileMember], own_anchors: Mapping[int, Anchor | None]
-) -> dict[int, Anchor]:
-    """Renvoie l'ancre suivie par chaque enregistrement source dérivé : celle de son parent. Sans parent parmi `members`, les enregistrements sources de même identifiant dérivé suivent l'unique ancre parmi les leurs."""
+def _derived_partition_keys(
+    members: list[ReconcileMember], own_keys: Mapping[int, PartitionKey | None]
+) -> dict[int, PartitionKey]:
+    """Renvoie la clé de partition suivie par chaque enregistrement source dérivé : celle de son parent. Sans parent parmi `members`, les enregistrements sources de même identifiant dérivé suivent l'unique clé de partition parmi les leurs."""
     parents = {m.derivation.primary: m for m in members if m.derivation.primary is not None}
     families: dict[tuple[str, str], list[ReconcileMember]] = defaultdict(list)
     for m in members:
         if m.derivation.derived is not None:
             families[m.derivation.derived].append(m)
-    followed: dict[int, Anchor] = {}
-    for key, family in families.items():
-        if (parent := parents.get(key)) is not None:
-            anchor = own_anchors[parent.source_record_id]
+    followed: dict[int, PartitionKey] = {}
+    for derived, family in families.items():
+        if (parent := parents.get(derived)) is not None:
+            partition_key = own_keys[parent.source_record_id]
         else:
-            candidates = {a for m in family if (a := own_anchors[m.source_record_id]) is not None}
-            anchor = next(iter(candidates)) if len(candidates) == 1 else None
-        if anchor is not None:
-            followed.update(dict.fromkeys((m.source_record_id for m in family), anchor))
+            candidates = {k for m in family if (k := own_keys[m.source_record_id]) is not None}
+            partition_key = next(iter(candidates)) if len(candidates) == 1 else None
+        if partition_key is not None:
+            followed.update(dict.fromkeys((m.source_record_id for m in family), partition_key))
     return followed
 
 
@@ -167,74 +167,74 @@ def _doc_types(members: Iterable[ReconcileMember]) -> set[str]:
     return {m.doc_type for m in members if m.doc_type is not None}
 
 
-def _bridge_anchor(
+def _bridge_partition_key(
     bridge: list[ReconcileMember],
-    by_anchor: Mapping[Anchor, list[ReconcileMember]],
-    anchors_by_token: Mapping[tuple[str, str], set[Anchor]],
-) -> Anchor | None:
-    """Renvoie l'ancre rejointe par une sous-composante sans ancre : l'unique ancre reliée à elle par une fusion manuelle, à défaut l'unique ancre reliée à elle par une clé, à défaut l'unique ancre reliée qui partage un type de document avec elle. `None` sans ancre unique."""
+    by_partition_key: Mapping[PartitionKey, list[ReconcileMember]],
+    partition_keys_by_token: Mapping[tuple[str, str], set[PartitionKey]],
+) -> PartitionKey | None:
+    """Renvoie la clé de partition rejointe par une sous-composante sans clé de partition : l'unique clé de partition reliée à elle par une fusion manuelle, à défaut l'unique clé de partition reliée à elle par une clé de confirmation, à défaut l'unique clé de partition reliée qui partage un type de document avec elle. `None` sans clé de partition unique."""
     merged = {
-        a
+        k
         for m in bridge
         for t in m.tokens
         if t[0] == MANUAL_MERGE_KEY
-        for a in anchors_by_token.get(t, ())
+        for k in partition_keys_by_token.get(t, ())
     }
     if len(merged) == 1:
         return next(iter(merged))
-    linked = {a for m in bridge for t in m.tokens for a in anchors_by_token.get(t, ())}
+    linked = {k for m in bridge for t in m.tokens for k in partition_keys_by_token.get(t, ())}
     if len(linked) == 1:
         return next(iter(linked))
     doc_types = _doc_types(bridge)
-    same_type = {a for a in linked if _doc_types(by_anchor[a]) & doc_types}
+    same_type = {k for k in linked if _doc_types(by_partition_key[k]) & doc_types}
     return next(iter(same_type)) if len(same_type) == 1 else None
 
 
-def _own_anchor(member: ReconcileMember, dois: frozenset[str]) -> Anchor | None:
-    """Renvoie l'ancre d'un enregistrement source : son œuvre, à défaut l'ancre DOI rejointe (`anchor_of`)."""
+def _own_partition_key(member: ReconcileMember, dois: frozenset[str]) -> PartitionKey | None:
+    """Renvoie la clé de partition d'un enregistrement source : son œuvre, à défaut le DOI de `dois` rejoint (`doi_among`)."""
     if member.work_id is not None:
-        return Anchor(_WORK, member.work_id)
-    doi = anchor_of(member.doi_keys, dois)
-    return Anchor(_DOI, doi) if doi is not None else None
+        return PartitionKey(_WORK, member.work_id)
+    doi = doi_among(member.doi_keys, dois)
+    return PartitionKey(_DOI, doi) if doi is not None else None
 
 
 def _partitions(
     members: list[ReconcileMember],
-) -> list[tuple[Anchor | None, list[ReconcileMember]]]:
-    """Renvoie les partitions du voisinage, avec leur ancre, `None` pour une partition sans ancre. Dans une composante à plusieurs ancres, une sous-composante sans ancre rejoint l'ancre désignée par `_bridge_anchor`."""
-    partitions: list[tuple[Anchor | None, list[ReconcileMember]]] = []
+) -> list[tuple[PartitionKey | None, list[ReconcileMember]]]:
+    """Renvoie les partitions du voisinage, avec leur clé de partition, `None` pour une partition sans clé de partition. Dans une composante à plusieurs clés de partition, une sous-composante sans clé de partition rejoint la partition désignée par `_bridge_partition_key`."""
+    partitions: list[tuple[PartitionKey | None, list[ReconcileMember]]] = []
     for comp in _components(members):
-        dois = doi_anchors(m.doi_keys for m in comp)
-        anchors = {Anchor(_DOI, d) for d in dois} | {
-            Anchor(_WORK, m.work_id) for m in comp if m.work_id is not None
+        dois = partition_dois(m.doi_keys for m in comp)
+        partition_keys = {PartitionKey(_DOI, d) for d in dois} | {
+            PartitionKey(_WORK, m.work_id) for m in comp if m.work_id is not None
         }
-        if len(anchors) <= 1:
-            partitions.append((next(iter(anchors), None), comp))
+        if len(partition_keys) <= 1:
+            partitions.append((next(iter(partition_keys), None), comp))
             continue
-        own_anchors = {m.source_record_id: _own_anchor(m, dois) for m in comp}
-        followed = _derived_anchors(comp, own_anchors)
-        by_anchor: dict[Anchor, list[ReconcileMember]] = defaultdict(list)
-        unanchored: list[ReconcileMember] = []
+        own_keys = {m.source_record_id: _own_partition_key(m, dois) for m in comp}
+        followed = _derived_partition_keys(comp, own_keys)
+        by_partition_key: dict[PartitionKey, list[ReconcileMember]] = defaultdict(list)
+        without_key: list[ReconcileMember] = []
         for m in comp:
-            anchor = followed.get(m.source_record_id, own_anchors[m.source_record_id])
-            if anchor is None:
-                unanchored.append(m)
+            partition_key = followed.get(m.source_record_id, own_keys[m.source_record_id])
+            if partition_key is None:
+                without_key.append(m)
             else:
-                by_anchor[anchor].append(m)
-        anchors_by_token: dict[tuple[str, str], set[Anchor]] = defaultdict(set)
-        for anchor, part in by_anchor.items():
+                by_partition_key[partition_key].append(m)
+        partition_keys_by_token: dict[tuple[str, str], set[PartitionKey]] = defaultdict(set)
+        for partition_key, part in by_partition_key.items():
             for m in part:
                 for t in m.tokens:
-                    anchors_by_token[t].add(anchor)
+                    partition_keys_by_token[t].add(partition_key)
         bridges = [
-            (_bridge_anchor(bridge, by_anchor, anchors_by_token), bridge)
-            for bridge in _components(unanchored)
+            (_bridge_partition_key(bridge, by_partition_key, partition_keys_by_token), bridge)
+            for bridge in _components(without_key)
         ]
-        for anchor, bridge in bridges:
-            if anchor is not None:
-                by_anchor[anchor].extend(bridge)
-        partitions.extend((anchor, by_anchor[anchor]) for anchor in sorted(by_anchor))
-        partitions.extend((None, bridge) for anchor, bridge in bridges if anchor is None)
+        for partition_key, bridge in bridges:
+            if partition_key is not None:
+                by_partition_key[partition_key].extend(bridge)
+        partitions.extend((k, by_partition_key[k]) for k in sorted(by_partition_key))
+        partitions.extend((None, bridge) for k, bridge in bridges if k is None)
     return partitions
 
 
@@ -249,7 +249,7 @@ def _without_dois(member: ReconcileMember, dois: frozenset[str]) -> ReconcileMem
 
 
 def _shared_doi_removals(
-    partitions: list[tuple[Anchor | None, list[ReconcileMember]]],
+    partitions: list[tuple[PartitionKey | None, list[ReconcileMember]]],
 ) -> dict[int, set[str]]:
     """Renvoie les DOI à retirer, par enregistrement source, pour qu'aucun DOI n'appartienne à deux partitions. Un DOI partagé reste à la partition de son plus petit enregistrement source qui l'a en rôle fort. Les membres des autres partitions le perdent. Un DOI fort dans aucune partition est retiré de toutes."""
     holders: dict[str, dict[int, list[ReconcileMember]]] = defaultdict(lambda: defaultdict(list))
@@ -277,7 +277,7 @@ def _shared_doi_removals(
 
 def _unique_doi_partitions(
     members: list[ReconcileMember],
-) -> tuple[list[tuple[Anchor | None, list[ReconcileMember]]], dict[int, set[str]]]:
+) -> tuple[list[tuple[PartitionKey | None, list[ReconcileMember]]], dict[int, set[str]]]:
     """Renvoie les partitions du voisinage (`_partitions`), sans DOI commun à deux partitions, et les DOI retirés par enregistrement source (`_shared_doi_removals`). Un retrait change les liens entre enregistrements sources : le voisinage se repartitionne, jusqu'à ce qu'aucun DOI ne soit partagé. Chaque tour retire au moins un DOI."""
     removed: dict[int, set[str]] = defaultdict(set)
     while True:
@@ -296,30 +296,30 @@ def _unique_doi_partitions(
 
 
 def _without_out_of_scope(
-    partitions: list[tuple[Anchor | None, list[ReconcileMember]]],
-) -> tuple[list[tuple[Anchor | None, list[ReconcileMember]]], frozenset[int]]:
+    partitions: list[tuple[PartitionKey | None, list[ReconcileMember]]],
+) -> tuple[list[tuple[PartitionKey | None, list[ReconcileMember]]], frozenset[int]]:
     """Renvoie les partitions privées des enregistrements sources mis de côté, et ces enregistrements sources.
 
     Une partition faite seulement de types de `PARTITIONED_OUT_OF_SCOPE_DOC_TYPES` et d'enregistrements sources génériques (`ReconcileMember.generic`) est mise de côté entière. Dans une autre partition, seuls les enregistrements sources de `PARTITIONED_OUT_OF_SCOPE_DOC_TYPES` sont mis de côté.
     """
-    kept: list[tuple[Anchor | None, list[ReconcileMember]]] = []
+    kept: list[tuple[PartitionKey | None, list[ReconcileMember]]] = []
     set_aside: set[int] = set()
-    for anchor, part in partitions:
+    for partition_key, part in partitions:
         out_of_scope = [m for m in part if m.partitioned_out_of_scope]
         if not out_of_scope:
-            kept.append((anchor, part))
+            kept.append((partition_key, part))
             continue
         if all(m.partitioned_out_of_scope or m.generic for m in part):
             set_aside.update(m.source_record_id for m in part)
             continue
         set_aside.update(m.source_record_id for m in out_of_scope)
-        kept.append((anchor, [m for m in part if not m.partitioned_out_of_scope]))
+        kept.append((partition_key, [m for m in part if not m.partitioned_out_of_scope]))
     return kept, frozenset(set_aside)
 
 
-def _doi_of(anchor: Anchor | None) -> str | None:
-    """Renvoie le DOI d'une ancre DOI, `None` pour une ancre d'œuvre ou une partition sans ancre."""
-    return anchor.value if anchor is not None and anchor.kind == _DOI else None
+def _doi_of(partition_key: PartitionKey | None) -> str | None:
+    """Renvoie le DOI d'une clé de partition DOI, `None` pour une œuvre ou une partition sans clé de partition."""
+    return partition_key.value if partition_key is not None and partition_key.kind == _DOI else None
 
 
 class _Claim(NamedTuple):
@@ -332,18 +332,18 @@ class _Claim(NamedTuple):
     source_record_ids: tuple[int, ...]
     """Enregistrements sources de la partition, triés."""
     doi: str | None = None
-    """Ancre DOI de la partition."""
+    """Clé de partition DOI de la partition."""
 
 
 def _claim(
     doi: str | None, part: list[ReconcileMember], existing_publication_by_doi: dict[str, int]
 ) -> _Claim | None:
-    """Renvoie la revendication d'ancre d'une partition d'ancre DOI `doi`, ou `None` si la partition reste orpheline.
+    """Renvoie la revendication d'une partition, ou `None` si la partition reste orpheline. `doi` est sa clé de partition DOI.
 
     - Partition avec des enregistrements sources rattachés : la publication qui a son DOI (revendication forte), sinon celle du plus petit enregistrement source rattaché (faible).
     - Partition d'orphelins : création, si un membre est dans le périmètre et un membre a un titre et une année.
 
-    Une publication qui a déjà le DOI de la partition sans membre dans le voisinage (`existing_publication_by_doi`) reste l'ancre : une publication créée au même DOI heurterait la contrainte d'unicité.
+    Une publication qui a déjà le DOI de la partition sans membre dans le voisinage (`existing_publication_by_doi`) reste la publication cible : une publication créée au même DOI heurterait la contrainte d'unicité.
     """
     source_record_ids = tuple(sorted(m.source_record_id for m in part))
     carriers = sorted(
@@ -359,8 +359,8 @@ def _claim(
         return _Claim(external_carrier, True, source_record_ids, doi)
     materialized = [m for m in part if m.publication_id is not None]
     if materialized:
-        anchor_publication = min(materialized, key=lambda m: m.source_record_id).publication_id
-        return _Claim(anchor_publication, False, source_record_ids, doi)
+        claimed = min(materialized, key=lambda m: m.source_record_id).publication_id
+        return _Claim(claimed, False, source_record_ids, doi)
     if any(m.materializable for m in part) and any(m.in_perimeter for m in part):
         return _Claim(None, False, source_record_ids, doi)
     return None
@@ -407,21 +407,21 @@ def _dissolutions(
     award: _Award,
     publication_sizes: Mapping[int, int],
 ) -> tuple[DissolvedPublication, ...]:
-    """Renvoie les publications dissoutes : ancres d'aucun groupe, sans enregistrement source hors du voisinage (`publication_sizes`). Le successeur est la publication du groupe du plus petit enregistrement source admis. Une publication aux enregistrements sources tous écartés est sans successeur, donc absente."""
+    """Renvoie les publications dissoutes : cibles d'aucun groupe, sans enregistrement source hors du voisinage (`publication_sizes`). Le successeur est la publication du groupe du plus petit enregistrement source admis. Une publication aux enregistrements sources tous écartés est sans successeur, donc absente."""
     members_per_publication = Counter(
         m.publication_id for m in members if m.publication_id is not None
     )
     kept = {p for p, n in members_per_publication.items() if publication_sizes.get(p, n) > n}
     dissolved: list[DissolvedPublication] = []
     for publication_id in sorted(members_per_publication.keys() - award.awarded - kept):
-        anchor = min(
+        first = min(
             (m for m in admitted if m.publication_id == publication_id),
             key=lambda m: m.source_record_id,
             default=None,
         )
-        if anchor is None:
+        if first is None:
             continue
-        successor = award.target_of_source_record.get(anchor.source_record_id)
+        successor = award.target_of_source_record.get(first.source_record_id)
         if successor is not None and successor != publication_id:
             dissolved.append(DissolvedPublication(publication_id, successor))
     return tuple(dissolved)
@@ -435,7 +435,7 @@ def plan_reconciliation(
 ) -> ReconcilePlan:
     """Planifie la réconciliation du voisinage `members`.
 
-    Une publication existante est l'ancre d'une seule partition : la revendication forte l'emporte, puis le plus petit enregistrement source. Les autres partitions créent une publication. Une publication vidée de ses enregistrements sources est dissoute.
+    Une publication existante est la publication cible d'une seule partition : la revendication forte l'emporte, puis le plus petit enregistrement source. Les autres partitions créent une publication. Une publication vidée de ses enregistrements sources est dissoute.
 
     Args:
         existing_publication_by_doi: publication par DOI, pour les publications qui ont un DOI sans membre dans le voisinage.
@@ -448,8 +448,9 @@ def plan_reconciliation(
     grouped = [m for _, part in partitions for m in part]
     claims = [
         claim
-        for anchor, part in partitions
-        if (claim := _claim(_doi_of(anchor), part, existing_publication_by_doi or {})) is not None
+        for partition_key, part in partitions
+        if (claim := _claim(_doi_of(partition_key), part, existing_publication_by_doi or {}))
+        is not None
     ]
     award = _award(claims, grouped)
     excluded = sorted(

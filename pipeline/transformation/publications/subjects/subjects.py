@@ -22,6 +22,7 @@ def _ingest(ctx: PhaseContext) -> PhaseMetrics:
 
 _DERIVE_PUBLICATION_SUBJECTS = Task(
     "derive_publication_subjects",
+    summary="Lie chaque publication aux sujets de ses enregistrements sources et à leurs ancêtres.",
     reads=(
         "publications.id",
         "publications.subjects_ingested_at",
@@ -46,6 +47,7 @@ _DERIVE_PUBLICATION_SUBJECTS = Task(
 
 COUNT_SUBJECT_USAGE = Task(
     "count_subject_usage",
+    summary="Recompte l'usage et les co-occurrences des sujets.",
     reads=(
         "publication_subjects",
         "subjects.id",

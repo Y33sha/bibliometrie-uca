@@ -4,7 +4,7 @@ Couvre :
 - GET /api/structures (liste, filtres)
 - GET /api/structures/{id} (fiche, 404)
 - POST/PUT/DELETE /api/structures (écritures, authentification requise)
-- POST/DELETE /api/structures/tutelles (relations de tutelle, authentification requise)
+- POST/PUT/DELETE /api/structures/relations et POST/DELETE /api/structures/filiations (authentification requise)
 - GET/POST/PUT/DELETE /api/structures/name-forms (formes de nom, authentification requise)
 """
 
@@ -149,7 +149,7 @@ class TestCreateStructure:
                 "type": "labo",
                 "acronym": "NOV",
                 "ror_id": "02scfj030",
-                "rnsr_id": None,
+                "rnsr_ids": ["200810760R", " "],
                 "hal_collection": "COLL",
                 "api_ids": {"openalex": "I1"},
             },
@@ -158,6 +158,7 @@ class TestCreateStructure:
         body = r.json()
         assert body["code"] == code
         assert body["type"] == "labo"
+        assert body["rnsr_ids"] == ["200810760R"]
 
     def test_conflict_when_ror_id_already_used(self, auth_client):
         payload = {"name": "Doublon", "type": "labo", "ror_id": "03rth4p18"}
@@ -232,7 +233,10 @@ class TestDeleteStructure:
             payload = json.loads(cur.fetchone()["payload"])
         assert payload["structure"]["id"] == sid
         assert [f["form_text"] for f in payload["name_forms"]] == [form]
-        assert payload["parent_ids"] == [parent]
+        assert [(r["parent_id"], r["relation_type"]) for r in payload["parent_relations"]] == [
+            (parent, "principal_supervisor")
+        ]
+        assert payload["child_relations"] == payload["filiations"] == []
         assert payload["confirmed_address_ids"] == []
 
 
@@ -252,20 +256,21 @@ class TestDeletionImpact:
         assert r.status_code == 200
         assert r.json() == {
             "name_forms": 1,
-            "tutelles": 1,
+            "relations": 1,
+            "filiations": 0,
             "confirmed_links": 0,
             "rejected_links": 0,
             "perimeter_codes": [],
         }
 
 
-# ── Relations de tutelle ────────────────────────────────────────
+# ── Relations entre structures ──────────────────────────────────
 
 
 class TestCreateRelation:
     def test_requires_admin(self, client):
         r = client.post(
-            "/api/structures/tutelles",
+            "/api/structures/relations",
             json={"parent_id": 1, "child_id": 2},
         )
         assert r.status_code == 401
@@ -274,56 +279,110 @@ class TestCreateRelation:
         parent = seed_structure(type_="universite")
         child = seed_structure(type_="labo")
         r = auth_client.post(
-            "/api/structures/tutelles",
+            "/api/structures/relations",
             json={
                 "parent_id": parent,
                 "child_id": child,
+                "relation_type": "associate_supervisor",
+                "start_date": "2027-01-01",
             },
         )
         assert r.status_code == 200
         body = r.json()
-        assert "id" in body
+        assert (body["relation_type"], body["start_date"], body["end_date"]) == (
+            "associate_supervisor",
+            "2027-01-01",
+            None,
+        )
 
-    def test_duplicate_already_exists(self, auth_client):
+    def test_duplicate_conflict(self, auth_client):
         parent = seed_structure(type_="universite")
         child = seed_structure(type_="labo")
         seed_tutelle(parent, child_id=child)
         r = auth_client.post(
-            "/api/structures/tutelles",
-            json={
-                "parent_id": parent,
-                "child_id": child,
-            },
+            "/api/structures/relations",
+            json={"parent_id": parent, "child_id": child},
         )
-        assert r.status_code == 200
-        assert r.json().get("status") == "already_exists"
+        assert r.status_code == 409
 
     def test_conflict_when_a_structure_is_missing(self, auth_client):
         """`parent_id` inexistant : la violation de clé étrangère renvoie 409."""
         child = seed_structure(type_="labo")
         r = auth_client.post(
-            "/api/structures/tutelles",
+            "/api/structures/relations",
             json={"parent_id": 999999999, "child_id": child},
         )
         assert r.status_code == 409
 
 
+class TestUpdateRelation:
+    def test_ok(self, auth_client):
+        parent = seed_structure(type_="universite")
+        child = seed_structure(type_="labo")
+        rid = seed_tutelle(parent, child_id=child)
+        r = auth_client.put(f"/api/structures/relations/{rid}", json={"end_date": "2026-12-31"})
+        assert r.status_code == 200
+        assert r.json()["end_date"] == "2026-12-31"
+
+    def test_404(self, auth_client):
+        r = auth_client.put("/api/structures/relations/999999999", json={"end_date": "2026-12-31"})
+        assert r.status_code == 404
+
+
 class TestDeleteRelation:
     def test_requires_admin(self, client):
-        r = client.delete("/api/structures/tutelles/1")
+        r = client.delete("/api/structures/relations/1")
         assert r.status_code == 401
 
     def test_404(self, auth_client):
-        r = auth_client.delete("/api/structures/tutelles/999999999")
+        r = auth_client.delete("/api/structures/relations/999999999")
         assert r.status_code == 404
 
     def test_ok(self, auth_client):
         parent = seed_structure(type_="universite")
         child = seed_structure(type_="labo")
         rid = seed_tutelle(parent, child_id=child)
-        r = auth_client.delete(f"/api/structures/tutelles/{rid}")
+        r = auth_client.delete(f"/api/structures/relations/{rid}")
         assert r.status_code == 200
         assert r.json()["deleted"] is True
+
+
+# ── Filiations entre structures ─────────────────────────────────
+
+
+class TestFiliations:
+    def test_requires_admin(self, client):
+        r = client.post(
+            "/api/structures/filiations",
+            json={"origin_id": 1, "successor_id": 2, "effective_date": "2027-01-01"},
+        )
+        assert r.status_code == 401
+
+    def test_merger_dates_and_detail(self, auth_client, client):
+        old = seed_structure(type_="labo")
+        new = seed_structure(type_="labo")
+        r = auth_client.post(
+            "/api/structures/filiations",
+            json={"origin_id": old, "successor_id": new, "effective_date": "2027-01-01"},
+        )
+        assert r.status_code == 200
+        detail = client.get(f"/api/structures/{new}").json()
+        assert detail["structure"]["start_date"] == "2027-01-01"
+        assert [(p["id"], p["filiation_type"]) for p in detail["predecessors"]] == [(old, "merger")]
+        assert client.get(f"/api/structures/{old}").json()["structure"]["end_date"] == "2026-12-31"
+
+        r = auth_client.delete(f"/api/structures/filiations/{r.json()['id']}")
+        assert r.status_code == 200
+
+    def test_rejects_a_different_date_in_place(self, auth_client):
+        old = seed_structure(type_="labo")
+        new = seed_structure(type_="labo")
+        auth_client.put(f"/api/structures/{old}", json={"end_date": "2025-06-30"})
+        r = auth_client.post(
+            "/api/structures/filiations",
+            json={"origin_id": old, "successor_id": new, "effective_date": "2027-01-01"},
+        )
+        assert r.status_code == 422
 
 
 # ── Formes de nom ───────────────────────────────────────────────

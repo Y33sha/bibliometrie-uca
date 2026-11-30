@@ -1,6 +1,6 @@
 """Router du référentiel des entités organisationnelles et de leurs liens. Sert `/api/structures/*`.
 
-Une structure est un laboratoire, une composante, une université, un centre hospitalier, une école ou un site. La table `structure_parents` décrit leurs tutelles, qui décident des structures d'un périmètre. Les formes de nom, qui servent à reconnaître les structures dans les adresses, s'éditent sous `/name-forms` ; celles des personnes sont servies par `/api/persons`.
+Une structure est un laboratoire, une composante, une université, un centre hospitalier, une école ou un site. Les relations entre structures (`/relations`), dont les tutelles, décident des structures d'un périmètre. Les filiations (`/filiations`) relient une structure fermée à la structure qui lui succède. Les formes de nom, qui servent à reconnaître les structures dans les adresses, s'éditent sous `/name-forms` ; celles des personnes sont servies par `/api/persons`.
 
 Les chemins littéraux se déclarent avant `/{structure_id}` : un segment fixe placé après serait capté par le paramètre.
 """
@@ -11,8 +11,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
 from application.ports.repositories.structure_repository import (
+    FiliationCreate,
     NameFormCreate,
     NameFormUpdate,
+    RelationCreate,
+    RelationUpdate,
     StructureCreate,
     StructureUpdate,
 )
@@ -27,6 +30,7 @@ from infrastructure.read_models.structures.models import (
     NameFormOut,
     StructureDeletionImpact,
     StructureDetailResponse,
+    StructureFiliationOut,
     StructureFilters,
     StructureListItem,
     StructureListResponse,
@@ -34,6 +38,7 @@ from infrastructure.read_models.structures.models import (
     StructurePartnerFilters,
     StructurePartnersFacetsResponse,
     StructurePartnersResponse,
+    StructureRelationOut,
     StructuresFacetsResponse,
     StructureSort,
 )
@@ -47,11 +52,7 @@ from interfaces.api.filters import (
     parse_str_csv,
     parse_vocabulary_csv,
 )
-from interfaces.api.models import (
-    DeletedResponse,
-    StructureTutelleCreateResponse,
-    TutelleCreate,
-)
+from interfaces.api.models import DeletedResponse
 from interfaces.api.params import TOP_SUBJECTS_LIMIT, SearchTerm, TopSubjectsLimit
 from interfaces.api.rate_limit import ExportSlot, export_rate_limit, export_slot
 
@@ -153,31 +154,63 @@ def create_structure(
     return StructureOut.model_validate(structures.create_structure(data))
 
 
-# ── Tutelles entre structures ────────────────────────────────────
+# ── Relations entre structures ───────────────────────────────────
 
 
-@router.post("/tutelles", response_model=StructureTutelleCreateResponse)
-def create_tutelle(
-    data: TutelleCreate,
+@router.post("/relations", response_model=StructureRelationOut)
+def create_relation(
+    data: RelationCreate,
     structures: StructureService = Depends(structure_service),
-) -> StructureTutelleCreateResponse:
-    """Crée une tutelle entre deux structures.
+) -> StructureRelationOut:
+    """Crée une relation entre une structure et sa structure parente.
 
-    Une tutelle existante (même parent, même enfant) laisse la table inchangée et renvoie `{"status": "already_exists"}`. Renvoie 422 si la tutelle viole le graphe : structure liée à elle-même, ou cycle (l'enfant est déjà un ancêtre du parent). Renvoie 409 si `parent_id` ou `child_id` désigne une structure inexistante.
+    Renvoie 422 si la relation relie une structure à elle-même, ferme un cycle, ou commence après sa fin. Renvoie 409 si la relation existe déjà (même parent, enfant, type et date de début) ou si une structure est inexistante.
     """
-    row = structures.create_tutelle(parent_id=data.parent_id, child_id=data.child_id)
-    if row is None:
-        return StructureTutelleCreateResponse.model_validate({"status": "already_exists"})
-    return StructureTutelleCreateResponse.model_validate(row)
+    return StructureRelationOut.model_validate(structures.create_relation(data))
 
 
-@router.delete("/tutelles/{tutelle_id}", response_model=DeletedResponse)
-def delete_tutelle(
-    tutelle_id: int,
+@router.put("/relations/{relation_id}", response_model=StructureRelationOut)
+def update_relation(
+    relation_id: int,
+    data: RelationUpdate,
+    structures: StructureService = Depends(structure_service),
+) -> StructureRelationOut:
+    """Met à jour le type ou les dates d'une relation. `null` efface une date. Renvoie 404 si la relation est inconnue."""
+    return StructureRelationOut.model_validate(structures.update_relation(relation_id, data))
+
+
+@router.delete("/relations/{relation_id}", response_model=DeletedResponse)
+def delete_relation(
+    relation_id: int,
     structures: StructureService = Depends(structure_service),
 ) -> DeletedResponse:
-    """Supprime une tutelle. Renvoie 404 si elle n'existe pas."""
-    structures.delete_tutelle(tutelle_id)
+    """Supprime une relation. Renvoie 404 si elle n'existe pas."""
+    structures.delete_relation(relation_id)
+    return DeletedResponse()
+
+
+# ── Filiations entre structures ──────────────────────────────────
+
+
+@router.post("/filiations", response_model=StructureFiliationOut)
+def create_filiation(
+    data: FiliationCreate,
+    structures: StructureService = Depends(structure_service),
+) -> StructureFiliationOut:
+    """Crée une filiation et écrit les dates de validité qu'elle impose : fermeture de la structure d'origine la veille de la date d'effet, ouverture de la structure issue à la date d'effet, selon le type.
+
+    Renvoie 422 si une date déjà saisie diffère de la date imposée. Renvoie 409 si les deux structures sont déjà reliées par une filiation. Renvoie 404 si une structure est inconnue.
+    """
+    return StructureFiliationOut.model_validate(structures.create_filiation(data))
+
+
+@router.delete("/filiations/{filiation_id}", response_model=DeletedResponse)
+def delete_filiation(
+    filiation_id: int,
+    structures: StructureService = Depends(structure_service),
+) -> DeletedResponse:
+    """Supprime une filiation. Les dates de validité des deux structures restent en place. Renvoie 404 si la filiation est inconnue."""
+    structures.delete_filiation(filiation_id)
     return DeletedResponse()
 
 
@@ -237,7 +270,7 @@ def get_structure(
     structure_id: int,
     queries: StructuresQueries = Depends(structures_queries),
 ) -> StructureDetailResponse:
-    """Renvoie le détail complet d'une structure : la structure, ses tutelles, ses sous-structures et ses formes de nom (`{structure, parents, children, forms}`). Renvoie 404 si la structure n'existe pas."""
+    """Renvoie le détail complet d'une structure : la structure, ses structures parentes et filles, ses prédécesseurs et successeurs, et ses formes de nom. Renvoie 404 si la structure n'existe pas."""
     detail = queries.get_structure_detail(structure_id)
     if detail is None:
         raise HTTPException(status_code=404, detail="Structure introuvable")
@@ -306,7 +339,7 @@ def get_structure_deletion_impact(
     structure_id: int,
     queries: StructuresQueries = Depends(structures_queries),
 ) -> StructureDeletionImpact:
-    """Renvoie l'effet de la suppression de la structure, pour la confirmation : formes de nom, tutelles, liens adresse-structure confirmés ou rejetés, périmètres ayant la structure pour racine. Renvoie 404 si la structure n'existe pas."""
+    """Renvoie l'effet de la suppression de la structure, pour la confirmation : formes de nom, relations, filiations, liens adresse-structure confirmés ou rejetés, périmètres ayant la structure pour racine. Renvoie 404 si la structure n'existe pas."""
     impact = queries.get_deletion_impact(structure_id)
     if impact is None:
         raise HTTPException(status_code=404, detail="Structure introuvable")
@@ -331,6 +364,6 @@ def delete_structure(
     structure_id: int,
     structures: StructureService = Depends(structure_service),
 ) -> DeletedResponse:
-    """Supprime une structure, avec ses formes de nom, ses tutelles et ses liens adresse-structure (`deletion-impact` les compte). Renvoie 404 si elle est inconnue."""
+    """Supprime une structure, avec ses formes de nom, ses relations, ses filiations et ses liens adresse-structure (`deletion-impact` les compte). Renvoie 404 si elle est inconnue. Une structure disparue se ferme par une date de fin."""
     structures.delete_structure(structure_id)
     return DeletedResponse()

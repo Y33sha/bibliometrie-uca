@@ -33,6 +33,8 @@ class Task:
     """Nom de la tâche, unique dans sa phase : `attach_serials`."""
     _: KW_ONLY
     run: TaskRun
+    summary: str
+    """Ce que fait la tâche, en une phrase : `Rattache chaque enregistrement source à sa revue.`"""
     reads: tuple[str, ...] = ()
     writes: tuple[str, ...] = ()
     previous_runs: tuple[str, ...] = ()

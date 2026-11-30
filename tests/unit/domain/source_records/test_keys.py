@@ -1,4 +1,4 @@
-"""Tests unitaires de `domain.source_records.keys` : clés de confirmation et ancres DOI.
+"""Tests unitaires de `domain.source_records.keys` : clés de confirmation et clés de partition DOI.
 
 Contrat de la projection partagée : DOI actifs de rôle autre que `related`, clé de chaque type d'identifiant (rôle le plus fort, puis plus petite valeur, parmi les identifiants actifs), token métadonnée `metadata_block`.
 """
@@ -15,10 +15,10 @@ from domain.source_records.keys import (
     ConfirmationKeys,
     Derivation,
     DoiKeys,
-    anchor_of,
-    deposit_anchors,
     derivation,
-    doi_anchors,
+    doi_among,
+    main_deposit_dois,
+    partition_dois,
     project_confirmation_keys,
 )
 
@@ -58,53 +58,59 @@ class TestDoi:
         assert _keys().doi == DoiKeys()
 
 
-class TestAnchors:
-    def test_primary_or_derived_dois_are_the_anchors(self):
+class TestPartitionDois:
+    def test_primary_or_derived_dois_are_the_partition_dois(self):
         keys = [DoiKeys(frozenset({"a"})), DoiKeys(frozenset(), frozenset({"x"}))]
-        assert doi_anchors(keys) == {"a"}
+        assert partition_dois(keys) == {"a"}
 
-    def test_without_primary_or_derived_doi_single_dois_are_the_anchors(self):
+    def test_without_primary_or_derived_doi_single_dois_are_the_partition_dois(self):
         keys = [DoiKeys(frozenset(), frozenset({"a"})), DoiKeys(frozenset(), frozenset({"a", "b"}))]
-        assert doi_anchors(keys) == {"a"}
+        assert partition_dois(keys) == {"a"}
 
-    def test_preprint_server_dois_are_not_anchors(self):
+    def test_preprint_server_dois_are_not_partition_dois(self):
         arxiv, article = "10.48550/arxiv.1", "10.1016/article"
-        assert doi_anchors([DoiKeys(frozenset({arxiv})), DoiKeys(frozenset({article}))]) == {
+        assert partition_dois([DoiKeys(frozenset({arxiv})), DoiKeys(frozenset({article}))]) == {
             article
         }
-        assert doi_anchors([DoiKeys(frozenset({arxiv}))]) == frozenset()
-        assert doi_anchors(
+        assert partition_dois([DoiKeys(frozenset({arxiv}))]) == frozenset()
+        assert partition_dois(
             [DoiKeys(frozenset({arxiv})), DoiKeys(frozenset(), frozenset({article}))]
         ) == {article}
 
-    def test_deposit_anchors_are_chosen_like_anchors(self):
+    def test_main_deposit_dois_are_chosen_like_partition_dois(self):
         arxiv, ssrn = "10.48550/arxiv.1", "10.2139/ssrn.1"
         keys = [DoiKeys(frozenset({arxiv})), DoiKeys(frozenset(), frozenset({ssrn}))]
-        assert deposit_anchors(keys) == {arxiv}
+        assert main_deposit_dois(keys) == {arxiv}
 
-    def test_the_doi_of_a_copy_archive_is_not_an_anchor(self):
+    def test_the_doi_of_a_copy_archive_is_not_a_partition_doi(self):
         desy, article = "10.3204/pubdb-2024-00624", "10.1016/article"
         keys = [DoiKeys(frozenset({desy}), doc_type="article"), DoiKeys(frozenset({article}))]
-        assert doi_anchors(keys) == {article}
+        assert partition_dois(keys) == {article}
 
-    def test_the_zenodo_doi_of_a_text_deposit_is_not_an_anchor(self):
+    def test_the_zenodo_doi_of_a_text_deposit_is_not_a_partition_doi(self):
         zenodo, article = "10.5281/zenodo.1", "10.1016/article"
         copy = DoiKeys(frozenset({zenodo}), doc_type="article")
         dataset = DoiKeys(frozenset({zenodo}), doc_type="dataset")
-        assert doi_anchors([copy, DoiKeys(frozenset({article}))]) == {article}
-        assert doi_anchors([dataset, DoiKeys(frozenset({article}))]) == {zenodo, article}
+        assert partition_dois([copy, DoiKeys(frozenset({article}))]) == {article}
+        assert partition_dois([dataset, DoiKeys(frozenset({article}))]) == {zenodo, article}
 
-    def test_anchor_of_a_member(self):
-        anchors = frozenset({"a", "b"})
-        assert anchor_of(DoiKeys(frozenset({"a"}), frozenset({"b"})), anchors) == "a"
-        assert anchor_of(DoiKeys(frozenset(), frozenset({"b", "x"})), anchors) == "b"
-        assert anchor_of(DoiKeys(frozenset(), frozenset({"a", "b"})), anchors) is None
+    def test_doi_among_for_a_member(self):
+        dois = frozenset({"a", "b"})
+        assert doi_among(DoiKeys(frozenset({"a"}), frozenset({"b"})), dois) == "a"
+        assert doi_among(DoiKeys(frozenset(), frozenset({"b", "x"})), dois) == "b"
+        assert doi_among(DoiKeys(frozenset(), frozenset({"a", "b"})), dois) is None
 
-    def test_the_deposit_dois_of_a_member_are_not_its_anchors(self):
-        """Un preprint cite l'article et un DOI Zenodo, ancre par l'enregistrement source d'un dataset : il rejoint l'article."""
+    def test_doi_among_deposit_dois(self):
+        arxiv, ssrn = "10.48550/arxiv.1", "10.2139/ssrn.1"
+        deposits = frozenset({arxiv, ssrn})
+        assert doi_among(DoiKeys(frozenset({arxiv})), deposits, deposits=True) == arxiv
+        assert doi_among(DoiKeys(frozenset({arxiv})), deposits) is None
+
+    def test_the_deposit_dois_of_a_member_are_set_aside(self):
+        """Un preprint cite l'article et un DOI Zenodo, clé de partition par l'enregistrement source d'un dataset : il rejoint l'article."""
         zenodo, article = "10.5281/zenodo.1", "10.1103/article"
         preprint = DoiKeys(frozenset(), frozenset({zenodo, article}), doc_type="preprint")
-        assert anchor_of(preprint, frozenset({zenodo, article})) == article
+        assert doi_among(preprint, frozenset({zenodo, article})) == article
 
 
 class TestIdentifiers:

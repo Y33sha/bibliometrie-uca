@@ -23,7 +23,7 @@ from pipeline.ingestion.openalex.api import fetch_work
 from pipeline.ingestion.openalex.fields import extract_openalex_id
 from pipeline.ingestion.openalex.payload import BULK_AUTHORSHIPS_CAP
 from pipeline.runtime.context import PhaseContext
-from pipeline.runtime.observability.log_format import inflect, quantity
+from pipeline.runtime.observability.log_format import quantity
 from pipeline.runtime.observability.metrics import PhaseMetrics
 
 _SELECT_TRUNCATED_SQL = text(
@@ -73,22 +73,20 @@ async def refetch_openalex(conn: Connection, log: logging.Logger) -> PhaseMetric
         ),
         truncated,
     )
-    metrics.report = (
-        f"{quantity(len(truncated), 'document')} de {BULK_AUTHORSHIPS_CAP} auteurs,"
-        f" potentiellement {inflect(len(truncated), 'tronqué')} : {metrics.as_summary()}"
-    )
+    metrics.report = f"{quantity(len(truncated), 'document')} : {metrics.as_summary()}"
     return metrics
 
 
 _CHILDREN = (
     Task(
         "refetch_openalex",
+        summary="Complète les listes d'auteurs OpenAlex tronquées.",
         reads=("staging",),
         writes=("staging", "staging_normalization_queue"),
         previous_runs=("staging",),
         network="openalex",
         run=_refetch,
-        section="Listes d'auteurs tronquées",
+        section="Listes d'auteurs potentiellement tronquées",
         silent_when_empty=True,
         # La tâche tourne dans tous les modes, si le run interroge OpenAlex.
         when=lambda ctx: "openalex" in ctx.options.sources,

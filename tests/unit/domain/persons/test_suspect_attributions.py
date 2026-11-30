@@ -20,10 +20,10 @@ _FREQUENCIES = ClueFrequencies(
 )
 
 
-def _publication(contribution_id, *clues, anchored=False, mode=None, contribution_count=1):
-    """Renvoie une publication rattachée par ORCID si `anchored`, sinon par IdRef ou par `mode`."""
+def _publication(contribution_id, *clues, surely_matched=False, mode=None, contribution_count=1):
+    """Renvoie une publication rattachée par ORCID si `surely_matched`, sinon par IdRef ou par `mode`."""
     if mode is None:
-        mode = ContributionMatchReason.ORCID if anchored else ContributionMatchReason.IDREF
+        mode = ContributionMatchReason.ORCID if surely_matched else ContributionMatchReason.IDREF
     return PublicationClues(
         contribution_id, mode, frozenset(clues), contribution_count=contribution_count
     )
@@ -59,11 +59,16 @@ def test_le_poids_d_une_arete_somme_les_indices_partages():
     assert weights == {(0, 1): _FREQUENCIES.weight(_LAB) + _FREQUENCIES.weight(_RARE_SERIAL)}
 
 
-def _person(*, isolated_anchored=False, bridge=False):
-    """Six publications : trois du laboratoire, ancrées, puis trois d'une revue rare."""
-    main = [_publication(i, _LAB, anchored=True) for i in (1, 2, 3)]
+def _person(*, isolated_surely_matched=False, bridge=False):
+    """Six publications : trois du laboratoire, au rattachement sûr, puis trois d'une revue rare."""
+    main = [_publication(i, _LAB, surely_matched=True) for i in (1, 2, 3)]
     other = [
-        _publication(4, _RARE_SERIAL, *((_LAB,) if bridge else ()), anchored=isolated_anchored)
+        _publication(
+            4,
+            _RARE_SERIAL,
+            *((_LAB,) if bridge else ()),
+            surely_matched=isolated_surely_matched,
+        )
     ]
     other += [_publication(i, _RARE_SERIAL) for i in (5, 6)]
     return main + other
@@ -73,8 +78,8 @@ def test_un_cluster_isole_hors_du_cluster_principal_est_signale():
     assert signaled_clusters(_person(), _FREQUENCIES, _labels(0, 0, 0, 1, 1, 1)) == [[4, 5, 6]]
 
 
-def test_un_cluster_qui_contient_une_contribution_ancree_n_est_pas_signale():
-    publications = _person(isolated_anchored=True)
+def test_un_cluster_qui_contient_un_rattachement_sur_n_est_pas_signale():
+    publications = _person(isolated_surely_matched=True)
 
     assert signaled_clusters(publications, _FREQUENCIES, _labels(0, 0, 0, 1, 1, 1)) == []
 
@@ -85,9 +90,9 @@ def test_un_cluster_fortement_relie_au_reste_n_est_pas_signale():
     assert signaled_clusters(publications, _FREQUENCIES, _labels(0, 0, 0, 1, 1, 1)) == []
 
 
-def test_le_cluster_principal_reunit_le_plus_de_contributions_ancrees():
-    """Le cluster le plus grand n'est pas principal s'il est sans ancrage."""
-    publications = [_publication(1, _LAB, anchored=True)] + [
+def test_le_cluster_principal_reunit_le_plus_de_rattachements_surs():
+    """Le cluster le plus grand n'est pas principal s'il est sans rattachement sûr."""
+    publications = [_publication(1, _LAB, surely_matched=True)] + [
         _publication(i, _RARE_SERIAL) for i in range(2, 8)
     ]
 
@@ -115,11 +120,11 @@ def test_un_cluster_signale_omet_ses_publications_a_adresse_du_perimetre():
 
 
 def test_un_orcid_donne_par_hal_seulement_vaut_un_identifiant_hal():
-    """Le cluster isolé, rattaché par un ORCID venu de HAL seulement, perd son ancrage et devient signalable."""
-    publications = _person(isolated_anchored=True)
+    """Le cluster isolé, rattaché par un ORCID venu de HAL seulement, perd son rattachement sûr et devient signalable."""
+    publications = _person(isolated_surely_matched=True)
     publications[3] = replace(publications[3], orcid_from_hal_only=True)
 
-    assert not publications[3].anchored
+    assert not publications[3].surely_matched
     assert signaled_clusters(publications, _FREQUENCIES, _labels(0, 0, 0, 1, 1, 1)) == [[4, 5, 6]]
 
 

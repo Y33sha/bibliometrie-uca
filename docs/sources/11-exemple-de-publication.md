@@ -74,7 +74,7 @@ Chaque source procède différemment. HAL donne les domaines choisis par le dép
 | ScanR | `Julien Ah-Pine` | IdRef `139791140`, ORCID `0000-0001-6898-3961` | IdRef `253123445`, ORCID `0000-0002-4302-1878` |
 | Web of Science | `Ah-Pine, Julien` | aucun | aucun |
 
-Web of Science donne toujours la forme « Nom, Prénom ». On rattache chaque contribution à une personne d'après ces noms et identifiants ([phase `persons`](../pipeline/09-persons.md)).
+Web of Science donne toujours la forme « Nom, Prénom ». On rattache chaque contribution à une personne d'après ces noms et identifiants ([phase `persons`](../pipeline/05-personnes.md)).
 
 Les sources attribuent deux identifiants ORCID différents au deuxième auteur.
 

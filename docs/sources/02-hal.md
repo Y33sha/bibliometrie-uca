@@ -13,7 +13,7 @@ Documentation API : https://api.archives-ouvertes.fr/docs
 **Search API** (https://api.archives-ouvertes.fr/search) — moissonnage des publications.
 - Sans identifiants d'accès.
 - Requête par [collection HAL](../glossaire.md#collection-hal) + année de publication
-- [Moissonnage par personne](../pipeline/02-harvest.md#moissonnage-par-personne-harvest_by_person) : filtre réunissant les ORCID (`authORCIDIdExt_s`), idHAL (`authIdHal_s`) et IdRef (`authIdRefIdExt_s`) d'un lot de personnes RH
+- [Moissonnage par personne](../pipeline/02-moissonnage.md#retrouver-tous-les-documents) : filtre réunissant les ORCID (`authORCIDIdExt_s`), idHAL (`authIdHal_s`) et IdRef (`authIdRefIdExt_s`) d'un lot de personnes RH
 - Champs Solr récupérés : voir [pipeline/ingestion/hal/fields.py](https://github.com/Y33sha/bibliometrie-uca/blob/master/pipeline/ingestion/hal/fields.py) (`HAL_FIELDS`)
 - Pagination par `cursorMark`. Taille de page et débit : `pipeline/ingestion/api_params.py`
 

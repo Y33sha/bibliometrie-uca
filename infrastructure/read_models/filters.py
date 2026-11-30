@@ -27,7 +27,11 @@ from infrastructure.read_models.publications.models import (
     OTHER_DOI_AGENCY,
     SOURCE_FILTER_VALUES,
 )
-from infrastructure.read_models.sql_fragments import current_hr_period, current_laboratory_label
+from infrastructure.read_models.sql_fragments import (
+    EFFECTIVE_HR_PERIODS,
+    current_hr_period,
+    current_laboratory_label,
+)
 from infrastructure.sql_fragments import (
     has_author_position,
     has_author_role,
@@ -99,7 +103,7 @@ def lab_clause(lab_ids: list[int]) -> WhereClause | None:
 
 
 def own_rors_sql(structure_ids_param: str, *, descendants: bool = False) -> str:
-    """Renvoie la requête des ROR propres aux structures du paramètre `structure_ids_param` : ceux des structures et de leurs tutelles (`structure_parents`, récursivement), avec leurs ancêtres ROR. Avec `descendants`, les descendants ROR des structures s'y ajoutent, sans ceux des tutelles."""
+    """Renvoie la requête des ROR propres aux structures du paramètre `structure_ids_param` : ceux des structures et de leurs structures parentes (`structure_relations`, récursivement), avec leurs ancêtres ROR. Avec `descendants`, les descendants ROR des structures s'y ajoutent, sans ceux des tutelles."""
     descendant_rors = f""",
     descendant_rors AS (
         SELECT s.ror_id FROM structures s
@@ -111,7 +115,7 @@ def own_rors_sql(structure_ids_param: str, *, descendants: bool = False) -> str:
     WITH RECURSIVE own_structures AS (
         SELECT unnest(CAST(:{structure_ids_param} AS integer[])) AS id
         UNION
-        SELECT sp.parent_id FROM structure_parents sp JOIN own_structures o ON sp.child_id = o.id
+        SELECT sp.parent_id FROM structure_relations sp JOIN own_structures o ON sp.child_id = o.id
     ),
     own_rors AS (
         SELECT s.ror_id FROM structures s JOIN own_structures o ON o.id = s.id
@@ -574,7 +578,7 @@ def person_laboratory_clause(structure_ids: list[int]) -> WhereClause | None:
         return None
     return WhereClause(
         f"""EXISTS (
-            SELECT 1 FROM hr_periods lab_hp
+            SELECT 1 FROM {EFFECTIVE_HR_PERIODS} lab_hp
             WHERE lab_hp.person_id = p.id
               AND lab_hp.structure_id = ANY(:flt_laboratories)
               AND {current_hr_period("lab_hp")}
@@ -617,7 +621,7 @@ def person_in_lab_clause(lab_id: int | None) -> WhereClause | None:
         return None
     return WhereClause(
         f"""(EXISTS (
-            SELECT 1 FROM hr_periods in_lab_hp
+            SELECT 1 FROM {EFFECTIVE_HR_PERIODS} in_lab_hp
             WHERE in_lab_hp.person_id = p.id AND in_lab_hp.structure_id = :flt_person_lab_id
         ) OR EXISTS (
             SELECT 1 FROM contributions a

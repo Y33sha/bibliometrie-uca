@@ -1,5 +1,6 @@
-"""Branches adresse, `ror`, `hal_structure`, thèse et brevet de la vue `source_contribution_structures`."""
+"""Branches adresse, `ror`, `hal_structure`, thèse et brevet de la vue `source_contribution_structures`, appartenance au périmètre à la date de publication et héritières."""
 
+import itertools
 import json
 
 from sqlalchemy import text
@@ -16,6 +17,7 @@ from tests.integration.helpers.sources import (
     insert_source_record,
 )
 from tests.integration.helpers.structures import (
+    insert_filiation,
     insert_persons_perimeter,
     insert_structure,
     insert_structure_name_form,
@@ -249,3 +251,91 @@ def test_deposant_d_un_brevet(sa_sync_conn):
     )
 
     assert _reached(sa_sync_conn) == {(i, univ, "patent_applicant") for i in inventors}
+
+
+_signed = itertools.count()
+
+
+def _signed_by(conn, structure_id: int, year: int | None) -> int:
+    """Insère une contribution source signée d'une adresse rattachée à `structure_id`, publiée en `year`, et renvoie son `id`."""
+    n = next(_signed)
+    record = insert_source_record(conn, source_id=f"dated-{n}", publication_year=year)
+    source_contribution = insert_source_contribution(conn, record)
+    address_id = insert_address(conn, f"Adresse datée {n}")
+    insert_address_structure(conn, address_id, structure_id=structure_id)
+    insert_source_contribution_address(conn, source_contribution, address_id=address_id)
+    return source_contribution
+
+
+def _set_dates(conn, table: str, row_id: int, start: str | None, end: str | None) -> None:
+    conn.execute(
+        text(f"UPDATE {table} SET start_date = :s, end_date = :e WHERE id = :id"),  # noqa: S608 — table choisie par le test
+        {"s": start, "e": end, "id": row_id},
+    )
+
+
+def _merge(conn, origins: list[int], successor: int, effective: str) -> None:
+    for origin in origins:
+        insert_filiation(conn, origin, successor, "merger", effective)
+
+
+def test_tutelle_datee(sa_sync_conn):
+    """Une publication compte pour le périmètre si la tutelle couvre sa date de publication ; une publication sans date compte."""
+    univ = insert_persons_perimeter(sa_sync_conn)
+    lab = insert_structure(sa_sync_conn, "LAB_DATE")
+    _set_dates(
+        sa_sync_conn,
+        "structure_relations",
+        insert_tutelle(sa_sync_conn, univ, child_id=lab),
+        "2027-01-01",
+        None,
+    )
+    set_config(sa_sync_conn, "perimeter_extraction", "uca")
+    refresh_perimeter_structures(sa_sync_conn)
+    _signed_by(sa_sync_conn, lab, 2020)
+    after = _signed_by(sa_sync_conn, lab, 2027)
+    undated = _signed_by(sa_sync_conn, lab, None)
+
+    assert _reached(sa_sync_conn) == {(after, lab, "address"), (undated, lab, "address")}
+
+
+def test_heritiere_d_une_fusion(sa_sync_conn):
+    """Une publication postérieure à la fusion, signée d'un ancien laboratoire, va à l'unité issue de la fusion ; une publication antérieure reste à l'ancien laboratoire."""
+    univ = insert_persons_perimeter(sa_sync_conn)
+    old_a = insert_structure(sa_sync_conn, "OLD_A")
+    old_b = insert_structure(sa_sync_conn, "OLD_B")
+    merged = insert_structure(sa_sync_conn, "MERGED")
+    for structure in (old_a, old_b, merged):
+        insert_tutelle(sa_sync_conn, univ, child_id=structure)
+    for structure in (old_a, old_b):
+        _set_dates(sa_sync_conn, "structures", structure, None, "2026-12-31")
+    _set_dates(sa_sync_conn, "structures", merged, "2027-01-01", None)
+    _merge(sa_sync_conn, [old_a, old_b], merged, "2027-01-01")
+    set_config(sa_sync_conn, "perimeter_extraction", "uca")
+    refresh_perimeter_structures(sa_sync_conn)
+    before = _signed_by(sa_sync_conn, old_a, 2022)
+    after_a = _signed_by(sa_sync_conn, old_a, 2028)
+    after_b = _signed_by(sa_sync_conn, old_b, 2028)
+
+    assert _reached(sa_sync_conn) == {
+        (before, old_a, "address"),
+        (after_a, merged, "address"),
+        (after_b, merged, "address"),
+    }
+
+
+def test_date_ramenee_dans_la_validite_de_la_structure(sa_sync_conn):
+    """Une publication antérieure à l'ouverture d'une structure, ou postérieure à la fermeture d'une structure sans héritière, compte selon le périmètre à l'ouverture ou à la fermeture."""
+    univ = insert_persons_perimeter(sa_sync_conn)
+    opened = insert_structure(sa_sync_conn, "OPENED")
+    closed = insert_structure(sa_sync_conn, "CLOSED")
+    insert_tutelle(sa_sync_conn, univ, child_id=opened)
+    insert_tutelle(sa_sync_conn, univ, child_id=closed)
+    _set_dates(sa_sync_conn, "structures", opened, "2027-01-01", None)
+    _set_dates(sa_sync_conn, "structures", closed, None, "2020-12-31")
+    set_config(sa_sync_conn, "perimeter_extraction", "uca")
+    refresh_perimeter_structures(sa_sync_conn)
+    early = _signed_by(sa_sync_conn, opened, 2026)
+    late = _signed_by(sa_sync_conn, closed, 2023)
+
+    assert _reached(sa_sync_conn) == {(early, opened, "address"), (late, closed, "address")}

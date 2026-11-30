@@ -292,7 +292,7 @@ class TestPropagateUcaForAddresses:
         assert sa.structure_ids is None
 
 
-class TestRejectionAnchoredOnSourceRecords:
+class TestRejectionOnSourceRecords:
     """Un rejet vise les enregistrements sources : il suit leurs regroupements, et une publication est rejetée dès qu'un de ses enregistrements sources l'est."""
 
     def _rejected(self, conn, publication_id, person_id) -> bool:

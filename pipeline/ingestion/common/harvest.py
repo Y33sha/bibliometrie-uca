@@ -81,6 +81,7 @@ def _harvest(source: str) -> TaskRun:
 _CHILDREN = tuple(
     Task(
         str(source),
+        summary=f"Interroge {source_label(source)} sur les structures du périmètre.",
         reads=(
             "config",
             "structures",

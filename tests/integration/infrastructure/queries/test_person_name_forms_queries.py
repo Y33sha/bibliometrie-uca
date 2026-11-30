@@ -46,7 +46,7 @@ def _sync(conn, raw_forms=()):
 
 class TestFetchPersonsNames:
     def test_includes_excluded(self, sa_sync_conn):
-        """Les personnes exclues, pour l'un ou l'autre motif, restent des ancres du matching."""
+        """Les personnes exclues, pour l'un ou l'autre motif, gardent leurs formes de nom : le rattachement par le nom ne les recrée pas."""
         active = insert_person(sa_sync_conn, "A", first_name="Jean")
         not_a_person = insert_person(sa_sync_conn, "B", first_name="Jean", exclusion="not_a_person")
         out_of_perimeter = insert_person(
