@@ -93,10 +93,9 @@ def _notes(stats: NormalizeStats) -> list[ReportNote]:
     """Renvoie le récapitulatif d'une source : documents écartés, puis documents par type inconnu."""
     notes = []
     if stats.discarded:
+        discarded = quantity(len(stats.discarded), "document écarté", "documents écartés")
         notes.append(
-            ReportNote(
-                "documents écartés aux métadonnées incomplètes ou non conformes", stats.discarded
-            )
+            ReportNote(f"{discarded} aux métadonnées incomplètes ou non conformes", stats.discarded)
         )
     for raw_type, identifiers in sorted(stats.unknown_doc_types.items()):
         notes.append(
