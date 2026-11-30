@@ -11,7 +11,7 @@ Le modèle sépare les données des sources et le référentiel déduit par le p
 | référentiel | publication | `publications` | Document unique, qui réunit les enregistrements sources qui le décrivent |
 | référentiel | contribution | `contributions` | Participation d'une personne à une publication, qui réunit ses contributions sources |
 | référentiel | personne | `persons` | Personne réelle, identifiée à travers les sources |
-| référentiel | structure | `structures` | Établissement, laboratoire, équipe, site ou service |
+| référentiel | structure | `structures` | Établissement, unité de recherche, équipe, fédération, site ou service |
 
 ```mermaid
 flowchart TB

@@ -4,7 +4,9 @@
 
 `/structures`, en session d'administration
 
-Le volet de gestion d'une structure règle ses détails, ses tutelles et ses formes de nom. Les formes de nom servent à reconnaître la structure dans les adresses des publications.
+Le volet de gestion d'une structure règle ses détails, ses dates de validité, ses relations, ses filiations et ses formes de nom. Les formes de nom servent à reconnaître la structure dans les adresses des publications.
+
+Une relation se saisit avec ses dates. Une filiation se saisit avec sa date d'effet, et pose les dates de validité des deux structures : une fusion ferme chaque structure d'origine la veille de la date d'effet, et ouvre la structure issue à cette date.
 
 ![Gestion d'une structure](../../img/screenshots/admin_structure_management.png)
 

@@ -1,6 +1,6 @@
 # Personnes
 
-*À jour le 2026-11-02.*
+*À jour le 2026-11-30.*
 
 Une personne est une personne réelle, identifiée à travers les sources. La phase `persons` rattache chaque [contribution](04-contributions.md) à une personne, et crée les personnes des contributions du périmètre. L'import du référentiel RH crée aussi des personnes. L'administration corrige le résultat, et le pipeline conserve ses décisions.
 
@@ -18,6 +18,8 @@ Schéma PostgreSQL `persons`.
 | `hr_records` | Fiche du référentiel RH ([import](../sources/10-imports-manuels.md#extraction-rh)) : matricule, catégorie, corps, grade | Une fiche par personne. La fiche empêche la suppression de la personne |
 | `hr_periods` | Périodes de présence dans une unité, avec la structure reconnue | |
 | `distinct_persons` | Paires de personnes déclarées distinctes | |
+
+Les lectures bornent une période de présence à la fermeture de sa structure. La suite de la période désigne l'héritière de la structure. Une période dans une structure intégrée désigne la structure qui l'intègre.
 
 ## Décisions humaines
 

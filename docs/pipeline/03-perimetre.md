@@ -15,6 +15,12 @@ La phase `affiliations` fait entrer une contribution source dans le périmètre 
 
 Une adresse est un texte libre. La phase `affiliations` y reconnaît les structures par leurs formes de nom. L'administration [confirme ou rejette](../guide-utilisateur/administration/02-adresses.md) chaque rattachement d'une adresse à une structure.
 
+Une structure reconnue compte pour le périmètre à la date de publication de l'enregistrement source, d'après les intervalles de `perimeter_structures` :
+
+- après la fermeture de la structure, son héritière compte à sa place ;
+- une structure fermée sans héritière compte si elle était dans le périmètre à sa fermeture ;
+- avant l'ouverture de la structure, elle compte si elle était dans le périmètre à son ouverture.
+
 Une contribution réunit les indices de ses contributions sources. Une publication réunit les indices de ses contributions d'auteur rattachées à une [personne](05-personnes.md) non exclue. Le périmètre d'une publication dépend donc du rattachement des contributions aux personnes. Une thèse soutenue ou un brevet déposé dans le périmètre fait entrer la publication sans condition sur ses personnes.
 
 ## Créations et suppressions

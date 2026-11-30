@@ -1,6 +1,6 @@
 # Données dérivées
 
-*À jour le 2026-10-25.*
+*À jour le 2026-11-30.*
 
 Les données dérivées sont recalculées à partir d'autres tables : vues matérialisées, tables satellites, colonnes dénormalisées. Elles évitent aux lectures des jointures et des agrégations coûteuses.
 
@@ -10,8 +10,8 @@ Le pipeline les rafraîchit. Aucune n'est écrite directement.
 
 | Vue matérialisée | Dérivée de | Rafraîchie par |
 |---|---|---|
-| `source_contribution_structures` | adresses (`address_structures` non rejetés), ROR des contributions sources sans adresse, structures HAL et structures de thèse des contributions sources ⋈ `perimeter_structures` | phase `affiliations` |
-| `contribution_structures` | `source_contribution_structures` ⋈ `aligned_source_contributions`, pour les contributions d'une personne non exclue | phase `finalize` |
+| `source_contribution_structures` | adresses (`address_structures` non rejetés), ROR des contributions sources sans adresse, structures HAL et structures de thèse des contributions sources ⋈ `perimeter_structures`, à la date de publication. Une structure fermée à cette date cède la place à son héritière | phase `affiliations` |
+| `contribution_structures` | `source_contribution_structures` ⋈ `aligned_source_contributions`, pour les contributions d'une personne non exclue, plus la structure qui intègre une équipe reconnue à la date de publication | phase `finalize` |
 | `publication_structures` | `contributions` ⋈ `contribution_structures` | phase `finalize` |
 | `publication_rors` | ROR des contributions sources alignées des auteurs (`source_contribution_rors`) et des structures de `publication_structures`, avec leurs ancêtres de `ror_relations` ; `cited` distingue les ROR cités | phase `finalize` |
 | `subject_labels` | sujets regroupés par libellé normalisé (`subjects` ⋈ `publication_subjects`) | phase `subjects` |
@@ -19,7 +19,7 @@ Le pipeline les rafraîchit. Aucune n'est écrite directement.
 
 ## Tables dérivées
 
-- **`perimeter_structures`** : appartenance au périmètre, matérialisée par clôture récursive de `structure_parents`. Rematérialisée en tête de la première phase du run qui la lit, et à chaque modification depuis l'administration qui touche une tutelle ou un périmètre.
+- **`perimeter_structures`** : appartenance au périmètre, matérialisée par clôture récursive des relations qui étendent le périmètre, avec ses intervalles de validité. Rematérialisée en tête de la première phase du run qui la lit, et à chaque modification depuis l'administration qui touche une structure, une relation, une filiation ou un périmètre.
 - **`publications_detail`** : une ligne par publication (`abstract`, `keywords`, `biblio`), recalculé depuis les `source_records` rattachées.
 
 ## Colonnes dérivées

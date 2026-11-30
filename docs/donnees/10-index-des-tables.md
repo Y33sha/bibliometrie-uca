@@ -1,6 +1,6 @@
 # Index des tables
 
-*À jour le 2026-10-26.*
+*À jour le 2026-11-30.*
 
 | Objet | Schéma | Page |
 |---|---|---|
@@ -82,8 +82,10 @@
 | `source_record_subjects` | `sources` | [Publications](03-publications.md#sujets) |
 | `source_records` | `sources` | [Enregistrements sources](02-sources.md) |
 | `staging` | `sources` | [Enregistrements sources](02-sources.md) |
+| `structure_filiations` | `structures` | [Structures](06-structures.md) |
+| `structure_heirs` (vue) | `structures` | [Structures](06-structures.md) |
 | `structure_name_forms` | `structures` | [Structures](06-structures.md) |
-| `structure_parents` | `structures` | [Structures](06-structures.md) |
+| `structure_relations` | `structures` | [Structures](06-structures.md) |
 | `structures` | `structures` | [Structures](06-structures.md) |
 | `subject_cooccurrences` (vue matérialisée) | `publications` | [Publications](03-publications.md#sujets) |
 | `subject_labels` (vue matérialisée) | `publications` | [Publications](03-publications.md#sujets) |

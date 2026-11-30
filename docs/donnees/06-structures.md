@@ -1,8 +1,8 @@
 # Structures, périmètres et adresses
 
-*À jour le 2026-10-26.*
+*À jour le 2026-11-30.*
 
-Une structure est un établissement (université, école, CHU, organisme de recherche), un laboratoire, une équipe, un site ou un service administratif. Un périmètre est un ensemble de structures, désigné par ses racines. Une adresse est le texte d'affiliation donné par une source pour une contribution source. Le pipeline reconnaît des structures dans les adresses, puis déduit l'appartenance des contributions sources au périmètre.
+Une structure est un établissement (université, école, CHU, organisme de recherche), une unité de recherche, une équipe, une plateforme, une fédération de recherche, un institut, un site ou un service. Un périmètre est un ensemble de structures, désigné par ses racines. Une adresse est le texte d'affiliation donné par une source pour une contribution source. Le pipeline reconnaît des structures dans les adresses, puis déduit l'appartenance des contributions sources au périmètre.
 
 Schéma PostgreSQL `structures`.
 
@@ -10,10 +10,14 @@ Schéma PostgreSQL `structures`.
 
 | Table | Contenu | Contrainte |
 |---|---|---|
-| `structures` | Code court (`cnrs`, `inserm`), nom, acronyme, type, identifiants [ROR](../glossaire.md#ror) et RNSR, collection HAL, identifiants dans les sources (`api_ids`) | Code unique, ROR unique |
-| `structure_parents` | Tutelle : rattachement d'une structure à une structure parente | Le graphe des tutelles est sans cycle |
+| `structures` | Code court (`cnrs`, `inserm`), nom, acronyme, type, dates de validité, identifiants [ROR](../glossaire.md#ror) et [RNSR](../glossaire.md#rnsr), collection HAL, identifiants dans les sources (`api_ids`) | Code unique, ROR unique |
+| `structure_relations` | Relation datée d'une structure à une structure parente : [tutelle](../glossaire.md#tutelle) principale ou associée, établissement participant, hébergement, intégration, participation, appartenance, groupement | Le graphe des relations est sans cycle |
+| `structure_filiations` | [Filiation](../glossaire.md#filiation) d'une structure vers une structure issue, avec sa date d'effet : fusion, succession, intégration, essaimage, éclatement | |
+| `structure_heirs` (vue) | Héritières d'une structure fermée, de proche en proche : structures issues d'une succession, d'une intégration ou d'une fusion | |
 | `structure_name_forms` | Formes de nom qui désignent la structure dans une adresse | Une forme de six caractères ou moins exige une frontière de mot |
 | `idref_structures` | Structure d'un laboratoire partenaire de thèse, désigné par son PPN IdRef | |
+
+Une structure est fermée après sa date de fin. Une date absente est une borne ouverte.
 
 Les options `is_word_boundary`, `is_excluding` et `requires_context_of` règlent la [reconnaissance des formes de nom](../pipeline/03-perimetre.md#indices-de-périmètre) dans les adresses.
 
@@ -22,7 +26,9 @@ Les options `is_word_boundary`, `is_excluding` et `requires_context_of` règlent
 | Table | Contenu | Contrainte |
 |---|---|---|
 | `perimeters` | Code, nom, structures racines (`root_structure_ids`) | Code unique |
-| `perimeter_structures` | Racines du périmètre et tous leurs descendants par les tutelles | |
+| `perimeter_structures` | Racines du périmètre et leurs descendants par les relations qui étendent le périmètre, avec les intervalles de validité de chaque structure dans le périmètre | |
+
+Les relations qui étendent le périmètre sont la tutelle principale, l'intégration, l'appartenance et le groupement (`domain/structures/relations.py`).
 
 Deux clés de la [configuration](08-ref-et-ops.md) désignent les périmètres en service. `perimeter_extraction` désigne les structures interrogées au moissonnage et l'appartenance des contributions sources au périmètre. `perimeter_persons` désigne le périmètre de création des personnes.
 
@@ -40,7 +46,7 @@ Les contributions sources sont reliées à leurs adresses par `source_contributi
 
 **Administration :**
 
-- Structures, tutelles et formes de nom (`application/services/structures.py`). Une suppression de structure ou un changement de tutelle recalcule `perimeter_structures`.
+- Structures, relations, filiations et formes de nom (`application/services/structures.py`). Une suppression de structure, un changement de dates de validité, de relation ou de filiation recalcule `perimeter_structures`.
 - Périmètres (`application/services/perimeters.py`). Une création ou une modification recalcule `perimeter_structures`. La suppression d'un périmètre désigné par la configuration est refusée.
 - Rattachements des adresses et pays saisis à la main (`application/services/addresses.py`). Le périmètre des contributions sources, des contributions et des publications concernées est recalculé aussitôt. La vue `contribution_structures` est recalculée à l'exécution suivante de la phase `finalize`.
 

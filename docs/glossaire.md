@@ -51,6 +51,9 @@ Agence d'enregistrement de DOI, surtout pour les jeux de données, logiciels et 
 ## Éditeur
 Maison d'édition scientifique (Elsevier, Springer Nature, EDP Sciences…), qui publie les documents et reçoit les frais de publication.
 
+## Filiation
+Lien entre une structure et une structure issue d'elle, à une date d'effet : fusion, succession, intégration, essaimage, éclatement. L'héritière d'une structure fermée est la structure issue d'une succession, d'une intégration ou d'une fusion.
+
 ## FWCI
 *Field-Weighted Citation Impact*. Rapport entre les citations reçues par une publication et la moyenne mondiale des citations des publications de même type, de même année et de même discipline. Le FWCI est calculé par [OpenAlex](#openalex). La moyenne mondiale vaut 1. La couverture du FWCI est celle des [seuils de citation](#seuils-de-citation).
 
@@ -121,6 +124,9 @@ Archive en texte intégral de la bibliothèque nationale de médecine des États
 ## Revue
 Publication en série périodique, identifiée par un ou plusieurs [ISSN](#issn).
 
+## RNSR
+*Répertoire national des structures de recherche*, tenu par le ministère de l'Enseignement supérieur et de la Recherche. Une structure de recherche y a un numéro par période de contrat.
+
 ## ROR
 *Research Organization Registry*. Registre international des organisations de recherche, qui attribue un identifiant unique à chacune (ex. : [02feahw73](https://ror.org/02feahw73) pour le CNRS).
 
@@ -140,6 +146,9 @@ Portail de l'ABES des thèses françaises, soutenues et en préparation. Voir [d
 
 ## Thèses en ligne (TEL)
 Portail de HAL pour les thèses de doctorat et les habilitations à diriger des recherches.
+
+## Tutelle
+Établissement ou organisme responsable d'une structure de recherche. Parmi les tutelles, seule la tutelle principale fait entrer la structure dans le périmètre de l'établissement.
 
 ## Unpaywall
 Service qui trouve les versions open access d'un document identifié par un DOI. Voir [détails](sources/09-sources-supplementaires.md#unpaywall).
