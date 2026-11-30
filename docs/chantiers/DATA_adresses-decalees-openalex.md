@@ -43,13 +43,13 @@ Enregistrements sources de 4 à 200 auteurs :
 - 22 des 23 enregistrements sources à auteur inséré contiennent un auteur collectif reconnu. 8 des 9 à auteur manquant n'en contiennent aucun, et 4 de ces 9 ont des affiliations numérotées.
 - Signaux du sens tirés des seules données d'OpenAlex (`sens_interne.py`), sur les 32 enregistrements sources de sens établi : la présence d'un auteur collectif donne le sens de 30 ; une affiliation propre au premier ou au dernier auteur de la suite décalée, celui de 19.
 - Auteurs collectifs mal reconnus (`noms_collectifs.py`, `collectifs_effet.sql`). Parmi les enregistrements sources décalés, seul W4407421416 contenait un collectif ignoré de `is_collective_name` (« MacaqueNet »). Mots ajoutés : « scientists », « expedition », « participants », « project », « cohort », sigles d'organismes (INRAE, CIRAD, CNRS, INSERM, OECD), locutions « advisory board » et « panel on », mot à capitale interne terminé par « Net » (MacaqueNet, WellBeNet). Ils rendent collectives 137 contributions sources, 95 d'OpenAlex et 42 de ScanR, dont 16 rattachées à une personne. « portal », « panel » et « board » seuls sont aussi des noms de famille.
-- 46 contributions sources sont du périmètre par la seule adresse d'une voisine, dans 38 enregistrements sources décalés. Le sens retenu : auteur inséré avec un auteur collectif, auteur manquant sinon.
 - Les enregistrements sources à toutes les adresses pour chacun contiennent 165 contributions sources du périmètre, légitimes ou non.
 - Revue à l'œil (`revue.py`, une lettre par affiliation). Les 10 enregistrements sources décalés sans enregistrement WoS comparable sont décalés. 6 des 47 sont des faux positifs : des équipes de 5 à 10 auteurs aux affiliations partagées (A, A, BA, BA…), dont les 5 de sens mixte.
 - Une même affiliation figure chez deux auteurs voisins sous deux écritures, avec ou sans virgules (W4407421416). Les affiliations se comparent normalisées (`normalize_text`), comme les adresses en base.
 - Critère des chaînons (`chainons.py`, `chainons_base.py`) : un auteur intérieur partage une adresse avec le précédent et une autre, différente, avec le suivant. Avec 40 % de chaînons parmi les auteurs intérieurs, sur 3 chaînons au moins, 78 enregistrements sources OpenAlex sont retenus, contre 1 pour WoS. Ils comprennent les 41 décalés de la revue et 36 autres. 6 de ces 36, tirés au hasard, sont décalés, avec plusieurs affiliations par auteur et souvent un auteur collectif plus loin dans la liste. Les 6 faux positifs restent sous 40 % de chaînons, sauf un à 50 %.
-- Évaluation de la règle (`evaluation_regle.py`) sur les 83 œuvres des deux critères, d'après les adresses WoS des mêmes auteurs. La règle corrige 78 œuvres. Correction juste pour 49, fausse pour 3, mixte pour 2 ; 24 sont sans enregistrement WoS ou sans auteur comparable. Auteur par auteur, les affiliations gardées s'accordent mieux avec WoS 934 fois, les affiliations retirées 82 fois.
-- Les trois corrections fausses : un faux positif ; W2945364877, décalé dans le sens d'un auteur inséré sans auteur collectif dans la liste ; W2807034532, décalé dans le sens d'un auteur manquant avec un auteur collectif en dernière position.
+- Sens par les bornes de la suite décalée (`sens_bornes.py`), sur 55 œuvres de sens établi d'après WoS. Une affiliation propre à un auteur est absente de ses deux voisins. 11 des 12 œuvres à auteur manquant sont sans auteur collectif, avec une affiliation propre au premier et au dernier auteur de la suite. Aucune des 43 œuvres à auteur inséré ne réunit ces trois signaux. La présence d'un auteur collectif seule donne un sens faux pour 4 œuvres, ce critère pour une.
+- Évaluation de la règle (`evaluation_regle.py`) d'après les adresses WoS des mêmes auteurs, sur 107 œuvres : les 83 œuvres des deux critères, et 24 autres œuvres détectées par la normalisation, avec des contributions sources en base. La règle corrige 102 œuvres. Correction juste pour 54, fausse pour 1, mixte pour 3 ; 44 sont sans enregistrement WoS ou sans auteur comparable. Auteur par auteur, les affiliations gardées s'accordent mieux avec WoS 2 230 fois, les affiliations retirées 257 fois.
+- Effet de la correction sur le stock (`effet_stock.py`), d'après le code de la normalisation appliqué aux payloads bruts. 192 des 99 327 œuvres sont décalées. 90 d'entre elles, de plus de 200 auteurs, sont sans contributions sources : leurs auteurs viennent d'INSPIRE-HEP. 129 contributions sources et 102 contributions sortent du périmètre, aucune publication.
 - Une correction propagée d'auteur en auteur à partir de l'auteur collectif (`variante_locale.py`) donne 45 corrections justes. Les auteurs placés avant l'auteur collectif gardent alors leurs affiliations.
 - Le sens du décalage est indépendant de la position de l'auteur collectif. Dans W3197636785 et W2807034532, l'auteur collectif est placé après la suite décalée. Chaque auteur reçoit la sienne et celle du suivant dans la première œuvre, celle du précédent dans la seconde.
 
@@ -57,7 +57,7 @@ Enregistrements sources de 4 à 200 auteurs :
 
 - Les adresses décalées se corrigent : chaque contribution source garde sa seule adresse.
 - La détection et le sens du décalage s'appuient sur les seules données d'OpenAlex. WoS, source sans moissonnage, sert seulement à évaluer les mesures.
-- Détection par les chaînons. Sens : auteur inséré avec un auteur collectif, auteur manquant sinon.
+- Détection par les chaînons. Sens : auteur manquant sans auteur collectif et avec une affiliation propre au premier et au dernier auteur de la suite, auteur inséré sinon.
 - Dans la suite décalée, chaque auteur garde l'affiliation partagée avec le précédent pour un auteur inséré, avec le suivant pour un auteur manquant.
 - Le défaut est signalé à OpenAlex, avec la méthode de correction.
 
@@ -71,13 +71,15 @@ Enregistrements sources de 4 à 200 auteurs :
 - [x] Revue des enregistrements sources de sens mixte ou sans enregistrement WoS.
 - [x] Critère des chaînons sur la base, revue d'un échantillon des enregistrements sources retenus.
 - [x] Règle du domaine (`domain/source_records/shifted_affiliations.py`) : détection, sens et affiliations gardées par chaque auteur.
+- [x] Sens par les bornes de la suite décalée (8242c0611).
 
 ### Phase 2 — Correction à la normalisation d'OpenAlex
 
-- [ ] Adresses brutes : chaque contribution source garde sa seule adresse, selon le sens du décalage ; l'auteur inséré n'en garde aucune.
-- [ ] Institutions et ROR : même correction.
-- [ ] Effet sur le stock : contributions sources et publications qui sortent du périmètre.
-- [ ] Reprise du stock : réhydratation des seuls enregistrements sources concernés (`rehydrate_staging_from_raw_store.py --resync-contributions`), puis normalisation. Les enregistrements sources aux contributions sources rendues collectives par `is_collective_name` en font partie. Le script sélectionne par préfixe d'identifiant ou par type de document : une sélection par liste est à ajouter.
+- [x] Adresses brutes : chaque contribution source garde sa seule adresse, selon le sens du décalage ; l'auteur inséré n'en garde aucune (8926d42dc).
+- [x] Institutions et ROR : ils suivent le texte de leur adresse (8926d42dc).
+- [x] Effet sur le stock : contributions sources et publications qui sortent du périmètre.
+- [x] Sélection par fichier d'identifiants dans `rehydrate_staging_from_raw_store.py` (b81591e2f).
+- [ ] Reprise du stock : réhydratation des 283 enregistrements sources de `data/experiments/decalage-adresses-openalex/reprise.txt` (`--sources openalex,scanr --ids-file … --resync-contributions`), puis normalisation. La liste réunit les 192 œuvres décalées et les enregistrements sources aux contributions sources rendues collectives par `is_collective_name`.
 
 ### Phase 3 — Toutes les adresses à chacun
 
@@ -94,4 +96,4 @@ Enregistrements sources de 4 à 200 auteurs :
 
 ## Questions ouvertes
 
-- Sens du décalage : dans W2945364877 et W2807034532, il est contraire à celui donné par la présence d'un auteur collectif.
+- Sens du décalage : W2807034532, à auteur manquant, contient un auteur collectif en dernière position. La règle le corrige dans le sens d'un auteur inséré.
