@@ -107,8 +107,8 @@ Le cadre de référence des structures de la recherche (septembre 2025) fonde le
 
 ### Phase 4 — Schéma
 
-- [ ] Migration selon le modèle arbitré
-- [ ] Reprise des structures et des tutelles existantes
+- [x] Migration : `structure_relations` typées et datées, `structure_filiations`, validité des structures, `rnsr_ids`
+- [x] Reprise des relations existantes, `perimeter_structures` inchangé
 
 ### Phase 5 — Pipeline et imports
 
@@ -136,6 +136,7 @@ Le cadre de référence des structures de la recherche (septembre 2025) fonde le
 - [ ] Laboratoire devenu unité mixte avec l'université
 - [ ] Fédérations et CIR
 - [ ] Écarts de tutelles avec la délibération, à clarifier avec la direction de la recherche
+- [ ] Dates de début des groupements d'établissements : école d'architecture établissement-composante au 1er janvier 2024
 
 ### Phase 9 — Documentation
 
