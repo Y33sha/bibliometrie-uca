@@ -7,7 +7,7 @@ Le pipeline moissonne neuf sources bibliographiques. Le paquet de chaque source 
 | Source | Couverture | Accès |
 |---|---|---|
 | [HAL](https://api.archives-ouvertes.fr/docs) | Archive ouverte : publications déposées par les chercheurs | libre |
-| [theses.fr](https://theses.fr/api-doc/swagger-ui/index.html) | Portail [ABES](../glossaire.md#abes) des thèses françaises, soutenues et en préparation | libre |
+| [theses.fr](https://theses.fr/api-doc/swagger-ui/index.html) | Portail [ABES](../glossaire/01-metier.md#abes) des thèses françaises, soutenues et en préparation | libre |
 | [ScanR](https://scanr.enseignementsup-recherche.gouv.fr/docs/overview) | Portail du ministère de l'Enseignement supérieur et de la Recherche : publications de la recherche française | identifiant et mot de passe, gratuits sur demande par le [formulaire de contact](https://scanr.enseignementsup-recherche.gouv.fr/about/contact) |
 | [OpenAlex](https://developers.openalex.org/) | Base bibliométrique ouverte, mondiale | clé API gratuite, ou adresse électronique de contact |
 | [Web of Science](https://developer.clarivate.com/apis/wos) | Base bibliométrique commerciale | clé API sur demande, plusieurs jours de délai ; quota annuel fixé par le contrat de l'établissement |

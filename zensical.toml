@@ -58,7 +58,10 @@ nav = [
     "exploitation/02-production.md",
     "exploitation/03-pipeline.md",
   ] },
-  "glossaire.md",
+  { "Glossaire" = [
+    "glossaire/01-metier.md",
+    "glossaire/02-application.md",
+  ] },
 ]
 
 [project.theme]

@@ -11,12 +11,12 @@ Le moissonnage nécessite des **structures** :
 * Créer les structures à moissonner.
 * Renseigner les relations de tutelle entre structures.
 * Pour le moissonnage, renseigner les identifiants de structure (au moins pour l'établissement de tutelle) :
-    * identifiant [OpenAlex](../../glossaire.md#openalex), de forme `I198244214` ;
+    * identifiant [OpenAlex](../../glossaire/01-metier.md#openalex), de forme `I198244214` ;
     * theses.fr : PPN de l'établissement (ex. : `252404955`) ;
-    * numéro SIREN pour [ScanR](../../glossaire.md#scanr) (ex. : `130028061`) ;
+    * numéro SIREN pour [ScanR](../../glossaire/01-metier.md#scanr) (ex. : `130028061`) ;
     * graphies des déposants de brevets pour OPS (ex. : `UNIV CLERMONT AUVERGNE`) ;
-    * forme de nom standardisée [WoS](../../glossaire.md#web-of-science-wos) (ex. : `Univ Clermont Auvergne`) ;
-    * code de [collection HAL](../../glossaire.md#collection-hal) (ex. : `PRES_CLERMONT`) ;
+    * forme de nom standardisée [WoS](../../glossaire/01-metier.md#web-of-science-wos) (ex. : `Univ Clermont Auvergne`) ;
+    * code de [collection HAL](../../glossaire/01-metier.md#collection-hal) (ex. : `PRES_CLERMONT`) ;
     * mots-clés cherchés dans les affiliations DataCite (ex. : `Clermont, Auvergne`).
 
     Chaque champ peut contenir plusieurs identifiants séparés par des virgules.
@@ -92,7 +92,7 @@ Les formes de nom ajoutées ou supprimées prennent effet au run suivant, y comp
 
 #### Fusion des doublons
 
-Quand l'auteur d'une publication n'a pas d'identifiant ([PID](../../glossaire.md#pid)), la [résolution des personnes](../../pipeline/05-personnes.md) l'identifie par la forme de son nom. Plusieurs formes de nom pour une même personne créent donc des doublons.
+Quand l'auteur d'une publication n'a pas d'identifiant ([PID](../../glossaire/01-metier.md#pid)), la [résolution des personnes](../../pipeline/05-personnes.md) l'identifie par la forme de son nom. Plusieurs formes de nom pour une même personne créent donc des doublons.
 
 Il faut **fusionner** les doublons, en particulier après les premiers runs. Une fusion transfère à la personne conservée :
 
@@ -126,7 +126,7 @@ Le volet de la personne permet de corriger le nom et le prénom venus des source
 
 #### Contributions orphelines
 
-La page `admin/orphan-contributions` liste les [contributions](../../glossaire.md#contribution) de l'établissement sans personne. Deux causes :
+La page `admin/orphan-contributions` liste les [contributions](../../glossaire/02-application.md#contribution) de l'établissement sans personne. Deux causes :
 
 - la contribution a été détachée à la main ;
 - le pipeline n'a pas pu décider. Le plus souvent, aucun identifiant ne désigne une personne et le nom en désigne plusieurs, fréquent quand le prénom est réduit à l'initiale. Autres causes : identifiants ou épinglages contradictoires, candidats tous rejetés ([rattachement des personnes](../../pipeline/05-personnes.md#attribuer-une-contribution-à-une-personne)).

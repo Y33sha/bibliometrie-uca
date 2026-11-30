@@ -23,7 +23,7 @@ Le volet de gestion d'une personne permet :
 
 ### Contributions orphelines `/admin/orphan-contributions`
 
-[Contributions](../../glossaire.md#contribution) de l'établissement sans personne, à attribuer à une personne existante ou nouvelle.
+[Contributions](../../glossaire/02-application.md#contribution) de l'établissement sans personne, à attribuer à une personne existante ou nouvelle.
 
 ![Contributions orphelines](../../img/screenshots/admin_orphan_contributions.png)
 

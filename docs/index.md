@@ -8,4 +8,4 @@ Suivi de la production scientifique d'un établissement d'enseignement supérieu
 - [Pipeline](pipeline/01-vue-d-ensemble.md) : moissonnage, périmètre, publications, personnes.
 - [Architecture](architecture/01-vue-d-ensemble.md) : l'organisation du code.
 - [Exploitation](exploitation/01-developpement-local.md) : installation, déploiement, lancement du pipeline.
-- [Glossaire](glossaire.md) : le vocabulaire métier.
+- [Glossaire](glossaire/01-metier.md) : le vocabulaire métier et les notions de l'application.
