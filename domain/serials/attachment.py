@@ -1,6 +1,6 @@
 """Règles de rattachement d'un enregistrement source à sa revue, d'après la série qu'il décrit (`biblio.journal`).
 
-Une revue correspond à un ISSN-L. L'ISSN-L d'un ISSN est celui du Sudoc, à défaut celui qu'OpenAlex donne avec cet ISSN, à défaut l'ISSN lui-même. Un enregistrement source rejoint la revue de l'ISSN-L de ses ISSN. Ses ISSN mènent parfois à plusieurs ISSN-L : le titre départage alors les revues. À défaut, il rejoint la revue de son identifiant OpenAlex, puis la revue désignée par son titre. Sans revue à ISSN de même titre, une série désignée par son titre rejoint la revue à ISSN de titre compatible d'un autre enregistrement source de la même publication.
+Une revue correspond à un ISSN-L. L'ISSN-L d'un ISSN est celui de la table de l'ISSN International Centre, à défaut celui de l'ISSN qui l'annule d'après le Sudoc, à défaut celui qu'OpenAlex donne avec cet ISSN, à défaut l'ISSN lui-même (`effective_issnl`). Un enregistrement source rejoint la revue de l'ISSN-L de ses ISSN. Ses ISSN mènent parfois à plusieurs ISSN-L : le titre départage alors les revues. À défaut, il rejoint la revue de son identifiant OpenAlex, puis la revue désignée par son titre. Sans revue à ISSN de même titre, une série désignée par son titre rejoint la revue à ISSN de titre compatible d'un autre enregistrement source de la même publication.
 """
 
 from collections import Counter
