@@ -9,6 +9,10 @@ Proposition soumise à arbitrage. Les notions et les noms suivent le cadre de r�
 - Une publication est rattachée à la structure reconnue dans son adresse, valide à sa date de publication. Les lectures rétrospectives passent par la filiation.
 - La date de référence d'une publication est la date de publication de l'enregistrement source (`source_records.publication_date`), premier jour de la période pour une date à l'année ou au mois.
 
+## Continuité d'une structure
+
+Une structure reste la même au renouvellement du contrat, à un changement de statut, de nom ou de tutelles, comme dans le cadre RNeST. Une filiation seule crée ou ferme une structure : fusion, éclatement, essaimage, intégration, succession. HAL et le RNSR créent une structure ou un numéro par période de contrat : ces identifiants se rattachent tous à la même structure.
+
 ## Structures
 
 | Colonne | Contenu |
@@ -95,12 +99,12 @@ Un changement de nom ou de sigle garde la structure, comme dans le cadre RNeST. 
 
 ## Identifiants
 
-Chaque structure d'une filiation a ses propres identifiants : ROR, RNSR, collection HAL, `api_ids`. Une structure fermée garde les siens pour le moissonnage. Une colonne recevra l'identifiant RNeST.
+Chaque structure d'une filiation a ses propres identifiants : ROR, RNSR, collection HAL, `api_ids`. Une structure fermée garde les siens pour le moissonnage. Une structure a un numéro RNSR par période de contrat : `rnsr_ids` remplace `rnsr_id`. Une colonne recevra l'identifiant RNeST.
 
 ## Reprise de l'existant
 
 - Structures et relations existantes : dates absentes.
-- Une tutelle de `structure_parents` devient `principal_supervisor`, ou `participant` pour un établissement participant au RNSR. Le rattachement à un institut devient `member`.
+- Une tutelle de `structure_parents` devient `principal_supervisor`, ou `participant` pour un établissement participant au RNSR. Le rattachement à un institut devient `member`, le rattachement de deux laboratoires à une UAR `participating`.
 - Les prédécesseurs des fusions passées restent des formes de nom de leur héritière.
 - `rnsr_id` se renseigne depuis le jeu ouvert du RNSR.
 
@@ -116,9 +120,7 @@ Chaque structure d'une filiation a ses propres identifiants : ROR, RNSR, collect
 
 ## Points à arbitrer
 
-1. **Lecture d'une héritière.** Seules ses publications par défaut, prédécesseurs en option ? Proposition : oui.
-2. **Laboratoire devenu équipe.** Intégration au sens du cadre RNeST : laboratoire fermé, héritière le laboratoire d'accueil. Ou succession vers une structure `equipe` intégrée au laboratoire d'accueil, héritière des publications signées de l'ancien nom. Proposition : succession vers une équipe si les équipes entrent dans le modèle, intégration sinon.
-3. **Structure fermée sans héritière.** Publication postérieure à la fermeture : comptée si la structure était dans le périmètre à sa fermeture, ou hors du périmètre ? Proposition : comptée.
-4. **UAR mère de laboratoires.** Deux laboratoires ont une UAR pour parent dans `structure_parents`. Le RNSR range cette UAR parmi les structures fédératives de recherche, avec les deux laboratoires pour enfants. Proposition : `participating`, comme dans une fédération. Les deux laboratoires ont l'université pour tutelle principale : le choix laisse le périmètre inchangé.
-5. **Groupement d'établissements.** Le cadre RNeST relie un groupement à ses établissements membres. Faut-il cette relation, et étend-elle le périmètre ?
-6. **Éclatement.** La lecture d'une structure issue d'un éclatement, avec ses prédécesseurs, inclut-elle les publications de la structure d'origine ?
+1. **Laboratoire devenu équipe.** Intégration au sens du cadre RNeST : laboratoire fermé, héritière le laboratoire d'accueil. Ou succession vers une structure `equipe` intégrée au laboratoire d'accueil, héritière des publications signées de l'ancien nom. Proposition : succession vers une équipe si les équipes entrent dans le modèle, intégration sinon.
+2. **Structure fermée sans héritière.** Publication postérieure à la fermeture : comptée si la structure était dans le périmètre à sa fermeture, ou hors du périmètre ? Proposition : comptée.
+3. **Groupement d'établissements.** Dans le cadre RNeST, un établissement peut regrouper d'autres établissements. L'université, établissement public expérimental, regroupe une école d'ingénieurs, établissement-composante. `structure_parents` relie l'école à l'université : la production de l'école et de ses laboratoires entre dans le périmètre de l'université. Proposition : relation `grouping`, qui étend le périmètre.
+4. **Éclatement.** La lecture d'une structure issue d'un éclatement, avec ses prédécesseurs, inclut-elle les publications de la structure d'origine ?
