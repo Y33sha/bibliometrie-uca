@@ -327,7 +327,7 @@ def build_contributions(
     metrics.details["summary"] = {
         "publications": len(publication_ids),
         "groups": contribution_count,
-        **{str(method): count for method, count in methods.items()},
+        **methods,
     }
     return metrics
 

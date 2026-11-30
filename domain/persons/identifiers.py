@@ -127,7 +127,7 @@ def _normalize_hal_person_id(raw: str | None) -> str | None:
     """Renvoie l'identifiant de compte HAL ; `None` s'il n'est pas un entier positif."""
     if not raw:
         return None
-    s = str(raw).strip()
+    s = raw.strip()
     if not _HAL_PERSON_ID_CANONICAL.match(s):
         return None
     return s

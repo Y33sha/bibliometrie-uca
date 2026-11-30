@@ -11,6 +11,7 @@ import argparse
 import sys
 from collections import Counter
 from collections.abc import Sequence
+from enum import StrEnum
 from pathlib import Path
 
 from sqlalchemy import Connection, Row, text
@@ -104,7 +105,7 @@ DIAMOND_JOURNAL = f"COALESCE({diamond_journal_sql('j')}, false)"
 """Revue `j` diamant : marquée diamant, ou dans le DOAJ sans APC ni autres frais."""
 
 
-def _values(members: Sequence[str]) -> list[str]:
+def _values(members: Sequence[StrEnum]) -> list[str]:
     return [str(m) for m in members]
 
 
