@@ -121,8 +121,8 @@ Le cadre de référence des structures de la recherche (septembre 2025) fonde le
 
 ### Phase 6 — Administration
 
-- [ ] Saisie d'une fusion, d'une fermeture et d'un changement de tutelle, avec leur date d'effet
-- [ ] Fermeture d'une structure, distincte de sa suppression
+- [x] Relations typées et datées (`/relations`), filiations (`/filiations`) avec les dates de validité qu'elles imposent
+- [x] Fermeture d'une structure par sa date de fin, distincte de sa suppression
 
 ### Phase 7 — Lectures
 
