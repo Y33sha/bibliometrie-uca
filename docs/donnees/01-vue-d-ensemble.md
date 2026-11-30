@@ -46,6 +46,6 @@ Chaque domaine a son schéma PostgreSQL. Le `search_path` de la base liste ces s
 
 ## Pages
 
-- [Entités](02-entites.md) : définition de chaque entité et conditions de son existence
+- [Entités](02-entites.md) : les entités du référentiel et leurs liens
 - [Entrées et décisions humaines](03-entrees-et-decisions.md) : données que le pipeline ne recalcule jamais
 - [Données dérivées](04-donnees-derivees.md) : vues matérialisées, colonnes recopiées, traitement incrémental

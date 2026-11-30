@@ -31,7 +31,7 @@ Sous-portail HAL qui réunit les publications d'une structure : les dépôts ave
 Contribution à un colloque ou une conférence (*conference paper*). Certaines sources y rangent les posters.
 
 ## Contribution
-Participation d'une personne à une publication, avec ses [affiliations](#affiliation). Elle réunit les mentions de cette personne dans les différentes sources, et désigne la personne quand elle est identifiée. Voir le [modèle de données](donnees/02-entites.md#contributions).
+Participation d'une personne à une publication, avec ses [affiliations](#affiliation). Elle réunit les mentions de cette personne dans les différentes sources, et désigne la personne quand elle est identifiée. Voir le [modèle de données](donnees/02-entites.md#publications-et-contributions).
 
 ## Crossref
 Agence d'enregistrement de DOI, surtout pour les publications d'éditeurs. Voir [détails](sources/06-crossref.md).

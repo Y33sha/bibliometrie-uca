@@ -2,7 +2,7 @@
 
 *À jour le 2026-11-30.*
 
-Un [périmètre](../donnees/02-entites.md#structures-périmètres-et-adresses) est un ensemble de structures. Le pipeline décide quelles contributions sources, contributions et publications relèvent du périmètre. L'appartenance au périmètre décide aussi de la création et de la suppression des publications et des personnes.
+Un [périmètre](../donnees/02-entites.md#structures-et-périmètres) est un ensemble de structures. Le pipeline décide quelles contributions sources, contributions et publications relèvent du périmètre. L'appartenance au périmètre décide aussi de la création et de la suppression des publications et des personnes.
 
 ## Indices de périmètre
 

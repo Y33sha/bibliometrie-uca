@@ -10,11 +10,11 @@ Le [modèle de données](../donnees/01-vue-d-ensemble.md) définit chaque entit�
 
 | Classe | Module | Entité |
 |---|---|---|
-| `SourceRecord` | `domain/source_records/` | [enregistrement source](../donnees/02-entites.md#enregistrements-sources) |
-| `Publication` | `domain/publications/` | [publication](../donnees/02-entites.md#publications) |
-| `IdentifierAttribution` | `domain/persons/` | attribution d'un identifiant à une [personne](../donnees/02-entites.md#personnes) |
-| `Structure` | `domain/structures/` | [structure](../donnees/02-entites.md#structures-périmètres-et-adresses) |
-| `Perimeter` | `domain/perimeters/` | [périmètre](../donnees/02-entites.md#structures-périmètres-et-adresses) |
+| `SourceRecord` | `domain/source_records/` | [enregistrement source](../donnees/02-entites.md#publications-et-contributions) |
+| `Publication` | `domain/publications/` | [publication](../donnees/02-entites.md#publications-et-contributions) |
+| `IdentifierAttribution` | `domain/persons/` | attribution d'un identifiant à une [personne](../donnees/02-entites.md#publications-et-contributions) |
+| `Structure` | `domain/structures/` | [structure](../donnees/02-entites.md#structures-et-périmètres) |
+| `Perimeter` | `domain/perimeters/` | [périmètre](../donnees/02-entites.md#structures-et-périmètres) |
 | `Serial` | `domain/serials/` | [publication en série](../donnees/02-entites.md#édition) |
 
 ## Value objects

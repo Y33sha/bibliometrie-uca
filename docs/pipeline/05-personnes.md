@@ -2,11 +2,11 @@
 
 *À jour le 2026-11-30.*
 
-Une [personne](../donnees/02-entites.md#personnes) réunit les contributions d'une personne réelle, toutes publications confondues. Deux phases la construisent : `author_grouping` aligne les auteurs d'une publication d'une source à l'autre, puis `persons` attribue chaque contribution à une personne.
+Une [personne](../donnees/02-entites.md#publications-et-contributions) réunit les contributions d'une personne réelle, toutes publications confondues. Deux phases la construisent : `author_grouping` aligne les auteurs d'une publication d'une source à l'autre, puis `persons` attribue chaque contribution à une personne.
 
 ## Aligner les auteurs
 
-Une [contribution](../donnees/02-entites.md#contributions) réunit les contributions sources d'un même auteur dans une publication, au plus une par enregistrement source. Les listes d'auteurs diffèrent d'une source à l'autre : graphie des noms, ordre, troncature, auteurs répétés. L'alignement suit l'ordre des listes et la ressemblance des noms (`domain/contributions/author_grouping.py`). Les contributions sources collectives et les doublons d'auteur restent hors de toute contribution.
+Une [contribution](../donnees/02-entites.md#publications-et-contributions) réunit les contributions sources d'un même auteur dans une publication, au plus une par enregistrement source. Les listes d'auteurs diffèrent d'une source à l'autre : graphie des noms, ordre, troncature, auteurs répétés. L'alignement suit l'ordre des listes et la ressemblance des noms (`domain/contributions/author_grouping.py`). Les contributions sources collectives et les doublons d'auteur restent hors de toute contribution.
 
 ## Attribuer une contribution à une personne
 
