@@ -1,4 +1,4 @@
-"""Repository PostgreSQL des structures, de leurs tutelles et de leurs formes de nom."""
+"""Repository PostgreSQL des structures, de leurs relations et de leurs formes de nom."""
 
 from typing import cast
 
@@ -11,16 +11,17 @@ from application.ports.repositories.structure_repository import (
     StructureNameFormDeletedRow,
     StructureNameFormRow,
     StructureNameFormUpdateFields,
+    StructureRelationDeletedRow,
+    StructureRelationRow,
     StructureRepository,
     StructureRow,
-    StructureTutelleDeletedRow,
-    StructureTutelleRow,
 )
 from domain.errors import NotFoundError, ValidationError
+from domain.structures.relations import StructureRelationType
 from domain.types import JsonValue
 from infrastructure.db.tables import (
     structure_name_forms,
-    structure_parents,
+    structure_relations,
     structures,
 )
 from infrastructure.jsonb_models.structure import StructureApiIds
@@ -44,7 +45,7 @@ _STRUCTURE_COLUMNS = (
     structures.c.acronym,
     sql_cast(structures.c.structure_type, Text).label("type"),
     structures.c.ror_id,
-    structures.c.rnsr_id,
+    structures.c.rnsr_ids,
     structures.c.hal_collection,
     structures.c.api_ids,
 )
@@ -73,7 +74,7 @@ def _values(columns: StructureColumns) -> dict[str, object]:
 
 
 class PgStructureRepository(StructureRepository):
-    """Accès PostgreSQL sync aux structures, à leurs tutelles et à leurs formes de nom."""
+    """Accès PostgreSQL sync aux structures, à leurs relations et à leurs formes de nom."""
 
     def __init__(self, conn: Connection) -> None:
         self._conn = conn
@@ -104,10 +105,18 @@ class PgStructureRepository(StructureRepository):
                         (SELECT jsonb_agg(to_jsonb(f) - 'structure_id' ORDER BY f.id)
                          FROM structure_name_forms f WHERE f.structure_id = s.id),
                         '[]'::jsonb),
-                    'parent_ids', ARRAY(
-                        SELECT parent_id FROM structure_parents WHERE child_id = s.id),
-                    'child_ids', ARRAY(
-                        SELECT child_id FROM structure_parents WHERE parent_id = s.id),
+                    'parent_relations', COALESCE(
+                        (SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id)
+                         FROM structure_relations r WHERE r.child_id = s.id),
+                        '[]'::jsonb),
+                    'child_relations', COALESCE(
+                        (SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id)
+                         FROM structure_relations r WHERE r.parent_id = s.id),
+                        '[]'::jsonb),
+                    'filiations', COALESCE(
+                        (SELECT jsonb_agg(to_jsonb(f) ORDER BY f.id)
+                         FROM structure_filiations f WHERE s.id IN (f.origin_id, f.successor_id)),
+                        '[]'::jsonb),
                     'confirmed_address_ids', ARRAY(
                         SELECT address_id FROM address_structures
                         WHERE structure_id = s.id AND is_confirmed),
@@ -129,17 +138,17 @@ class PgStructureRepository(StructureRepository):
         self._conn.execute(delete(structures).where(structures.c.id == structure_id))
         return cast(dict[str, JsonValue], snapshot)
 
-    # ── structure_parents ─────────────────────────────────────────
+    # ── structure_relations ───────────────────────────────────────
 
     def get_ancestor_ids(self, structure_id: int) -> frozenset[int]:
-        # Remontée récursive `child → parent` à travers `structure_parents`. Le résultat est sans `structure_id` lui-même.
+        # Remontée récursive `child → parent` à travers `structure_relations`. Le résultat est sans `structure_id` lui-même.
         stmt = text(
             """
             WITH RECURSIVE ancestors(id) AS (
-                SELECT parent_id FROM structure_parents
+                SELECT parent_id FROM structure_relations
                 WHERE child_id = :sid
                 UNION
-                SELECT sr.parent_id FROM structure_parents sr
+                SELECT sr.parent_id FROM structure_relations sr
                 JOIN ancestors a ON a.id = sr.child_id
             )
             SELECT id FROM ancestors
@@ -148,38 +157,41 @@ class PgStructureRepository(StructureRepository):
         result = self._conn.execute(stmt)
         return frozenset(row[0] for row in result)
 
-    def create_tutelle(
+    def create_relation(
         self,
         *,
         parent_id: int,
         child_id: int,
-    ) -> StructureTutelleRow | None:
+        relation_type: StructureRelationType,
+    ) -> StructureRelationRow | None:
         stmt = (
-            pg_insert(structure_parents)
-            .values(parent_id=parent_id, child_id=child_id)
-            .on_conflict_do_nothing(index_elements=["parent_id", "child_id"])
+            pg_insert(structure_relations)
+            .values(parent_id=parent_id, child_id=child_id, relation_type=relation_type)
+            .on_conflict_do_nothing(constraint="structure_relations_key")
             .returning(
-                structure_parents.c.id,
-                structure_parents.c.parent_id,
-                structure_parents.c.child_id,
+                structure_relations.c.id,
+                structure_relations.c.parent_id,
+                structure_relations.c.child_id,
+                sql_cast(structure_relations.c.relation_type, Text).label("relation_type"),
             )
         )
         result = self._conn.execute(stmt)
         row = result.first()
-        return cast(StructureTutelleRow, dict(row._mapping)) if row else None
+        return cast(StructureRelationRow, dict(row._mapping)) if row else None
 
-    def delete_tutelle(self, tutelle_id: int) -> StructureTutelleDeletedRow | None:
+    def delete_relation(self, relation_id: int) -> StructureRelationDeletedRow | None:
         stmt = (
-            delete(structure_parents)
-            .where(structure_parents.c.id == tutelle_id)
+            delete(structure_relations)
+            .where(structure_relations.c.id == relation_id)
             .returning(
-                structure_parents.c.parent_id,
-                structure_parents.c.child_id,
+                structure_relations.c.parent_id,
+                structure_relations.c.child_id,
+                sql_cast(structure_relations.c.relation_type, Text).label("relation_type"),
             )
         )
         result = self._conn.execute(stmt)
         row = result.first()
-        return cast(StructureTutelleDeletedRow, dict(row._mapping)) if row else None
+        return cast(StructureRelationDeletedRow, dict(row._mapping)) if row else None
 
     # ── structure_name_forms ───────────────────────────────────────
 

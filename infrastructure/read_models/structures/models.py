@@ -78,7 +78,7 @@ class StructureOut(Model):
     acronym: str | None
     type: str
     ror_id: str | None
-    rnsr_id: str | None
+    rnsr_ids: list[str] | None
     hal_collection: str | None
     api_ids: dict[str, list[str]] | None
 

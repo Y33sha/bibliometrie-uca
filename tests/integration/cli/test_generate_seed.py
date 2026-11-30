@@ -56,7 +56,7 @@ def test_generate_seed_exports_structure_api_ids(sa_sync_conn, tmp_path):
     generate_seed(sa_sync_conn, INSTITUTION_SEED, out)
 
     content = out.read_text(encoding="utf-8")
-    assert "hal_collection, api_ids) VALUES" in content
+    assert "hal_collection, api_ids, start_date, end_date) VALUES" in content
     assert """'{"openalex": ["I1"]}'""" in content
 
 

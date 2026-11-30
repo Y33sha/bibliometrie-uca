@@ -1,21 +1,21 @@
-"""Création d'une tutelle entre deux structures : auto-référence et cycles refusés."""
+"""Création d'une relation entre deux structures : auto-référence et cycles refusés."""
 
 import pytest
 
 from domain.errors import ValidationError
-from domain.structures.tutelles import check_can_create_tutelle
+from domain.structures.relations import check_can_create_relation
 
 
-class TestCheckCanCreateTutelle:
-    def test_accepts_simple_tutelle(self):
-        check_can_create_tutelle(
+class TestCheckCanCreateRelation:
+    def test_accepts_simple_relation(self):
+        check_can_create_relation(
             parent_id=1,
             child_id=2,
             ancestors_of_parent=frozenset(),
         )
 
     def test_accepts_with_unrelated_ancestors(self):
-        check_can_create_tutelle(
+        check_can_create_relation(
             parent_id=10,
             child_id=20,
             ancestors_of_parent=frozenset({1, 2, 3}),
@@ -23,7 +23,7 @@ class TestCheckCanCreateTutelle:
 
     def test_rejects_self_reference(self):
         with pytest.raises(ValidationError, match="Auto-référence"):
-            check_can_create_tutelle(
+            check_can_create_relation(
                 parent_id=5,
                 child_id=5,
                 ancestors_of_parent=frozenset(),
@@ -32,7 +32,7 @@ class TestCheckCanCreateTutelle:
     def test_rejects_direct_cycle(self):
         # L'enfant est le parent direct du parent : cycle de longueur 2.
         with pytest.raises(ValidationError, match="Cycle"):
-            check_can_create_tutelle(
+            check_can_create_relation(
                 parent_id=10,
                 child_id=20,
                 ancestors_of_parent=frozenset({20}),
@@ -41,7 +41,7 @@ class TestCheckCanCreateTutelle:
     def test_rejects_indirect_cycle(self):
         # L'enfant est un ancêtre lointain du parent : cycle long.
         with pytest.raises(ValidationError, match="Cycle"):
-            check_can_create_tutelle(
+            check_can_create_relation(
                 parent_id=10,
                 child_id=99,
                 ancestors_of_parent=frozenset({20, 30, 99}),

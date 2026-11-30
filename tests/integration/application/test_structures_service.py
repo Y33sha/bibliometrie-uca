@@ -225,11 +225,12 @@ class TestDeleteStructure:
         assert result.first() is None
 
 
-# ── structure_parents ───────────────────────────────────────────
+# ── structure_relations ─────────────────────────────────────────
 
 
 class TestCreateTutelle:
     def test_creates(self, sa_sync_conn, service):
+        """Une tutelle créée par le service est une relation de tutelle principale."""
         parent = _create_structure(
             code="P", name="Parent", structure_type="universite", service=service
         )
@@ -238,6 +239,7 @@ class TestCreateTutelle:
         assert rel is not None
         assert rel["parent_id"] == parent["id"]
         assert rel["child_id"] == child["id"]
+        assert rel["relation_type"] == "principal_supervisor"
 
     def test_returns_none_on_conflict(self, sa_sync_conn, service):
         """Créer une relation déjà présente renvoie `None`."""
@@ -282,7 +284,7 @@ class TestDeleteTutelle:
         rel = service.create_tutelle(parent_id=parent["id"], child_id=child["id"])
         service.delete_tutelle(rel["id"])
         result = sa_sync_conn.execute(
-            text("SELECT id FROM structure_parents WHERE id = :id"), {"id": rel["id"]}
+            text("SELECT id FROM structure_relations WHERE id = :id"), {"id": rel["id"]}
         )
         assert result.first() is None
 

@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict rmFOZ6PjdPVsvOHf3zkSrA8JXaS65i2W1pYy1gyhHlwQhMGEv7dKZbnl4dv4umE
+\restrict kFvIgrY8I7W3IWFdGRqmhqGv5PCGH22xTGGglPdKhQMff59knadI7ddXkOeC8cb
 
 -- Dumped from database version 18.7 (Ubuntu 18.7-1.pgdg22.04+5)
 -- Dumped by pg_dump version 19.0 (Ubuntu 19.0-2.pgdg22.04+1)
@@ -527,6 +527,35 @@ CREATE TYPE public.source_type AS ENUM (
     'crossref',
     'datacite',
     'inspire'
+);
+
+
+--
+-- Name: structure_filiation_type; Type: TYPE; Schema: public; Owner: -
+--
+
+CREATE TYPE public.structure_filiation_type AS ENUM (
+    'succession',
+    'integration',
+    'merger',
+    'spin_off',
+    'split'
+);
+
+
+--
+-- Name: structure_relation_type; Type: TYPE; Schema: public; Owner: -
+--
+
+CREATE TYPE public.structure_relation_type AS ENUM (
+    'principal_supervisor',
+    'associate_supervisor',
+    'participant',
+    'host',
+    'integrated',
+    'participating',
+    'member',
+    'grouping'
 );
 
 
@@ -1607,11 +1636,35 @@ CREATE TABLE structures.structures (
     acronym text,
     structure_type public.structure_type CONSTRAINT structures_type_not_null NOT NULL,
     ror_id text,
-    rnsr_id text,
+    rnsr_ids text[],
     hal_collection text,
     created_at timestamp with time zone DEFAULT now(),
-    api_ids jsonb
+    api_ids jsonb,
+    start_date date,
+    end_date date,
+    CONSTRAINT structures_validity CHECK ((start_date <= end_date))
 );
+
+
+--
+-- Name: COLUMN structures.rnsr_ids; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON COLUMN structures.structures.rnsr_ids IS 'Numéros RNSR de la structure : un par période de contrat quand un renouvellement en change.';
+
+
+--
+-- Name: COLUMN structures.start_date; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON COLUMN structures.structures.start_date IS 'Début de validité de la structure. Vide : depuis toujours.';
+
+
+--
+-- Name: COLUMN structures.end_date; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON COLUMN structures.structures.end_date IS 'Fin d''activité de la structure. Vide : structure ouverte.';
 
 
 --
@@ -3650,6 +3703,48 @@ ALTER SEQUENCE structures.perimeters_id_seq OWNED BY structures.perimeters.id;
 
 
 --
+-- Name: structure_filiations; Type: TABLE; Schema: structures; Owner: -
+--
+
+CREATE TABLE structures.structure_filiations (
+    id integer NOT NULL,
+    origin_id integer NOT NULL,
+    successor_id integer NOT NULL,
+    filiation_type public.structure_filiation_type NOT NULL,
+    effective_date date NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT structure_filiations_no_self_reference CHECK ((origin_id <> successor_id))
+);
+
+
+--
+-- Name: TABLE structure_filiations; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON TABLE structures.structure_filiations IS 'Filiation d''une structure d''origine à une structure issue, à une date d''effet : succession, intégration, fusion, essaimage, éclatement. Les types suivent le cadre de référence des structures de la recherche (RNeST).';
+
+
+--
+-- Name: structure_filiations_id_seq; Type: SEQUENCE; Schema: structures; Owner: -
+--
+
+CREATE SEQUENCE structures.structure_filiations_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: structure_filiations_id_seq; Type: SEQUENCE OWNED BY; Schema: structures; Owner: -
+--
+
+ALTER SEQUENCE structures.structure_filiations_id_seq OWNED BY structures.structure_filiations.id;
+
+
+--
 -- Name: structure_name_forms; Type: TABLE; Schema: structures; Owner: -
 --
 
@@ -3686,23 +3781,48 @@ ALTER SEQUENCE structures.structure_name_forms_id_seq OWNED BY structures.struct
 
 
 --
--- Name: structure_parents; Type: TABLE; Schema: structures; Owner: -
+-- Name: structure_relations; Type: TABLE; Schema: structures; Owner: -
 --
 
-CREATE TABLE structures.structure_parents (
-    id integer NOT NULL,
-    parent_id integer NOT NULL,
-    child_id integer NOT NULL,
+CREATE TABLE structures.structure_relations (
+    id integer CONSTRAINT structure_parents_id_not_null NOT NULL,
+    parent_id integer CONSTRAINT structure_parents_parent_id_not_null NOT NULL,
+    child_id integer CONSTRAINT structure_parents_child_id_not_null NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT structure_parents_no_self_reference CHECK ((parent_id <> child_id))
+    relation_type public.structure_relation_type NOT NULL,
+    start_date date,
+    end_date date,
+    CONSTRAINT structure_relations_no_self_reference CHECK ((parent_id <> child_id)),
+    CONSTRAINT structure_relations_validity CHECK ((start_date <= end_date))
 );
 
 
 --
--- Name: structure_parents_id_seq; Type: SEQUENCE; Schema: structures; Owner: -
+-- Name: TABLE structure_relations; Type: COMMENT; Schema: structures; Owner: -
 --
 
-CREATE SEQUENCE structures.structure_parents_id_seq
+COMMENT ON TABLE structures.structure_relations IS 'Relation d''une structure (child_id) à sa structure parente (parent_id) : tutelle, participation, intégration, regroupement. Les types suivent le cadre de référence des structures de la recherche (RNeST).';
+
+
+--
+-- Name: COLUMN structure_relations.start_date; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON COLUMN structures.structure_relations.start_date IS 'Début de validité de la relation. Vide : depuis toujours.';
+
+
+--
+-- Name: COLUMN structure_relations.end_date; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON COLUMN structures.structure_relations.end_date IS 'Fin de validité de la relation. Vide : relation en cours.';
+
+
+--
+-- Name: structure_relations_id_seq; Type: SEQUENCE; Schema: structures; Owner: -
+--
+
+CREATE SEQUENCE structures.structure_relations_id_seq
     AS integer
     START WITH 1
     INCREMENT BY 1
@@ -3712,10 +3832,10 @@ CREATE SEQUENCE structures.structure_parents_id_seq
 
 
 --
--- Name: structure_parents_id_seq; Type: SEQUENCE OWNED BY; Schema: structures; Owner: -
+-- Name: structure_relations_id_seq; Type: SEQUENCE OWNED BY; Schema: structures; Owner: -
 --
 
-ALTER SEQUENCE structures.structure_parents_id_seq OWNED BY structures.structure_parents.id;
+ALTER SEQUENCE structures.structure_relations_id_seq OWNED BY structures.structure_relations.id;
 
 
 --
@@ -3928,6 +4048,13 @@ ALTER TABLE ONLY structures.perimeters ALTER COLUMN id SET DEFAULT nextval('stru
 
 
 --
+-- Name: structure_filiations id; Type: DEFAULT; Schema: structures; Owner: -
+--
+
+ALTER TABLE ONLY structures.structure_filiations ALTER COLUMN id SET DEFAULT nextval('structures.structure_filiations_id_seq'::regclass);
+
+
+--
 -- Name: structure_name_forms id; Type: DEFAULT; Schema: structures; Owner: -
 --
 
@@ -3935,10 +4062,10 @@ ALTER TABLE ONLY structures.structure_name_forms ALTER COLUMN id SET DEFAULT nex
 
 
 --
--- Name: structure_parents id; Type: DEFAULT; Schema: structures; Owner: -
+-- Name: structure_relations id; Type: DEFAULT; Schema: structures; Owner: -
 --
 
-ALTER TABLE ONLY structures.structure_parents ALTER COLUMN id SET DEFAULT nextval('structures.structure_parents_id_seq'::regclass);
+ALTER TABLE ONLY structures.structure_relations ALTER COLUMN id SET DEFAULT nextval('structures.structure_relations_id_seq'::regclass);
 
 
 --
@@ -4797,6 +4924,22 @@ ALTER TABLE ONLY structures.perimeters
 
 
 --
+-- Name: structure_filiations structure_filiations_key; Type: CONSTRAINT; Schema: structures; Owner: -
+--
+
+ALTER TABLE ONLY structures.structure_filiations
+    ADD CONSTRAINT structure_filiations_key UNIQUE (origin_id, successor_id);
+
+
+--
+-- Name: structure_filiations structure_filiations_pkey; Type: CONSTRAINT; Schema: structures; Owner: -
+--
+
+ALTER TABLE ONLY structures.structure_filiations
+    ADD CONSTRAINT structure_filiations_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: structure_name_forms structure_name_forms_pkey; Type: CONSTRAINT; Schema: structures; Owner: -
 --
 
@@ -4805,19 +4948,19 @@ ALTER TABLE ONLY structures.structure_name_forms
 
 
 --
--- Name: structure_parents structure_parents_parent_id_child_id_key; Type: CONSTRAINT; Schema: structures; Owner: -
+-- Name: structure_relations structure_relations_key; Type: CONSTRAINT; Schema: structures; Owner: -
 --
 
-ALTER TABLE ONLY structures.structure_parents
-    ADD CONSTRAINT structure_parents_parent_id_child_id_key UNIQUE (parent_id, child_id);
+ALTER TABLE ONLY structures.structure_relations
+    ADD CONSTRAINT structure_relations_key UNIQUE NULLS NOT DISTINCT (parent_id, child_id, relation_type, start_date);
 
 
 --
--- Name: structure_parents structure_parents_pkey; Type: CONSTRAINT; Schema: structures; Owner: -
+-- Name: structure_relations structure_relations_pkey; Type: CONSTRAINT; Schema: structures; Owner: -
 --
 
-ALTER TABLE ONLY structures.structure_parents
-    ADD CONSTRAINT structure_parents_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY structures.structure_relations
+    ADD CONSTRAINT structure_relations_pkey PRIMARY KEY (id);
 
 
 --
@@ -5665,20 +5808,6 @@ CREATE INDEX idx_ps_structure_id ON structures.perimeter_structures USING btree 
 
 
 --
--- Name: idx_struct_tut_child; Type: INDEX; Schema: structures; Owner: -
---
-
-CREATE INDEX idx_struct_tut_child ON structures.structure_parents USING btree (child_id);
-
-
---
--- Name: idx_struct_tut_parent; Type: INDEX; Schema: structures; Owner: -
---
-
-CREATE INDEX idx_struct_tut_parent ON structures.structure_parents USING btree (parent_id);
-
-
---
 -- Name: idx_structure_name_forms_structure; Type: INDEX; Schema: structures; Owner: -
 --
 
@@ -5697,6 +5826,27 @@ CREATE INDEX idx_structures_type ON structures.structures USING btree (structure
 --
 
 CREATE INDEX ix_idref_structures_structure_id ON structures.idref_structures USING btree (structure_id);
+
+
+--
+-- Name: ix_structure_filiations_successor_id; Type: INDEX; Schema: structures; Owner: -
+--
+
+CREATE INDEX ix_structure_filiations_successor_id ON structures.structure_filiations USING btree (successor_id);
+
+
+--
+-- Name: ix_structure_relations_child_id; Type: INDEX; Schema: structures; Owner: -
+--
+
+CREATE INDEX ix_structure_relations_child_id ON structures.structure_relations USING btree (child_id);
+
+
+--
+-- Name: ix_structure_relations_parent_id; Type: INDEX; Schema: structures; Owner: -
+--
+
+CREATE INDEX ix_structure_relations_parent_id ON structures.structure_relations USING btree (parent_id);
 
 
 --
@@ -6398,6 +6548,22 @@ ALTER TABLE ONLY structures.perimeter_structures
 
 
 --
+-- Name: structure_filiations structure_filiations_origin_id_fkey; Type: FK CONSTRAINT; Schema: structures; Owner: -
+--
+
+ALTER TABLE ONLY structures.structure_filiations
+    ADD CONSTRAINT structure_filiations_origin_id_fkey FOREIGN KEY (origin_id) REFERENCES structures.structures(id) ON DELETE CASCADE;
+
+
+--
+-- Name: structure_filiations structure_filiations_successor_id_fkey; Type: FK CONSTRAINT; Schema: structures; Owner: -
+--
+
+ALTER TABLE ONLY structures.structure_filiations
+    ADD CONSTRAINT structure_filiations_successor_id_fkey FOREIGN KEY (successor_id) REFERENCES structures.structures(id) ON DELETE CASCADE;
+
+
+--
 -- Name: structure_name_forms structure_name_forms_structure_id_fkey; Type: FK CONSTRAINT; Schema: structures; Owner: -
 --
 
@@ -6406,24 +6572,24 @@ ALTER TABLE ONLY structures.structure_name_forms
 
 
 --
--- Name: structure_parents structure_parents_child_id_fkey; Type: FK CONSTRAINT; Schema: structures; Owner: -
+-- Name: structure_relations structure_relations_child_id_fkey; Type: FK CONSTRAINT; Schema: structures; Owner: -
 --
 
-ALTER TABLE ONLY structures.structure_parents
-    ADD CONSTRAINT structure_parents_child_id_fkey FOREIGN KEY (child_id) REFERENCES structures.structures(id) ON DELETE CASCADE;
+ALTER TABLE ONLY structures.structure_relations
+    ADD CONSTRAINT structure_relations_child_id_fkey FOREIGN KEY (child_id) REFERENCES structures.structures(id) ON DELETE CASCADE;
 
 
 --
--- Name: structure_parents structure_parents_parent_id_fkey; Type: FK CONSTRAINT; Schema: structures; Owner: -
+-- Name: structure_relations structure_relations_parent_id_fkey; Type: FK CONSTRAINT; Schema: structures; Owner: -
 --
 
-ALTER TABLE ONLY structures.structure_parents
-    ADD CONSTRAINT structure_parents_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES structures.structures(id) ON DELETE CASCADE;
+ALTER TABLE ONLY structures.structure_relations
+    ADD CONSTRAINT structure_relations_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES structures.structures(id) ON DELETE CASCADE;
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict rmFOZ6PjdPVsvOHf3zkSrA8JXaS65i2W1pYy1gyhHlwQhMGEv7dKZbnl4dv4umE
+\unrestrict kFvIgrY8I7W3IWFdGRqmhqGv5PCGH22xTGGglPdKhQMff59knadI7ddXkOeC8cb
 

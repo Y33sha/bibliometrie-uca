@@ -72,9 +72,11 @@ GRANT INSERT, UPDATE ON
     persons.person_identifiers
 TO bibliometrie_app;
 
--- Un pays saisi à la main s'ajoute en candidat `manual`, et se retire.
+-- Un pays saisi à la main s'ajoute en candidat `manual`, et se retire. Une relation ou une
+-- filiation entre structures s'ajoute et se retire.
 GRANT INSERT, DELETE ON
-    structures.address_country_candidates, structures.perimeter_structures, structures.structure_parents
+    structures.address_country_candidates, structures.perimeter_structures,
+    structures.structure_relations, structures.structure_filiations
 TO bibliometrie_app;
 
 -- `INSERT … ON CONFLICT DO UPDATE` exige le droit de mise à jour, que la ligne entre en

@@ -121,7 +121,7 @@ def _structure_where(
         binds["types"] = filters.types
     if skip != "tutelles" and filters.tutelle_ids:
         parts.append(
-            "EXISTS (SELECT 1 FROM structure_parents sr"
+            "EXISTS (SELECT 1 FROM structure_relations sr"
             " WHERE sr.child_id = s.id AND sr.parent_id = ANY(:tutelle_ids))"
         )
         binds["tutelle_ids"] = filters.tutelle_ids
@@ -145,7 +145,7 @@ _OUTSIDE_PERIMETERS = (
 
 _TUTELLE_LABELS = """(
     SELECT string_agg(COALESCE(sp.acronym, sp.name), ', ' ORDER BY COALESCE(sp.acronym, sp.name))
-    FROM structure_parents sr
+    FROM structure_relations sr
     JOIN structures sp ON sp.id = sr.parent_id
     WHERE sr.child_id = s.id
 )"""
@@ -172,7 +172,7 @@ _STRUCTURE_LIST_COLUMNS = """
          'type', sp.structure_type::text,
          'tutelle_id', sr.id
      ) ORDER BY sp.name)
-     FROM structure_parents sr
+     FROM structure_relations sr
      JOIN structures sp ON sp.id = sr.parent_id
      WHERE sr.child_id = s.id
     ) AS tutelles
@@ -273,7 +273,7 @@ class StructuresQueries:
             text(f"""
                 SELECT sp.id AS value, COALESCE(sp.acronym, sp.name) AS label, COUNT(*) AS n
                 FROM structures s
-                JOIN structure_parents sr ON sr.child_id = s.id
+                JOIN structure_relations sr ON sr.child_id = s.id
                 JOIN structures sp ON sp.id = sr.parent_id
                 WHERE {where}
                 GROUP BY sp.id, label
@@ -355,7 +355,7 @@ class StructuresQueries:
         struct_row = self._conn.execute(
             text("""
                 SELECT id, code, name, acronym, structure_type::text AS type,
-                       ror_id, rnsr_id, hal_collection, api_ids
+                       ror_id, rnsr_ids, hal_collection, api_ids
                 FROM structures WHERE id = :id
             """),
             {"id": structure_id},
@@ -367,7 +367,7 @@ class StructuresQueries:
             text("""
                 SELECT sr.id AS tutelle_id,
                        sp.id, sp.code, sp.name, sp.acronym, sp.structure_type::text AS type
-                FROM structure_parents sr
+                FROM structure_relations sr
                 JOIN structures sp ON sp.id = sr.parent_id
                 WHERE sr.child_id = :id
                 ORDER BY sp.name
@@ -379,7 +379,7 @@ class StructuresQueries:
             text("""
                 SELECT sr.id AS tutelle_id,
                        sc.id, sc.code, sc.name, sc.acronym, sc.structure_type::text AS type
-                FROM structure_parents sr
+                FROM structure_relations sr
                 JOIN structures sc ON sc.id = sr.child_id
                 WHERE sr.parent_id = :id
                 ORDER BY sc.name
@@ -429,7 +429,7 @@ class StructuresQueries:
                 acronym=struct_row.acronym,
                 type=struct_row.type,
                 ror_id=struct_row.ror_id,
-                rnsr_id=struct_row.rnsr_id,
+                rnsr_ids=struct_row.rnsr_ids,
                 hal_collection=struct_row.hal_collection,
                 api_ids=struct_row.api_ids,
             ),
@@ -583,7 +583,7 @@ class StructuresQueries:
                 SELECT
                     (SELECT count(*) FROM structure_name_forms WHERE structure_id = s.id)
                         AS name_forms,
-                    (SELECT count(*) FROM structure_parents
+                    (SELECT count(*) FROM structure_relations
                      WHERE s.id IN (parent_id, child_id)) AS tutelles,
                     (SELECT count(*) FROM address_structures
                      WHERE structure_id = s.id AND is_confirmed) AS confirmed_links,

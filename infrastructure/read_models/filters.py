@@ -99,7 +99,7 @@ def lab_clause(lab_ids: list[int]) -> WhereClause | None:
 
 
 def own_rors_sql(structure_ids_param: str, *, descendants: bool = False) -> str:
-    """Renvoie la requête des ROR propres aux structures du paramètre `structure_ids_param` : ceux des structures et de leurs tutelles (`structure_parents`, récursivement), avec leurs ancêtres ROR. Avec `descendants`, les descendants ROR des structures s'y ajoutent, sans ceux des tutelles."""
+    """Renvoie la requête des ROR propres aux structures du paramètre `structure_ids_param` : ceux des structures et de leurs structures parentes (`structure_relations`, récursivement), avec leurs ancêtres ROR. Avec `descendants`, les descendants ROR des structures s'y ajoutent, sans ceux des tutelles."""
     descendant_rors = f""",
     descendant_rors AS (
         SELECT s.ror_id FROM structures s
@@ -111,7 +111,7 @@ def own_rors_sql(structure_ids_param: str, *, descendants: bool = False) -> str:
     WITH RECURSIVE own_structures AS (
         SELECT unnest(CAST(:{structure_ids_param} AS integer[])) AS id
         UNION
-        SELECT sp.parent_id FROM structure_parents sp JOIN own_structures o ON sp.child_id = o.id
+        SELECT sp.parent_id FROM structure_relations sp JOIN own_structures o ON sp.child_id = o.id
     ),
     own_rors AS (
         SELECT s.ror_id FROM structures s JOIN own_structures o ON o.id = s.id

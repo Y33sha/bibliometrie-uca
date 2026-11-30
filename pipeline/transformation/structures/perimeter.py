@@ -1,13 +1,15 @@
 """Périmètres : structures de chaque périmètre, matérialisées dans `perimeter_structures`, et contrôle du périmètre d'extraction vide.
 
-La table se recalcule avant toute phase du pipeline, et après chaque édition d'un périmètre, d'une structure ou d'une tutelle par l'administration (`PerimeterStructures`)."""
+La table se recalcule avant toute phase du pipeline, et après chaque édition d'un périmètre, d'une structure ou d'une relation par l'administration (`PerimeterStructures`)."""
 
 from sqlalchemy import Connection, text
 
+from domain.structures.relations import PERIMETER_RELATION_TYPES
 from infrastructure.read_models.perimeters.queries import (
     get_extraction_structure_ids,
     get_persons_structure_ids_list,
 )
+from infrastructure.sql_fragments import in_clause
 from pipeline.runtime.context import PhaseContext
 
 
@@ -29,10 +31,10 @@ def check_extraction_perimeter(ctx: PhaseContext) -> None:
 
 
 def refresh_perimeter_structures(conn: Connection) -> None:
-    """Recalcule `perimeter_structures` : pour chaque périmètre, ses structures racines et les structures sous leur tutelle, directement ou non. Seules comptent les structures existantes. L'appelant commite."""
+    """Recalcule `perimeter_structures` : pour chaque périmètre, ses structures racines et leurs descendantes par les relations de `PERIMETER_RELATION_TYPES`, directement ou non. Seules comptent les structures existantes. L'appelant commite."""
     conn.execute(text("DELETE FROM perimeter_structures"))
     conn.execute(
-        text("""
+        text(f"""
             INSERT INTO perimeter_structures (perimeter_id, structure_id)
             WITH RECURSIVE descendants AS (
                 SELECT p.id AS perimeter_id, s.structure_id
@@ -41,7 +43,8 @@ def refresh_perimeter_structures(conn: Connection) -> None:
                 UNION
                 SELECT d.perimeter_id, sr.child_id
                 FROM descendants d
-                JOIN structure_parents sr ON sr.parent_id = d.structure_id
+                JOIN structure_relations sr ON sr.parent_id = d.structure_id
+                WHERE sr.relation_type::text IN {in_clause(PERIMETER_RELATION_TYPES)}
             )
             SELECT DISTINCT d.perimeter_id, d.structure_id
             FROM descendants d

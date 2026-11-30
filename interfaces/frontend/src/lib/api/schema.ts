@@ -6279,8 +6279,8 @@ export interface components {
             type: components["schemas"]["StructureType"];
             /** Ror Id */
             ror_id?: string | null;
-            /** Rnsr Id */
-            rnsr_id?: string | null;
+            /** Rnsr Ids */
+            rnsr_ids?: string[] | null;
             /** Hal Collection */
             hal_collection?: string | null;
             /**
@@ -6408,8 +6408,8 @@ export interface components {
             type: string;
             /** Ror Id */
             ror_id: string | null;
-            /** Rnsr Id */
-            rnsr_id: string | null;
+            /** Rnsr Ids */
+            rnsr_ids: string[] | null;
             /** Hal Collection */
             hal_collection: string | null;
             /** Api Ids */
@@ -6520,8 +6520,8 @@ export interface components {
             type?: components["schemas"]["StructureType"] | null;
             /** Ror Id */
             ror_id?: string | null;
-            /** Rnsr Id */
-            rnsr_id?: string | null;
+            /** Rnsr Ids */
+            rnsr_ids?: string[] | null;
             /** Hal Collection */
             hal_collection?: string | null;
             /** Api Ids */

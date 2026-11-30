@@ -8,6 +8,7 @@ import json
 
 from sqlalchemy import Connection, text
 
+from domain.structures.relations import StructureRelationType
 from pipeline.transformation.structures.perimeter import refresh_perimeter_structures
 from tests.integration.helpers.addresses import insert_address, insert_address_structure
 from tests.integration.helpers.config import set_config
@@ -80,9 +81,21 @@ def insert_structure_name_form(
     )
 
 
+def insert_relation(conn: Connection, parent_id: int, *, child_id: int, relation_type: str) -> int:
+    """Relie `child_id` à `parent_id` par une relation sans date du type donné, et renvoie son `id`."""
+    return insert_row(
+        conn,
+        "structure_relations",
+        {"parent_id": parent_id, "child_id": child_id, "relation_type": relation_type},
+        {"relation_type": "structure_relation_type"},
+    )
+
+
 def insert_tutelle(conn: Connection, parent_id: int, *, child_id: int) -> int:
-    """Pose la tutelle de `parent_id` sur `child_id` et renvoie son `id`."""
-    return insert_row(conn, "structure_parents", {"parent_id": parent_id, "child_id": child_id})
+    """Pose la tutelle principale de `parent_id` sur `child_id` et renvoie son `id`."""
+    return insert_relation(
+        conn, parent_id, child_id=child_id, relation_type=StructureRelationType.PRINCIPAL_SUPERVISOR
+    )
 
 
 def insert_perimeter(

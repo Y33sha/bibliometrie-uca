@@ -149,7 +149,7 @@ class TestCreateStructure:
                 "type": "labo",
                 "acronym": "NOV",
                 "ror_id": "02scfj030",
-                "rnsr_id": None,
+                "rnsr_ids": ["200810760R", " "],
                 "hal_collection": "COLL",
                 "api_ids": {"openalex": "I1"},
             },
@@ -158,6 +158,7 @@ class TestCreateStructure:
         body = r.json()
         assert body["code"] == code
         assert body["type"] == "labo"
+        assert body["rnsr_ids"] == ["200810760R"]
 
     def test_conflict_when_ror_id_already_used(self, auth_client):
         payload = {"name": "Doublon", "type": "labo", "ror_id": "03rth4p18"}
@@ -232,7 +233,10 @@ class TestDeleteStructure:
             payload = json.loads(cur.fetchone()["payload"])
         assert payload["structure"]["id"] == sid
         assert [f["form_text"] for f in payload["name_forms"]] == [form]
-        assert payload["parent_ids"] == [parent]
+        assert [(r["parent_id"], r["relation_type"]) for r in payload["parent_relations"]] == [
+            (parent, "principal_supervisor")
+        ]
+        assert payload["child_relations"] == payload["filiations"] == []
         assert payload["confirmed_address_ids"] == []
 
 

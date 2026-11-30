@@ -1,6 +1,6 @@
 """Router des ensembles de structures consommés par les phases du pipeline. Sert `/api/perimeters/*`.
 
-Un périmètre (table `perimeters`) nomme des structures racines (`root_structure_ids`). Ses structures sont ces racines et leurs descendantes dans `structure_parents`, matérialisées dans `perimeter_structures` par `PerimeterStructures.refresh` ; les lectures les lisent sans les recalculer.
+Un périmètre (table `perimeters`) nomme des structures racines (`root_structure_ids`). Ses structures sont ces racines et leurs descendantes par les relations de `structure_relations` qui étendent un périmètre, matérialisées dans `perimeter_structures` par `PerimeterStructures.refresh` ; les lectures les lisent sans les recalculer.
 """
 
 from fastapi import APIRouter, Depends

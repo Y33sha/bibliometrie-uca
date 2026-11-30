@@ -15,9 +15,9 @@ from application.ports.repositories.structure_repository import (
     StructureCreate,
     StructureNameFormRow,
     StructureNameFormUpdateFields,
+    StructureRelationRow,
     StructureRepository,
     StructureRow,
-    StructureTutelleRow,
     StructureUpdate,
 )
 from domain.errors import NotFoundError, ValidationError
@@ -25,7 +25,7 @@ from domain.identifiers import NormalizedIdentifier
 from domain.normalize import normalize_text
 from domain.structures.identifiers import HalCollection, RorId
 from domain.structures.name_forms import is_short_form
-from domain.structures.tutelles import check_can_create_tutelle
+from domain.structures.relations import StructureRelationType, check_can_create_relation
 
 
 def _normalized(identifier: type[NormalizedIdentifier], raw: str | None, field: str) -> str | None:
@@ -57,8 +57,8 @@ def _columns(data: StructureCreate | StructureUpdate, provided: Set[str]) -> Str
         columns["acronym"] = data.acronym
     if "ror_id" in provided:
         columns["ror_id"] = _normalized(RorId, data.ror_id, "ror_id")
-    if "rnsr_id" in provided:
-        columns["rnsr_id"] = data.rnsr_id
+    if "rnsr_ids" in provided:
+        columns["rnsr_ids"] = [i.strip() for i in data.rnsr_ids or () if i.strip()] or None
     if "hal_collection" in provided:
         columns["hal_collection"] = _normalized(
             HalCollection, data.hal_collection, "hal_collection"
@@ -136,20 +136,24 @@ class StructureService:
         # L'instantané contient les lignes supprimées en cascade. Une suppression par erreur reste donc réparable à la main.
         emit_event("structure.deleted", "structure", structure_id, snapshot)
 
-    # ── Tutelles (structure_parents) ──
+    # ── Tutelles (structure_relations) ──
 
-    def create_tutelle(self, *, parent_id: int, child_id: int) -> StructureTutelleRow | None:
-        """Crée une tutelle, puis recalcule les structures des périmètres. Renvoie la ligne insérée, ou `None` si elle existait déjà.
+    def create_tutelle(self, *, parent_id: int, child_id: int) -> StructureRelationRow | None:
+        """Crée une tutelle principale sans date, puis recalcule les structures des périmètres. Renvoie la ligne insérée, ou `None` si elle existait déjà.
 
         Raises:
             ValidationError: structure tutelle d'elle-même, ou cycle (l'enfant est déjà un ancêtre du parent).
         """
-        check_can_create_tutelle(
+        check_can_create_relation(
             parent_id=parent_id,
             child_id=child_id,
             ancestors_of_parent=self._structures.get_ancestor_ids(parent_id),
         )
-        row = self._structures.create_tutelle(parent_id=parent_id, child_id=child_id)
+        row = self._structures.create_relation(
+            parent_id=parent_id,
+            child_id=child_id,
+            relation_type=StructureRelationType.PRINCIPAL_SUPERVISOR,
+        )
         if row is not None:
             self._perimeter_structures.refresh()
             emit_event(
@@ -161,8 +165,8 @@ class StructureService:
         return row
 
     def delete_tutelle(self, tutelle_id: int) -> None:
-        """Supprime une tutelle, puis recalcule les structures des périmètres. Lève `NotFoundError` si elle n'existe pas."""
-        row = self._structures.delete_tutelle(tutelle_id)
+        """Supprime une relation, tous types confondus, puis recalcule les structures des périmètres. Lève `NotFoundError` si elle n'existe pas."""
+        row = self._structures.delete_relation(tutelle_id)
         if not row:
             raise NotFoundError(f"Tutelle {tutelle_id} introuvable")
         self._perimeter_structures.refresh()
@@ -174,6 +178,7 @@ class StructureService:
                 "tutelle_id": tutelle_id,
                 "parent_id": row["parent_id"],
                 "child_id": row["child_id"],
+                "relation_type": row["relation_type"],
             },
         )
 

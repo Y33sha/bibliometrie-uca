@@ -453,13 +453,13 @@
       <StructureTypeTag type={s.type} />
       <span><span class="field-label">Code</span> {s.code}</span>
     </div>
-    {#if s.ror_id || s.rnsr_id || s.hal_collection}
+    {#if s.ror_id || s.rnsr_ids?.length || s.hal_collection}
       <div class="structure-meta">
         {#if s.ror_id}
           <span><span class="field-label">ROR</span> <a href={rorFullUrl(s.ror_id)} target="_blank" rel="noopener">{rorShortId(s.ror_id)}</a></span>
         {/if}
-        {#if s.rnsr_id}
-          <span><span class="field-label">RNSR</span> {s.rnsr_id}</span>
+        {#if s.rnsr_ids?.length}
+          <span><span class="field-label">RNSR</span> {s.rnsr_ids.join(", ")}</span>
         {/if}
         {#if s.hal_collection}
           <span><span class="field-label">Collection HAL</span> <a href={halCollectionUrl(s.hal_collection)} target="_blank" rel="noopener">{s.hal_collection}</a></span>

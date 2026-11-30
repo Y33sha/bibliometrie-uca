@@ -1,9 +1,10 @@
-"""Port StructureRepository : accès aux structures, à leurs tutelles et à leurs formes de nom."""
+"""Port StructureRepository : accès aux structures, à leurs relations et à leurs formes de nom."""
 
 from datetime import datetime
 from typing import Protocol, TypedDict
 
 from application.ports.model import Model
+from domain.structures.relations import StructureRelationType
 from domain.structures.structure import StructureType
 from domain.types import JsonValue
 
@@ -16,7 +17,7 @@ class StructureCreate(Model):
     acronym: str | None = None
     type: StructureType
     ror_id: str | None = None
-    rnsr_id: str | None = None
+    rnsr_ids: list[str] | None = None
     hal_collection: str | None = None
     api_ids: dict[str, str | list[str]] | None = None
     """Une valeur seule (`str`) devient une liste à l'écriture (`StructureApiIds`)."""
@@ -39,7 +40,7 @@ class StructureUpdate(Model):
     acronym: str | None = None
     type: StructureType | None = None
     ror_id: str | None = None
-    rnsr_id: str | None = None
+    rnsr_ids: list[str] | None = None
     hal_collection: str | None = None
     api_ids: dict[str, str | list[str]] | None = None
 
@@ -61,7 +62,7 @@ class StructureColumns(TypedDict, total=False):
     structure_type: StructureType
     acronym: str | None
     ror_id: str | None
-    rnsr_id: str | None
+    rnsr_ids: list[str] | None
     hal_collection: str | None
     api_ids: dict[str, str | list[str]] | None
     """Validé et normalisé par le repository (`StructureApiIds`)."""
@@ -76,7 +77,7 @@ class StructureRow(TypedDict):
     acronym: str | None
     type: str
     ror_id: str | None
-    rnsr_id: str | None
+    rnsr_ids: list[str] | None
     hal_collection: str | None
     api_ids: dict[str, list[str]] | None
 
@@ -90,19 +91,21 @@ class StructureNameFormUpdateFields(TypedDict, total=False):
     requires_context_of: list[int] | None
 
 
-class StructureTutelleRow(TypedDict):
-    """Tutelle renvoyée par la création."""
+class StructureRelationRow(TypedDict):
+    """Relation renvoyée par la création."""
 
     id: int
     parent_id: int
     child_id: int
+    relation_type: str
 
 
-class StructureTutelleDeletedRow(TypedDict):
-    """Tutelle supprimée : ses identifiants, pour l'audit."""
+class StructureRelationDeletedRow(TypedDict):
+    """Relation supprimée : ses structures et son type, pour l'audit."""
 
     parent_id: int
     child_id: int
+    relation_type: str
 
 
 class StructureNameFormRow(TypedDict):
@@ -125,7 +128,7 @@ class StructureNameFormDeletedRow(TypedDict):
 
 
 class StructureRepository(Protocol):
-    """Accès aux structures, à leurs tutelles et à leurs formes de nom."""
+    """Accès aux structures, à leurs relations et à leurs formes de nom."""
 
     # ── structures ────────────────────────────────────────────────
 
@@ -140,26 +143,27 @@ class StructureRepository(Protocol):
     def delete_structure(self, structure_id: int) -> dict[str, JsonValue] | None:
         """Supprime la structure et renvoie son instantané, ou `None` si la structure est introuvable.
 
-        L'instantané, pris avant la suppression, contient la ligne `structures`, les formes de nom et les tutelles (`parent_ids`, `child_ids`). Il contient aussi les liens adresse-structure confirmés, rejetés ou manuels (listes d'`address_id`), et les périmètres ayant la structure pour racine.
+        L'instantané, pris avant la suppression, contient la ligne `structures`, les formes de nom, les relations (`parent_relations`, `child_relations`) et les filiations. Il contient aussi les liens adresse-structure confirmés, rejetés ou manuels (listes d'`address_id`), et les périmètres ayant la structure pour racine.
         """
         ...
 
-    # ── structure_parents ─────────────────────────────────────────
+    # ── structure_relations ───────────────────────────────────────
 
     def get_ancestor_ids(self, structure_id: int) -> frozenset[int]:
-        """Renvoie les ancêtres de la structure dans le graphe des tutelles, sans la structure elle-même."""
+        """Renvoie les ancêtres de la structure dans le graphe des relations, tous types confondus, sans la structure elle-même."""
         ...
 
-    def create_tutelle(
+    def create_relation(
         self,
         *,
         parent_id: int,
         child_id: int,
-    ) -> StructureTutelleRow | None:
-        """Crée une tutelle et renvoie la ligne, ou `None` si elle existe déjà (`(parent_id, child_id)` en conflit)."""
+        relation_type: StructureRelationType,
+    ) -> StructureRelationRow | None:
+        """Crée une relation sans date et renvoie la ligne, ou `None` si elle existe déjà."""
         ...
 
-    def delete_tutelle(self, tutelle_id: int) -> StructureTutelleDeletedRow | None: ...
+    def delete_relation(self, relation_id: int) -> StructureRelationDeletedRow | None: ...
 
     # ── structure_name_forms ───────────────────────────────────────
 
