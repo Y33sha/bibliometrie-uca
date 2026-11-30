@@ -4,7 +4,7 @@ Les enregistrements sources du voisinage se répartissent en partitions : compos
 
 Un DOI appartient à une seule partition. Un DOI partagé par plusieurs partitions reste à celle qui l'a en rôle fort, et les enregistrements sources des autres le perdent. Un DOI fort dans aucune partition est retiré de toutes. Le voisinage se repartitionne ensuite sans ces DOI.
 
-Chaque partition aboutit sur une seule publication, son ancre : celle qui a déjà son DOI, sinon celle du plus petit enregistrement source rattaché. L'ancre garde son identifiant, et donc les corrections faites à la main. Une partition d'enregistrements sources orphelins, sans publication, en crée une si l'un d'eux est dans le périmètre ; sinon, elle reste orpheline. Un enregistrement source écarté (`is_matchable`) ou d'un type de document exclu (`OUT_OF_SCOPE_DOC_TYPES`) n'entre dans aucune partition, et quitte sa publication. Les types de `PARTITIONED_OUT_OF_SCOPE_DOC_TYPES` entrent dans les partitions : une partition faite seulement de ces types et d'enregistrements d'agrégateurs de types génériques (`GENERIC_DOC_TYPES`) reste sans publication, et dans une autre partition ils quittent la publication.
+Chaque partition aboutit sur une seule publication cible : celle qui a déjà son DOI, sinon celle du plus petit enregistrement source rattaché. La publication cible garde son identifiant, et donc les corrections faites à la main. Une partition d'enregistrements sources orphelins, sans publication, en crée une si l'un d'eux est dans le périmètre ; sinon, elle reste orpheline. Un enregistrement source écarté (`is_matchable`) ou d'un type de document exclu (`OUT_OF_SCOPE_DOC_TYPES`) n'entre dans aucune partition, et quitte sa publication. Les types de `PARTITIONED_OUT_OF_SCOPE_DOC_TYPES` entrent dans les partitions : une partition faite seulement de ces types et d'enregistrements d'agrégateurs de types génériques (`GENERIC_DOC_TYPES`) reste sans publication, et dans une autre partition ils quittent la publication.
 """
 
 from collections import Counter, defaultdict
@@ -109,7 +109,7 @@ class WorkGroup:
     """Œuvre : enregistrements sources à rattacher à une seule publication."""
 
     target_publication_id: int | None
-    """Ancre conservée, ou `None` pour créer une publication."""
+    """Publication cible, ou `None` pour créer une publication."""
     source_record_ids: tuple[int, ...]
     doi: str | None = None
     """Ancre DOI de la partition."""
@@ -338,12 +338,12 @@ class _Claim(NamedTuple):
 def _claim(
     doi: str | None, part: list[ReconcileMember], existing_publication_by_doi: dict[str, int]
 ) -> _Claim | None:
-    """Renvoie la revendication d'ancre d'une partition d'ancre DOI `doi`, ou `None` si la partition reste orpheline.
+    """Renvoie la revendication d'une partition d'ancre DOI `doi`, ou `None` si la partition reste orpheline.
 
     - Partition avec des enregistrements sources rattachés : la publication qui a son DOI (revendication forte), sinon celle du plus petit enregistrement source rattaché (faible).
     - Partition d'orphelins : création, si un membre est dans le périmètre et un membre a un titre et une année.
 
-    Une publication qui a déjà le DOI de la partition sans membre dans le voisinage (`existing_publication_by_doi`) reste l'ancre : une publication créée au même DOI heurterait la contrainte d'unicité.
+    Une publication qui a déjà le DOI de la partition sans membre dans le voisinage (`existing_publication_by_doi`) reste la publication cible : une publication créée au même DOI heurterait la contrainte d'unicité.
     """
     source_record_ids = tuple(sorted(m.source_record_id for m in part))
     carriers = sorted(
@@ -359,8 +359,8 @@ def _claim(
         return _Claim(external_carrier, True, source_record_ids, doi)
     materialized = [m for m in part if m.publication_id is not None]
     if materialized:
-        anchor_publication = min(materialized, key=lambda m: m.source_record_id).publication_id
-        return _Claim(anchor_publication, False, source_record_ids, doi)
+        claimed = min(materialized, key=lambda m: m.source_record_id).publication_id
+        return _Claim(claimed, False, source_record_ids, doi)
     if any(m.materializable for m in part) and any(m.in_perimeter for m in part):
         return _Claim(None, False, source_record_ids, doi)
     return None
@@ -407,7 +407,7 @@ def _dissolutions(
     award: _Award,
     publication_sizes: Mapping[int, int],
 ) -> tuple[DissolvedPublication, ...]:
-    """Renvoie les publications dissoutes : ancres d'aucun groupe, sans enregistrement source hors du voisinage (`publication_sizes`). Le successeur est la publication du groupe du plus petit enregistrement source admis. Une publication aux enregistrements sources tous écartés est sans successeur, donc absente."""
+    """Renvoie les publications dissoutes : cibles d'aucun groupe, sans enregistrement source hors du voisinage (`publication_sizes`). Le successeur est la publication du groupe du plus petit enregistrement source admis. Une publication aux enregistrements sources tous écartés est sans successeur, donc absente."""
     members_per_publication = Counter(
         m.publication_id for m in members if m.publication_id is not None
     )
@@ -435,7 +435,7 @@ def plan_reconciliation(
 ) -> ReconcilePlan:
     """Planifie la réconciliation du voisinage `members`.
 
-    Une publication existante est l'ancre d'une seule partition : la revendication forte l'emporte, puis le plus petit enregistrement source. Les autres partitions créent une publication. Une publication vidée de ses enregistrements sources est dissoute.
+    Une publication existante est la publication cible d'une seule partition : la revendication forte l'emporte, puis le plus petit enregistrement source. Les autres partitions créent une publication. Une publication vidée de ses enregistrements sources est dissoute.
 
     Args:
         existing_publication_by_doi: publication par DOI, pour les publications qui ont un DOI sans membre dans le voisinage.

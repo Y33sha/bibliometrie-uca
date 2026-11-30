@@ -1,4 +1,4 @@
-"""`plan_reconciliation` : rattachement des enregistrements sources d'un voisinage à leur publication d'ancrage, avec fusion, scission et création de publications.
+"""`plan_reconciliation` : rattachement des enregistrements sources d'un voisinage à leur publication cible, avec fusion, scission et création de publications.
 
 Un enregistrement source sans publication (`publication_id=None`) est orphelin.
 """
@@ -87,7 +87,7 @@ class TestMerge:
         assert plan.dissolved == ()
 
     def test_no_doi_component_merges_by_min_source_record(self):
-        """Composante sans DOI, reliée par l'identifiant HAL, sur deux publications : l'ancre est la publication du plus petit enregistrement source."""
+        """Composante sans DOI, reliée par l'identifiant HAL, sur deux publications : la publication cible est celle du plus petit enregistrement source."""
         plan = plan_reconciliation(
             [
                 _m(5, 50, tokens=[("hal_id", "hal-1")]),
@@ -111,9 +111,9 @@ class TestMerge:
         assert plan.dissolved == ()
 
 
-class TestDoiAnchor:
+class TestDoiCarrier:
     def test_doi_carrier_beats_smaller_min_source_record(self):
-        """L'ancre est la publication qui a le DOI, même si une autre publication a un enregistrement source plus petit."""
+        """La publication cible est celle qui a le DOI, même si une autre publication a un enregistrement source plus petit."""
         plan = plan_reconciliation(
             [
                 _m(
@@ -124,7 +124,7 @@ class TestDoiAnchor:
                 ),  # la publication 90 a le DOI
             ]
         )
-        # Plus petit enregistrement source : 1, de la publication 50 ; l'ancre est 90, qui a le DOI.
+        # Plus petit enregistrement source : 1, de la publication 50 ; la publication cible est 90, qui a le DOI.
         assert _groups(plan) == {90: (1, 9)}
         assert plan.dissolved == (DissolvedPublication(50, 90),)
 
@@ -154,7 +154,7 @@ class TestSplit:
             10: (1,),
             None: (2,),
         }  # X garde la publication 10 ; Y va à une publication à créer
-        assert plan.dissolved == ()  # la publication 10 reste, ancre de X
+        assert plan.dissolved == ()  # la publication 10 reste, publication cible de X
 
     def test_bridge_without_doi_forms_its_own_partition(self):
         """Composante à plusieurs DOI : l'enregistrement source sans DOI relie les deux ancres ; il forme sa propre partition, sur sa publication."""
@@ -795,10 +795,10 @@ class TestAssignmentOfOrphans:
 class TestExternalDoiCarrier:
     """Publication du DOI hors du voisinage : elle a le DOI, mais aucun enregistrement source du voisinage ne lui est rattaché.
 
-    Le groupe s'ancre sur elle : une publication créée avec le même DOI violerait la contrainte d'unicité.
+    Elle est la publication cible du groupe : une publication créée avec le même DOI violerait la contrainte d'unicité.
     """
 
-    def test_orphan_partition_anchors_to_external_carrier(self):
+    def test_orphan_partition_targets_external_carrier(self):
         plan = plan_reconciliation(
             [
                 _m(1, None, doi="10.1/x", tokens=[("doi", "10.1/x")], in_perimeter=True),
@@ -818,7 +818,7 @@ class TestExternalDoiCarrier:
         assert _groups(plan) == {None: (1,)}
 
     def test_materialized_without_carrier_prefers_external_carrier(self):
-        """Enregistrement source rattaché à une publication sans le DOI : l'ancre est la publication du DOI hors du voisinage, vers laquelle sa publication est dissoute."""
+        """Enregistrement source rattaché à une publication sans le DOI : la publication cible est celle du DOI hors du voisinage, vers laquelle sa publication est dissoute."""
         plan = plan_reconciliation(
             [
                 _m(1, 50, doi="10.1/x", tokens=[("doi", "10.1/x")])
