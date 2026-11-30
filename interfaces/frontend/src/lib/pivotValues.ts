@@ -31,8 +31,8 @@ const COLLABORATION_LABELS: Record<string, string> = {
 };
 const COLLABORATION_DESCRIPTIONS: Record<string, string> = {
 	international: 'Au moins une affiliation dans un autre pays.',
-	national: "Une organisation partenaire du même pays, hors de l'établissement, d'après les ROR des auteurs.",
-	none: 'Ni affiliation dans un autre pays, ni organisation partenaire du même pays.',
+	national: "Une organisation de coauteur du même pays, hors de l'établissement, d'après les ROR des auteurs.",
+	none: "Ni affiliation dans un autre pays, ni organisation de coauteur du même pays hors de l'établissement.",
 };
 // Statut OA dont un niveau d'accès reprend la couleur.
 const OA_ACCESS_STATUS: Record<string, string> = {

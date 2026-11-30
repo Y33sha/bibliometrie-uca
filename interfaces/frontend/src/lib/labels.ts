@@ -283,7 +283,7 @@ export const filterLabels = {
 	serial: 'Revues',
 	publisher: 'Éditeurs',
 	author: 'Auteurs',
-	partner: 'Organisations partenaires',
+	partner: 'Organisations des coauteurs',
 	countries: 'Pays',
 	oaStatuses: 'Voies OA',
 	licenses: 'Licences',

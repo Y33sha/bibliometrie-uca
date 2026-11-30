@@ -1,5 +1,5 @@
 /**
- * Options d'un filtre d'entité (auteur, organisation partenaire, revue, éditeur, sujet) : les entités les plus représentées sous les filtres actifs, avec leur décompte.
+ * Options d'un filtre d'entité (auteur, organisation des coauteurs, revue, éditeur, sujet) : les entités les plus représentées sous les filtres actifs, avec leur décompte.
  *
  * Les réponses sont mises en cache par requête, pour une durée bornée. Le panneau des filtres charge ainsi d'avance les options d'un filtre replié ; le filtre déplié lit le cache.
  */

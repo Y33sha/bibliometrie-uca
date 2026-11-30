@@ -1,11 +1,11 @@
 /**
- * Registre des filtres des organisations partenaires d'une structure.
+ * Registre des filtres des organisations des coauteurs d'une structure.
  */
 import type { FilterGroup, ListFilter } from '#lib/filterRegistry.js';
 import { filterLabels } from '#lib/labels.js';
 import { yearsFilter } from '#lib/sharedFilters.js';
 
-/** Rubriques du panneau des filtres des organisations partenaires, dans l'ordre d'affichage. */
+/** Rubriques du panneau des filtres des organisations des coauteurs, dans l'ordre d'affichage. */
 export const PARTNER_FILTER_GROUPS: readonly FilterGroup[] = [
 	{ key: 'publication', label: 'Publication' },
 	{ key: 'partner', label: 'Organisation' },
