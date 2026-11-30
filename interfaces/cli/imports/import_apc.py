@@ -37,6 +37,7 @@ from domain.structures.structure import StructureType
 from domain.types import JsonValue
 from infrastructure.db.engine import get_sync_engine
 from infrastructure.observability.log import setup_logger
+from infrastructure.read_models.config.queries import laboratory_types
 from pipeline.transformation.structures.name_recognition import (
     MatchableNameForm,
     StructureNameMatcher,
@@ -268,7 +269,6 @@ def read_payments(path: Path) -> tuple[FileFormat, list[Payment]]:
     return file_format, [mapper(row) for row in rows]
 
 
-LAB_TYPES = frozenset({StructureType.LABO})
 PAYER_TYPES = frozenset(
     {StructureType.UNIVERSITE, StructureType.ECOLE, StructureType.ONR, StructureType.CHU}
 )
@@ -309,20 +309,18 @@ class UnresolvedLabel:
     """Nombre de paiements à ce libellé."""
 
 
-_LINKS = (
-    ("lab_name", "institution", "lab_structure_id", LAB_TYPES),
-    ("institution", "NULL::text", "budget_structure_id", PAYER_TYPES),
-)
-"""Colonne du libellé, colonne de son contexte, colonne de la structure, types de structure admis. Le payeur sert de contexte au laboratoire : il nomme souvent l'établissement de tutelle."""
-
-
 def map_structures(conn: Connection, resolver: StructureResolver) -> list[UnresolvedLabel]:
-    """Rattache chaque paiement à son laboratoire et à son payeur, d'après leurs libellés.
+    """Rattache chaque paiement à son laboratoire et à son payeur, d'après leurs libellés. Les types de laboratoire sont ceux de la clé `laboratory_types`.
 
     Recalcule tous les rattachements, donc reflète l'état courant des formes de noms. Renvoie les libellés sans structure, du plus fréquent au plus rare.
     """
+    # Colonne du libellé, colonne de son contexte, colonne de la structure, types de structure admis. Le payeur sert de contexte au laboratoire : il nomme souvent l'établissement de tutelle.
+    links_by_column = (
+        ("lab_name", "institution", "lab_structure_id", laboratory_types(conn)),
+        ("institution", "NULL::text", "budget_structure_id", PAYER_TYPES),
+    )
     unresolved: list[UnresolvedLabel] = []
-    for label_column, context_column, structure_column, types in _LINKS:
+    for label_column, context_column, structure_column, types in links_by_column:
         counts = conn.execute(
             text(f"""
                 SELECT {label_column} AS label, {context_column} AS context, count(*) AS n

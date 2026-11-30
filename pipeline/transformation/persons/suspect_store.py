@@ -18,9 +18,8 @@ from domain.persons.suspect_attributions import (
     SuspectReason,
     coauthor_key,
 )
-from domain.persons.tie_break import ContributionContext
+from domain.persons.tie_break import LABORATORY_CLUE_TYPES, ContributionContext
 from domain.structures.perimeter_evidence import PerimeterEvidence
-from domain.structures.structure import StructureType
 from domain.subjects.subject import SubjectVocabulary
 from infrastructure.sql_fragments import in_clause
 
@@ -73,7 +72,8 @@ _CLUES_SQL = f"""
            ARRAY(SELECT DISTINCT scs.structure_id FROM aligned_source_contributions gm
                  JOIN source_contribution_structures scs ON scs.source_contribution_id = gm.source_contribution_id
                  JOIN structures s ON s.id = scs.structure_id
-                 WHERE gm.contribution_id = g.id AND s.structure_type::text = '{StructureType.LABO}') AS laboratories,
+                 WHERE gm.contribution_id = g.id
+                   AND s.structure_type::text IN {in_clause(LABORATORY_CLUE_TYPES)}) AS laboratories,
            ARRAY(SELECT DISTINCT sch.hal_structure_id FROM aligned_source_contributions gm
                  JOIN source_contribution_hal_structures sch ON sch.source_contribution_id = gm.source_contribution_id
                  JOIN hal_structures h ON h.hal_structure_id = sch.hal_structure_id
@@ -197,7 +197,7 @@ _SOURCE_CONTRIBUTIONS_SQL = """
 _STRUCTURES_SQL = """
     SELECT scs.source_contribution_id, 'laboratory' AS kind, scs.structure_id AS structure
     FROM source_contribution_structures scs JOIN structures s ON s.id = scs.structure_id
-    WHERE scs.source_contribution_id = ANY(:ids) AND s.structure_type::text = :labo
+    WHERE scs.source_contribution_id = ANY(:ids) AND s.structure_type::text = ANY(:laboratory_types)
     UNION ALL
     SELECT sch.source_contribution_id, 'hal_structure', sch.hal_structure_id
     FROM source_contribution_hal_structures sch
@@ -345,7 +345,7 @@ def fetch_name_profiles(conn: Connection) -> NameProfiles:
         text(_STRUCTURES_SQL),
         {
             "ids": own_ids,
-            "labo": StructureType.LABO.value,
+            "laboratory_types": sorted(LABORATORY_CLUE_TYPES),
             "hal_types": sorted(CLUE_HAL_STRUCTURE_TYPES),
         },
     ):

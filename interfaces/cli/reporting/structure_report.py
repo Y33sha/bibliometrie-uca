@@ -25,7 +25,6 @@ from domain.dates import today
 from domain.documents.doc_types import DocType
 from domain.source_records.impact import CitationTop
 from domain.sources.registry import Source, source_label
-from domain.structures.structure import StructureType
 from infrastructure.db.engine import get_sync_engine
 from infrastructure.observability.log import setup_logger
 from infrastructure.read_models.filters import HAS_CITATION_TOPS_SQL, WhereClause
@@ -38,6 +37,7 @@ from infrastructure.sql_fragments import (
     cited_by_count,
     fwci,
     has_author_position,
+    is_laboratory,
     reaches_citation_top,
 )
 from interfaces.cli.reporting.scimago import (
@@ -82,10 +82,10 @@ class ReportStructure:
 
 
 def report_structures(conn: Connection, codes: list[str] | None) -> list[ReportStructure]:
-    """Structures désignées par leur code, ou tous les laboratoires si `codes` est `None`. Tri par sigle, à défaut par nom."""
+    """Structures désignées par leur code, ou tous les laboratoires (clé `laboratory_types`) si `codes` est `None`. Tri par sigle, à défaut par nom."""
     if codes is None:
-        where = "structure_type = :type"
-        params: dict[str, object] = {"type": StructureType.LABO.value}
+        where = is_laboratory("structures")
+        params: dict[str, object] = {}
     else:
         where = "code = ANY(:codes)"
         params = {"codes": codes}
@@ -94,7 +94,7 @@ def report_structures(conn: Connection, codes: list[str] | None) -> list[ReportS
             SELECT id, code, acronym, name FROM structures
             WHERE {where}
             ORDER BY lower(coalesce(acronym, name))
-        """),  # noqa: S608 — clause choisie parmi deux constantes
+        """),  # noqa: S608 — clause choisie parmi deux fragments constants
         params,
     ).all()
     return [ReportStructure(r.id, r.code, r.acronym, r.name) for r in rows]

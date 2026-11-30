@@ -7,7 +7,6 @@ import pytest
 
 from domain.structures.structure import StructureType
 from interfaces.cli.imports.import_apc import (
-    LAB_TYPES,
     PAYER_TYPES,
     FileFormat,
     StructureResolver,
@@ -22,6 +21,8 @@ from interfaces.cli.imports.import_apc import (
     read_payments,
 )
 from pipeline.transformation.structures.name_recognition import MatchableNameForm
+
+LAB_TYPES = frozenset({StructureType.LABO})
 
 
 class TestInstitutionFilter:

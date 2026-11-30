@@ -7,6 +7,7 @@ from sqlalchemy import Connection, select
 
 from domain.config import PUBLIC_CONFIG_KEYS, SETTINGS, ConfigKey, start_year_value
 from domain.dates import today
+from domain.structures.structure import StructureType
 from domain.types import JsonValue
 from infrastructure.db.tables import config
 from infrastructure.read_models.config.models import (
@@ -29,6 +30,15 @@ def config_item(key: str, value: JsonValue, description: str | None) -> ConfigIt
         maximum=maximum,
         value_if_null=value_if_null,
     )
+
+
+def laboratory_types(conn: Connection) -> frozenset[StructureType]:
+    """Renvoie les types de structure lus comme laboratoires (clé `laboratory_types`)."""
+    value = conn.execute(
+        select(config.c.value).where(config.c.key == ConfigKey.LABORATORY_TYPES.value)
+    ).scalar_one()
+    assert isinstance(value, list), ConfigKey.LABORATORY_TYPES
+    return frozenset(StructureType(v) for v in value)
 
 
 class ConfigQueries:

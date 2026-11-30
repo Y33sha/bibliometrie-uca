@@ -10,8 +10,8 @@ from domain.persons.identifiers import HUMAN_ATTRIBUTION_STATUSES, AttributionSt
 from domain.persons.name_forms import CANONICAL_NAME_FORM_SOURCE
 from domain.persons.source_contribution_matching import IdentifiedPerson, Namesake
 from domain.persons.tie_break import (
+    LABORATORY_CLUE_TYPES,
     TIE_BREAK_HAL_STRUCTURE_TYPES,
-    TIE_BREAK_STRUCTURE_TYPES,
     ContributionContext,
 )
 from infrastructure.sql_fragments import REJECTED_PAIRS, active_name_form, in_clause
@@ -98,7 +98,7 @@ _CONTEXTS_SQL = f"""
                FROM aligned_source_contributions gm
                JOIN source_contribution_structures scs ON scs.source_contribution_id = gm.source_contribution_id
                JOIN structures s ON s.id = scs.structure_id
-               WHERE gm.contribution_id = g.id AND s.structure_type::text IN {in_clause(TIE_BREAK_STRUCTURE_TYPES)}
+               WHERE gm.contribution_id = g.id AND s.structure_type::text IN {in_clause(LABORATORY_CLUE_TYPES)}
            ) AS laboratories,
            ARRAY(
                SELECT DISTINCT sch.hal_structure_id

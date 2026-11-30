@@ -2,8 +2,10 @@
 
 from sqlalchemy import text
 
+from domain.config import ConfigKey
 from interfaces.cli.imports.import_apc import import_payments
 from pipeline.transformation.publications.store import PublicationStore
+from tests.integration.helpers.config import set_config
 from tests.integration.helpers.structures import insert_structure, insert_structure_name_form
 
 
@@ -99,6 +101,27 @@ def test_laboratoire_et_payeur_rattaches_par_les_formes_de_noms(sa_sync_conn):
     ).one()
     assert (row.lab_structure_id, row.budget_structure_id) == (lab, university)
     assert all(u.label not in ("LTAPC", "Université Test APC") for u in stats.unresolved)
+
+
+def test_types_de_laboratoire_de_la_configuration(sa_sync_conn):
+    """Le laboratoire d'un paiement est une structure d'un type de la clé `laboratory_types`."""
+    _publication(sa_sync_conn, "10.9/apc-e")
+    hospital = insert_structure(
+        sa_sync_conn, "TEST_APC_H", name="Hôpital test APC", structure_type="chu"
+    )
+    insert_structure_name_form(sa_sync_conn, hospital, form_text="hopital test apc")
+    payment = {**_payment("10.9/apc-e"), "lab_name": "Hôpital test APC"}
+
+    def lab_structure() -> int | None:
+        import_payments(sa_sync_conn, [payment], "f.csv")
+        return sa_sync_conn.execute(
+            text("SELECT lab_structure_id FROM apc_payments WHERE doi = '10.9/apc-e'")
+        ).scalar_one()
+
+    set_config(sa_sync_conn, ConfigKey.LABORATORY_TYPES, ["labo"])
+    assert lab_structure() is None
+    set_config(sa_sync_conn, ConfigKey.LABORATORY_TYPES, ["labo", "chu"])
+    assert lab_structure() == hospital
 
 
 def test_payeur_designe_par_son_ror(sa_sync_conn):

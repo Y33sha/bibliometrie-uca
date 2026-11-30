@@ -68,7 +68,7 @@ Typologie et correspondance avec le cadre RNeST :
 | `spin_off` | A → B | Inchangée | Ouverte à la date d'effet |
 | `split` | A → B, A → C | Fermée la veille de la date d'effet | Ouvertes à la date d'effet |
 
-La création et l'arrêt sont des dates de validité, sans ligne de filiation.
+La création et l'arrêt sont des dates de validité, sans ligne de filiation. Un changement de type passe par une filiation : un laboratoire devenu équipe est fermé, et une structure `equipe` intégrée au laboratoire d'accueil lui succède.
 
 L'héritière d'une structure fermée est la structure issue d'une succession, d'une intégration ou d'une fusion, de proche en proche jusqu'à une structure ouverte. Un éclatement ne donne pas d'héritière.
 
@@ -113,13 +113,12 @@ Chaque structure d'une filiation a ses propres identifiants : ROR, RNSR, collect
 | Cas | Modélisation |
 |---|---|
 | Fusion de deux laboratoires | Anciens laboratoires fermés la veille de la date d'effet. Unité issue de la fusion ouverte à la date d'effet, avec ses tutelles. Deux lignes `merger`. |
-| Laboratoire devenu équipe | Voir les points à arbitrer. |
+| Laboratoire devenu équipe | Laboratoire fermé la veille de la date d'effet. Structure `equipe` ouverte à la date d'effet, `integrated` au laboratoire d'accueil. Une ligne `succession`. |
 | Unité propre d'un organisme devenue unité mixte | Tutelle `principal_supervisor` de l'université ouverte à la date d'effet. Les publications antérieures sortent du périmètre, sauf mention de l'université dans l'adresse. |
 | Laboratoire d'une autre université, université tutelle associée | `associate_supervisor`. La structure reste hors de `perimeter_structures`. Une contribution entre dans le périmètre par une autre preuve : mention de l'université, identifiant d'une personne RH. |
 | Fédération | Tutelles `principal_supervisor`. Laboratoires `participating`. |
 
 ## Points à arbitrer
 
-1. **Changement de type.** Un laboratoire devient une équipe. Type daté : la structure garde son identifiant, et toute lecture du type prend une date. Ou filiation : le laboratoire est fermé, une structure `equipe` intégrée au laboratoire d'accueil lui succède. Proposition : filiation. Un changement de type est rare, et la forme mixte ou propre d'une unité se calcule sans changer le type.
-2. **Structure fermée sans héritière.** Publication postérieure à la fermeture : comptée si la structure était dans le périmètre à sa fermeture, ou hors du périmètre ? Proposition : comptée.
-3. **Éclatement.** La lecture d'une structure issue d'un éclatement, avec ses prédécesseurs, inclut-elle les publications de la structure d'origine ?
+1. **Structure fermée sans héritière.** Publication postérieure à la fermeture : comptée si la structure était dans le périmètre à sa fermeture, ou hors du périmètre ? Proposition : comptée.
+2. **Éclatement.** La lecture d'une structure issue d'un éclatement, avec ses prédécesseurs, inclut-elle les publications de la structure d'origine ?
