@@ -98,6 +98,7 @@ _CONSOLIDATION_PREVIOUS_RUN = (
 _CHILDREN = (
     Task(
         "reconcile",
+        summary="Rattache chaque enregistrement source à sa publication, en créant, fusionnant ou scindant des publications.",
         reads=(
             *_CONSOLIDATION_READS,
             "source_record_keys_queue",
@@ -117,6 +118,7 @@ _CHILDREN = (
     ),
     Task(
         "consolidate_publications",
+        summary="Calcule les métadonnées de chaque publication à partir de ses enregistrements sources.",
         reads=(*_CONSOLIDATION_READS, "publications_queue"),
         writes=(*_CONSOLIDATION_WRITES, "publications_queue"),
         previous_runs=_CONSOLIDATION_PREVIOUS_RUN,

@@ -154,6 +154,7 @@ def _cleanup(delete: Callable[[Connection], int], deleted_one: str, deleted_many
 _BY_SOURCE = tuple(
     Task(
         str(source),
+        summary=f"Convertit les documents bruts {source_label(source)} en enregistrements sources, contributions sources et adresses.",
         reads=(
             "staging",
             "staging_normalization_queue",
@@ -233,6 +234,7 @@ _CHILDREN = (
         (
             Task(
                 "withhold_openalex_authors",
+                summary="Retire les auteurs d'un enregistrement OpenAlex présent aussi dans INSPIRE-HEP.",
                 reads=(
                     "source_records.id",
                     "source_records.source",
@@ -263,6 +265,7 @@ _CHILDREN = (
             ),
             Task(
                 "prune_disappeared",
+                summary="Supprime les enregistrements sources disparus de leur source.",
                 reads=(
                     "staging.disappeared_at",
                     "source_records.id",
@@ -298,6 +301,7 @@ _CHILDREN = (
         (
             Task(
                 "cleanup_orphan_contributor_information",
+                summary="Supprime les informations du contributeur sans contribution source.",
                 reads=(
                     "source_contributions.contributor_information_id",
                     "contributor_information.id",
@@ -311,6 +315,7 @@ _CHILDREN = (
             ),
             Task(
                 "cleanup_orphan_addresses",
+                summary="Supprime les adresses sans contribution source ni décision manuelle.",
                 reads=("source_contribution_addresses", "addresses.id"),
                 # La suppression d'une adresse emporte ses liens aux structures.
                 writes=("addresses.id", "address_structures"),

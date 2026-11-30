@@ -156,6 +156,7 @@ def _publication_counts(ctx: PhaseContext) -> PhaseMetrics:
 
 _PURGE_PUBLICATIONS = Task(
     "purge_publications",
+    summary="Supprime les publications sans enregistrement source, ou sans personne ni indice lié au document.",
     reads=(
         "publications.id",
         "source_records.publication_id",
@@ -184,6 +185,7 @@ _PURGE_PUBLICATIONS = Task(
 
 _PUBLICATIONS_IN_PERIMETER = Task(
     "publications_in_perimeter",
+    summary="Décide le périmètre des publications.",
     reads=(
         "contributions.person_id",
         "contributions.perimeter_evidence",
@@ -202,6 +204,7 @@ _PUBLICATIONS_IN_PERIMETER = Task(
 
 _REFRESH_STRUCTURE_VIEWS = Task(
     "refresh_structure_views",
+    summary="Relie les contributions et les publications à leurs structures.",
     reads=(
         "source_contribution_structures",
         "contributions.id",
@@ -223,6 +226,7 @@ _REFRESH_STRUCTURE_VIEWS = Task(
 
 _SERIAL_PUBLISHERS = Task(
     "serial_publishers",
+    summary="Donne à chaque revue l'éditeur de ses publications récentes.",
     reads=(
         "serials.id",
         "publications.serial_id",
@@ -242,6 +246,7 @@ _SERIAL_PUBLISHERS = Task(
 
 _DELETE_EMPTY_MONOGRAPHS = Task(
     "delete_empty_monographs",
+    summary="Supprime les monographies vides.",
     reads=(
         "monographs.id",
         "monographs.title",
@@ -257,6 +262,7 @@ _DELETE_EMPTY_MONOGRAPHS = Task(
 
 _DELETE_EMPTY_SERIALS = Task(
     "delete_empty_serials",
+    summary="Supprime les revues vides.",
     reads=(
         "serials.id",
         "serials.title",
@@ -289,6 +295,7 @@ _DELETE_EMPTY_SERIALS = Task(
 
 _DELETE_EMPTY_PUBLISHERS = Task(
     "delete_empty_publishers",
+    summary="Supprime les éditeurs vides.",
     reads=(
         "publishers.id",
         "publishers.name",
@@ -309,6 +316,7 @@ _DELETE_EMPTY_PUBLISHERS = Task(
 
 _PUBLICATION_COUNTS = Task(
     "publication_counts",
+    summary="Recompte les publications des adresses, revues et éditeurs.",
     reads=(
         "addresses.id",
         "source_contribution_addresses",

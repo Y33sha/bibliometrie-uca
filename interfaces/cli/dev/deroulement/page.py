@@ -1,4 +1,4 @@
-"""Page du déroulement du pipeline, composée de `etapes.py`, `descriptions.py` et `template.html`."""
+"""Page du déroulement du pipeline, composée de `etapes.py`, de la phrase de chaque tâche (`Task.summary`) et de `template.html`."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ from types import ModuleType
 
 import pipeline.phases as pipeline_phases
 from interfaces.cli.dev.deroulement import etapes
-from interfaces.cli.dev.deroulement.descriptions import SHORT
 from pipeline.graph import Phase
 
 TEMPLATE = Path(__file__).with_name("template.html")
@@ -51,23 +50,23 @@ def doc_href(doc: str) -> str:
 
 
 def problems() -> list[str]:
-    """Renvoie les tâches mal rangées (`etapes.placement_problems`), les tâches sans description et les phases sans module."""
-    undescribed = [f"tâche sans description : {t}" for t in etapes.placed_tasks() if t not in SHORT]
+    """Renvoie les tâches mal rangées (`etapes.placement_problems`) et les phases sans module."""
     modules = phase_modules()
     orphans = [
         f"phase sans module : {p.name}" for p in pipeline_phases.PHASES if p.name not in modules
     ]
-    return etapes.placement_problems() + undescribed + orphans
+    return etapes.placement_problems() + orphans
 
 
 def fragment() -> str:
     """Renvoie le contenu de la page, sans squelette HTML."""
+    summaries = {t.name: t.summary for t in pipeline_phases.ALL_TASKS}
     data = {
         "nodes": etapes.NODES,
         "affluents": etapes.AFFLUENTS,
         "layout": etapes.LAYOUT,
         "edges": etapes.EDGES,
-        "descriptions": {t: SHORT[t] for t in etapes.placed_tasks()},
+        "descriptions": {t: summaries[t] for t in etapes.placed_tasks()},
         "docs": {k: doc_href(v) for k, v in etapes.doc_links().items()},
         "code": code_links(),
     }

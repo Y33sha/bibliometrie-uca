@@ -91,6 +91,7 @@ def decide_source_contribution_perimeter(
 
 _CLASSIFY_ADDRESSES = Task(
     "classify_addresses",
+    summary="Classe le texte des adresses : adresse brute, libellé HAL ou nom seul.",
     reads=(
         "addresses.raw_text",
         "addresses.normalized_text",
@@ -109,6 +110,7 @@ _CLASSIFY_ADDRESSES = Task(
 
 _DETECT_CONCATENATED_ADDRESSES = Task(
     "detect_concatenated_addresses",
+    summary="Repère les adresses qui réunissent plusieurs affiliations.",
     reads=("addresses.raw_text", "addresses.is_concatenated"),
     writes=("addresses.is_concatenated",),
     previous_runs=("addresses.is_concatenated",),
@@ -120,6 +122,7 @@ _DETECT_CONCATENATED_ADDRESSES = Task(
 
 _RESOLVE_ADDRESSES = Task(
     "resolve_addresses",
+    summary="Cherche les noms de structures dans le texte des adresses.",
     reads=(
         "structure_name_forms",
         "structures",
@@ -137,6 +140,7 @@ _RESOLVE_ADDRESSES = Task(
 
 _RESOLVE_THESIS_PARTNERS = Task(
     "resolve_thesis_partners",
+    summary="Cherche les noms de structures dans les laboratoires partenaires des thèses.",
     reads=(
         "structure_name_forms",
         "structures",
@@ -152,6 +156,7 @@ _RESOLVE_THESIS_PARTNERS = Task(
 
 _DECIDE_SOURCE_CONTRIBUTION_PERIMETER = Task(
     "decide_source_contribution_perimeter",
+    summary="Décide l'entrée de chaque contribution source dans le périmètre.",
     reads=(
         "address_structures",
         "addresses.is_concatenated",

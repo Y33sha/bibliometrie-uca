@@ -30,6 +30,7 @@ def _search(source: str) -> TaskRun:
 _CHILDREN = tuple(
     Task(
         str(source),
+        summary=f"Interroge {source_label(source)} sur les identifiants des personnes du référentiel RH.",
         reads=(
             "config",
             "contributions",

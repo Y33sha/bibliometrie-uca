@@ -19,7 +19,7 @@ import asyncio
 from collections.abc import Callable, Coroutine, Mapping
 
 from domain.config import ConfigKey
-from domain.sources.registry import PROFILES, Source
+from domain.sources.registry import PROFILES, Source, source_label
 from pipeline.graph import Block, Phase, Step, Task
 from pipeline.ingestion.adapters import adapter
 from pipeline.ingestion.common.doi_search import fetch_missing_doi
@@ -85,6 +85,7 @@ def _run_fetch_missing_doi(ctx: PhaseContext, scope: str, target: str) -> PhaseM
 def _channel(
     name: str,
     *,
+    summary: str,
     reads: tuple[str, ...] = (),
     previous_runs: tuple[str, ...] = (),
     network: str,
@@ -98,6 +99,7 @@ def _channel(
     """
     return Task(
         name,
+        summary=summary,
         reads=(
             "config",
             "staging",
@@ -130,6 +132,7 @@ def _by_doi(target: Source) -> Task:
     """Renvoie la recherche par DOI dans `target`, source interrogeable par DOI."""
     return _channel(
         f"doi.{target}",
+        summary=f"Cherche dans {source_label(target)} les documents dont le DOI est vu dans une autre source.",
         # DOI candidats de la vue `candidate_dois`, bornés à la fenêtre d'années du run par les enregistrements sources de leur publication, privés des DOI inconnus de doi.org, et agence d'enregistrement pour Crossref et DataCite.
         reads=(
             "source_record_identifiers",
@@ -153,12 +156,14 @@ _CHILDREN = (
         (
             _channel(
                 "hal_by_id",
+                summary="Cherche dans HAL les documents dont le hal-id est vu dans OpenAlex ou ScanR.",
                 network="hal",
                 identifier="hal-id",
                 run=_by_identifier(fetch_missing_hal_by_id),
             ),
             _channel(
                 "hal_by_nnt",
+                summary="Cherche dans HAL, par NNT, les thèses de theses.fr absentes de HAL.",
                 reads=("publications.doc_type",),
                 previous_runs=("publications.doc_type",),
                 network="hal",
@@ -175,6 +180,7 @@ _CHILDREN = (
         (
             _channel(
                 "scanr_by_hal_id",
+                summary="Cherche dans ScanR les documents dont le hal-id est vu dans HAL ou OpenAlex.",
                 reads=("source_records.source_id",),
                 network="scanr",
                 identifier="hal-id",
@@ -189,6 +195,7 @@ _CHILDREN = (
         (
             _channel(
                 "theses_by_nnt",
+                summary="Cherche dans theses.fr les thèses dont le NNT est vu dans une autre source.",
                 network="theses",
                 identifier="NNT",
                 run=_by_identifier(fetch_missing_theses_by_nnt),
@@ -201,6 +208,7 @@ _CHILDREN = (
         (
             _channel(
                 "ops_by_number",
+                summary="Cherche dans OPS, par numéro, les familles des brevets absentes d'OPS.",
                 network="ops",
                 identifier="n° brevet",
                 run=_by_identifier(fetch_missing_ops_by_number),

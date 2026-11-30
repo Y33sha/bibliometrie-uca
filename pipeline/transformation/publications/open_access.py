@@ -75,6 +75,7 @@ def recompute_oa_status(conn: Connection, logger: logging.Logger) -> PhaseMetric
 
 RECOMPUTE_OA_STATUS = Task(
     "recompute_oa_status",
+    summary="Calcule le statut open access de chaque publication.",
     reads=(
         "publications.id",
         "publications.doi",

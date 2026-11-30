@@ -26,6 +26,7 @@ from pipeline.transformation.publications.correction import (
 _CHILDREN = (
     Task(
         "correct_source_records",
+        summary="Corrige le type de document et les identifiants de chaque enregistrement source.",
         reads=(
             *(
                 f"source_records.{column}"
@@ -75,6 +76,7 @@ _CHILDREN = (
     ),
     Task(
         "doi_targets",
+        summary="Relie le DOI d'une forme secondaire, comme une version Zenodo, au DOI de l'œuvre.",
         reads=(
             *(
                 f"source_records.{column}"
@@ -100,6 +102,7 @@ _CHILDREN = (
     ),
     Task(
         "remove_identifiers",
+        summary="Retire les DOI partagés par des œuvres distinctes, et les DOI inconnus de doi.org.",
         reads=(
             *(
                 f"source_records.{column}"
@@ -132,6 +135,7 @@ _CHILDREN = (
     ),
     Task(
         "decide_matchability",
+        summary="Écarte de la réconciliation certains enregistrements sources.",
         reads=(
             *(
                 f"source_records.{column}"

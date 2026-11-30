@@ -31,6 +31,7 @@ def _arbitrate_identifiers(ctx: PhaseContext) -> PhaseMetrics:
 
 ARBITRATE_IDENTIFIERS = Task(
     "arbitrate_identifiers",
+    summary="Neutralise un identifiant de personne écrit sous un autre nom que son nom majoritaire.",
     reads=(
         "contributor_information",
         "source_contributions.neutralized_identifiers",

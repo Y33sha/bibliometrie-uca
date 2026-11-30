@@ -80,6 +80,7 @@ async def refetch_openalex(conn: Connection, log: logging.Logger) -> PhaseMetric
 _CHILDREN = (
     Task(
         "refetch_openalex",
+        summary="Complète les listes d'auteurs OpenAlex tronquées.",
         reads=("staging",),
         writes=("staging", "staging_normalization_queue"),
         previous_runs=("staging",),

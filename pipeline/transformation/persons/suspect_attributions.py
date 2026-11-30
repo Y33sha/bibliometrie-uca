@@ -110,6 +110,7 @@ def detect(conn: Connection, logger: logging.Logger) -> PhaseMetrics:
 _CHILDREN = (
     Task(
         "detect_suspect_attributions",
+        summary="Signale les publications d'une personne probablement signées par un homonyme.",
         reads=(
             "contributions.id",
             "contributions.publication_id",

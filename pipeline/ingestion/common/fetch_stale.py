@@ -56,6 +56,7 @@ def _run_fetch_stale(ctx: PhaseContext, target: str, years: list[int]) -> PhaseM
 _CHILDREN = tuple(
     Task(
         str(source),
+        summary=f"Cherche de nouveau les documents {source_label(source)} non revus depuis un délai.",
         reads=("config", "staging", "source_records.publication_year"),
         writes=("staging", "staging_normalization_queue"),
         previous_runs=("staging", "source_records"),
