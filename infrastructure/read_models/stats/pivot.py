@@ -160,7 +160,7 @@ DIMENSIONS: dict[str, Dimension] = {
         # Forte cardinalité : comparaison paginée, sans groupement primaire. Une publication compte dans chacun des laboratoires de ses auteurs. Alias dédiés (`lps`/`ls`), distincts de la sous-requête de `lab_clause`.
         Dimension(
             "lab",
-            "Laboratoire",
+            "Unité",
             "high",
             ordinal=False,
             comparable=True,

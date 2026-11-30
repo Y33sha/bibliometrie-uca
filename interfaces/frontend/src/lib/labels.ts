@@ -134,7 +134,7 @@ export const resolutionModeLabels: Record<string, string> = {
 	name: 'Nom sans homonymie',
 	compatible_name: 'Initiales compatibles',
 	coauthors: 'Nom ambigu, départagé par les coauteurs',
-	laboratory: 'Nom ambigu, départagé par le laboratoire',
+	laboratory: "Nom ambigu, départagé par l'unité",
 	hal_structure: 'Nom ambigu, départagé par la structure HAL',
 	serial: 'Nom ambigu, départagé par la revue',
 	activity_years: "Nom ambigu, départagé par les années d'activité"
@@ -255,7 +255,7 @@ export const columnLabels = {
 	title: 'Titre',
 	doi: 'DOI',
 	author: 'Auteur',
-	labs: 'Laboratoires',
+	labs: 'Unités',
 	serial: 'Revue',
 	publisher: 'Éditeur',
 	country: 'Pays',
@@ -279,7 +279,7 @@ export const citationTopLabels: Record<string, string> = {
 export const filterLabels = {
 	types: 'Types',
 	years: 'Années',
-	labs: 'Laboratoires',
+	labs: 'Unités',
 	serial: 'Revues',
 	publisher: 'Éditeurs',
 	author: 'Auteurs',

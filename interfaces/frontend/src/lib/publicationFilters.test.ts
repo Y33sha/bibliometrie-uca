@@ -6,11 +6,11 @@ import type { PublicationListContext } from './publicationListContext';
 describe('labsFilter', () => {
 	const normalize = (labsFilter('authors', () => null) as CheckboxFilter).normalize!;
 
-	it('« Aucun labo » cochée décoche les laboratoires', () => {
+	it('« Aucune unité » cochée décoche les unités', () => {
 		expect(normalize(['12', '15', 'none'])).toEqual(['none']);
 	});
 
-	it('un laboratoire coché décoche « Aucun labo »', () => {
+	it('une unité cochée décoche « Aucune unité »', () => {
 		expect(normalize(['none', '12'])).toEqual(['12']);
 		expect(normalize(['12', '15'])).toEqual(['12', '15']);
 	});

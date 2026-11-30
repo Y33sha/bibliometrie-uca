@@ -12,8 +12,8 @@
 
 	const QUESTIONS: Question[] = [
 		{
-			label: 'Quels laboratoires publient le plus en accès ouvert ?',
-			detail: "Part des publications en accès ouvert, par laboratoire",
+			label: 'Quelles unités publient le plus en accès ouvert ?',
+			detail: "Part des publications en accès ouvert, par unité",
 			settings: { indicator: 'oa_access', group_by: 'lab', mode: 'part', chart_sort: 'ouvert' },
 		},
 		{

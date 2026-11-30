@@ -202,7 +202,7 @@ class PersonListQueries:
                 "idHAL",
                 "IdRef",
                 "Corps",
-                "Laboratoire",
+                "Unité",
                 "Publications",
             ],
             (

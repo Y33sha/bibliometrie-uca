@@ -196,7 +196,7 @@
             <dd>{staffCategoryLabels[person.staff_category] ?? person.staff_category}</dd>
           {/if}
           {#if person.laboratories.length}
-            <dt>{person.laboratories.every((lab) => lab.current) ? 'Laboratoire' : 'Dernier laboratoire'}</dt>
+            <dt>{person.laboratories.every((lab) => lab.current) ? 'Unité' : 'Dernière unité'}</dt>
             <dd>{person.laboratories.map((lab) => lab.label).join(', ')}</dd>
           {/if}
         </dl>

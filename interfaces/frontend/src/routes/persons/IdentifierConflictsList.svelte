@@ -26,7 +26,7 @@
   {reloadKey}
 >
   {#snippet intro()}
-    Paires de personnes portant la <strong>même valeur d'identifiant</strong> (ORCID, IdRef, compte HAL, idHAL). Mêmes nom et réseau (labos, publications) ⇒ <em>doublon</em> à fusionner ; personnes
+    Paires de personnes portant la <strong>même valeur d'identifiant</strong> (ORCID, IdRef, compte HAL, idHAL). Mêmes nom et réseau (unités, publications) ⇒ <em>doublon</em> à fusionner ; personnes
     manifestement distinctes ⇒ <em>erreur d'attribution</em> de l'identifiant, à laisser (marquer distinctes).
   {/snippet}
   {#snippet pairHeader(pair: Pair)}

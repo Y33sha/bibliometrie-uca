@@ -79,7 +79,7 @@
 			<th
 				class="sortable"
 				class:active={sortDirection(sort, 'lab') !== null}
-				onclick={() => toggleSort('lab')}>Laboratoire<SortChevron direction={sortDirection(sort, 'lab')} /></th
+				onclick={() => toggleSort('lab')}>Unité<SortChevron direction={sortDirection(sort, 'lab')} /></th
 			>
 			{#each countColumns as col (col.sortKey)}
 				<th
@@ -118,7 +118,7 @@
 								href={resolve(`structures/${lab.id}`)}
 								class="lab-link"
 								class:past-lab={!lab.current}
-								use:tooltip={lab.current ? undefined : 'Dernier laboratoire'}>{lab.label}</a
+								use:tooltip={lab.current ? undefined : 'Dernière unité'}>{lab.label}</a
 							>{/each}
 					</td>
 					{#each countColumns as col (col.sortKey)}

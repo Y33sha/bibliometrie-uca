@@ -566,7 +566,7 @@
       </div>
     {/if}
     <div class="config-row stacked">
-      <span class="config-label">Types de structures traités comme laboratoires</span>
+      <span class="config-label">Types de structures traités comme unités</span>
       <div class="type-checks">
         {#each STRUCTURE_TYPES as t (t.value)}
           <label class="type-check">
