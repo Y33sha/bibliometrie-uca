@@ -2,6 +2,7 @@
 
 from domain.persons.identifiers import AttributionStatus
 from domain.publications.relations import RelationType
+from domain.structures.relations import StructureRelationType
 
 
 def contributor_display_name(source_contribution: str = "sc") -> str:
@@ -58,28 +59,39 @@ def structure_option_label(structure: str = "s") -> str:
     )
 
 
-EFFECTIVE_HR_PERIODS = """(
-    SELECT * FROM (
-        SELECT hp.id, hp.person_id, hp.unit_label, hp.structure_id, hp.start_date,
-               least(hp.end_date, s.end_date) AS end_date
-        FROM hr_periods hp
-        LEFT JOIN structures s ON s.id = hp.structure_id
-        UNION ALL
-        SELECT hp.id, hp.person_id, hp.unit_label, h.heir_id,
-               greatest(hp.start_date, closed.end_date + 1),
-               least(hp.end_date, heir.end_date)
-        FROM hr_periods hp
-        JOIN structure_heirs h ON h.structure_id = hp.structure_id
-        LEFT JOIN structure_heirs previous
-          ON previous.structure_id = h.structure_id AND previous.depth = h.depth - 1
-        JOIN structures closed ON closed.id = coalesce(previous.heir_id, h.structure_id)
-        JOIN structures heir ON heir.id = h.heir_id
-        WHERE closed.end_date IS NOT NULL
+EFFECTIVE_HR_PERIODS = f"""(
+    SELECT segment.id, segment.person_id, segment.unit_label,
+           coalesce(integration.parent_id, segment.structure_id) AS structure_id,
+           greatest(segment.start_date, integration.start_date) AS start_date,
+           least(segment.end_date, integration.end_date) AS end_date
+    FROM (
+        SELECT * FROM (
+            SELECT hp.id, hp.person_id, hp.unit_label, hp.structure_id, hp.start_date,
+                   least(hp.end_date, s.end_date) AS end_date
+            FROM hr_periods hp
+            LEFT JOIN structures s ON s.id = hp.structure_id
+            UNION ALL
+            SELECT hp.id, hp.person_id, hp.unit_label, h.heir_id,
+                   greatest(hp.start_date, closed.end_date + 1),
+                   least(hp.end_date, heir.end_date)
+            FROM hr_periods hp
+            JOIN structure_heirs h ON h.structure_id = hp.structure_id
+            LEFT JOIN structure_heirs previous
+              ON previous.structure_id = h.structure_id AND previous.depth = h.depth - 1
+            JOIN structures closed ON closed.id = coalesce(previous.heir_id, h.structure_id)
+            JOIN structures heir ON heir.id = h.heir_id
+            WHERE closed.end_date IS NOT NULL
+        ) bounded
+        WHERE bounded.start_date IS NULL OR bounded.end_date IS NULL
+           OR bounded.start_date <= bounded.end_date
     ) segment
-    WHERE segment.start_date IS NULL OR segment.end_date IS NULL
-       OR segment.start_date <= segment.end_date
+    LEFT JOIN structure_relations integration
+      ON integration.child_id = segment.structure_id
+     AND integration.relation_type = '{StructureRelationType.INTEGRATED.value}'
+     AND daterange(integration.start_date, integration.end_date, '[]')
+         && daterange(segment.start_date, segment.end_date, '[]')
 )"""
-"""Périodes de présence lues à travers les filiations, aux colonnes de `hr_periods`. Une période s'arrête à la fermeture de sa structure. Sa suite désigne les héritières successives (`structure_heirs`)."""
+"""Périodes de présence lues à travers les filiations et les intégrations, aux colonnes de `hr_periods`. Une période s'arrête à la fermeture de sa structure. Sa suite désigne les héritières successives (`structure_heirs`). Une période dans une structure intégrée désigne la structure qui l'intègre."""
 
 
 def current_hr_period(period: str = "hp") -> str:
