@@ -1,6 +1,6 @@
 # Application — services
 
-*À jour le 2026-10-26.*
+*À jour le 2026-12-01.*
 
 La couche applicative détermine le déroulé des écritures : dans quel ordre appeler les règles du domaine et les adaptateurs. Elle n'écrit elle-même ni SQL ni appel réseau.
 
@@ -8,9 +8,7 @@ La couche applicative détermine le déroulé des écritures : dans quel ordre a
 - **Journal d'audit** (`application/audit_log.py`) : les services y déposent leurs événements, écrits par la requête d'administration avec son commit.
 - **Ports** (`application/ports/`) : les interfaces `Protocol` par lesquelles les services atteignent l'extérieur.
 
-## Injection
-
-Un service reçoit ses repositories et ses recalculs à la construction. Une fabrique de `interfaces/api/deps.py` le construit sur une connexion : celle de la requête pour une route, celle de la tâche de fond ou du script sinon. Une route d'écriture reçoit seulement le service, par `Depends`.
+Un service reçoit ses repositories et ses recalculs à la construction, des [composition roots](05-interfaces.md#composition-roots).
 
 ## Ports
 

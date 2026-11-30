@@ -1,6 +1,6 @@
 # Architecture
 
-*À jour le 2026-10-26.*
+*À jour le 2026-12-01.*
 
 ## Deux programmes, une base
 
@@ -58,35 +58,13 @@ Les flèches sont les imports. Un port est un `Protocol` : ses implémentations 
 
 ## Contrats d'import
 
-Des contrats `import-linter`, déclarés dans `pyproject.toml`, vérifient ces règles. Un commentaire justifie chaque contrat.
-
-**Couches**
-
-- `Domain : rien hors bibliothèque standard` : `domain/` importe seulement la bibliothèque standard.
-- `Couches DDD (layered)` : les imports vont de `interfaces/` vers `application/` et `infrastructure/`, puis vers `domain/`. `application/` atteint l'infrastructure par ses ports.
-- `Adapters : la connexion se reçoit, elle ne s'ouvre pas` : les repositories et les lectures travaillent sur la connexion de leur appelant.
-
-**Pipeline**
-
-- `Pipeline : hors des couches hexagonales` : le pipeline importe `domain/` et `infrastructure/`, jamais `application/` ni `interfaces/`.
-- `Pipeline : importé par interfaces seulement` : `domain/`, `application/` et `infrastructure/` ignorent le pipeline.
-- `Pipeline : le noyau d'exécution ignore les phases` : le graphe des tâches et l'exécution ignorent les modules des phases.
-- `Sources : les orchestrateurs de phase les importent, jamais l'inverse` : le module d'une source ignore les orchestrateurs de phase qui l'appellent.
-
-**API**
-
-- `Routers : pas d'import direct de infrastructure` : une route d'écriture reçoit un service, une route de lecture reçoit sa lecture de `infrastructure/read_models/`, par `Depends`.
-- `Composition root : repositories concrets uniquement dans deps` : seul `interfaces/api/deps.py` instancie les repositories.
-- `API : le pipeline par son interface publique` : l'API importe seulement `pipeline/public.py`.
-- `API : aucune requête réseau sortante` : aucun module de l'API n'atteint un client réseau, même par une chaîne d'imports.
-- `API : aucun lancement de programme` : aucun module de l'API n'atteint un lanceur de processus.
+Des contrats `import-linter` vérifient ces règles, et d'autres plus fines : l'API n'atteint aucun client réseau ni aucun lanceur de processus, le noyau d'exécution du pipeline ignore les modules des phases. `pyproject.toml` déclare chaque contrat, avec le commentaire qui le justifie.
 
 ## Pages
 
 - [`domain/`](02-domain.md)
 - [`application/`](03-application.md)
 - [`infrastructure/`](04-infrastructure.md), avec les transactions
-- [`interfaces/`](05-interfaces.md)
+- [`interfaces/`](05-interfaces.md), avec les composition roots
 - [`pipeline/`](06-pipeline.md)
-- [Composition roots](07-composition-roots.md)
-- [Tests](08-tests.md)
+- [Tests](07-tests.md)

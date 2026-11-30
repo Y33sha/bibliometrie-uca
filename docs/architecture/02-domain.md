@@ -1,6 +1,6 @@
 # Domain — noyau métier
 
-*À jour le 2026-10-26.*
+*À jour le 2026-12-01.*
 
 Le noyau contient les règles métier. Il n'ouvre aucune connexion, ignore la base et le protocole HTTP, et importe seulement la bibliothèque standard. Un contrat d'import-linter le vérifie.
 
@@ -13,18 +13,12 @@ Le [modèle de données](../donnees/01-vue-d-ensemble.md) définit chaque entit�
 | `SourceRecord` | `domain/source_records/` | [enregistrement source](../donnees/02-entites.md#publications-et-contributions) |
 | `Publication` | `domain/publications/` | [publication](../donnees/02-entites.md#publications-et-contributions) |
 | `IdentifierAttribution` | `domain/persons/` | attribution d'un identifiant à une [personne](../donnees/02-entites.md#publications-et-contributions) |
-| `Structure` | `domain/structures/` | [structure](../donnees/02-entites.md#structures-et-périmètres) |
 | `Perimeter` | `domain/perimeters/` | [périmètre](../donnees/02-entites.md#structures-et-périmètres) |
 | `Serial` | `domain/serials/` | [publication en série](../donnees/02-entites.md#édition) |
 
 ## Value objects
 
-Les value objects sont immuables, et égaux quand leur contenu est égal.
-
-- Identifiants de publication : `DOI`, `HALId`, `NNT`, `PMID`, `PMCID`, `CdsId`, `ArxivId`
-- Identifiants de personne : `ORCID`, `IdHAL`, `IdRef`, `HalPersonId`
-- Identifiants de structure : `RorId`, `HalCollection`
-- Formes de nom : `PersonNameForm`, `StructureNameForm`
+Les value objects sont immuables, et égaux quand leur contenu est égal. Les identifiants en sont l'essentiel : ceux des documents (`domain/documents/identifiers.py`), des personnes (`domain/persons/identifiers.py`) et des structures (`domain/structures/identifiers.py`).
 
 ## Chargement des entités
 

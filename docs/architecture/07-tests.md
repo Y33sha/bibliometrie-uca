@@ -1,6 +1,6 @@
 # Tests
 
-*À jour le 2026-09-05.*
+*À jour le 2026-12-01.*
 
 ## Deux suites Python
 
@@ -15,6 +15,6 @@ Les tests d'intégration se connectent sous les mêmes rôles que les processus 
 
 ## Couverture
 
-Le seuil global est `fail_under = 90`, sur une mesure qui compte les branches et pas seulement les lignes (`branch = true`). Une liste courte de modules — ceux qui décident d'un accès, bornent une entrée, ferment une connexion à l'écriture ou tracent une action d'administration — est tenue à `fail_under = 100`.
+Le seuil global est `fail_under = 90`, sur une mesure qui compte les branches et pas seulement les lignes (`branch = true`). Une étape de l'intégration continue tient à 100 % une liste courte de modules : ceux qui décident d'un accès, bornent une entrée, ferment une connexion à l'écriture ou tracent une action d'administration (`.github/workflows/ci.yml`).
 
 Les scripts à usage unique (`interfaces/cli/oneshot/`) sont hors du calcul.

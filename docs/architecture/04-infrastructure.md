@@ -1,6 +1,6 @@
 # Infrastructure — adaptateurs sortants
 
-*À jour le 2026-10-26.*
+*À jour le 2026-12-01.*
 
 `infrastructure/` implémente les [ports](03-application.md#ports) : SQL, journalisation. Seuls les composition roots et le pipeline l'importent.
 
@@ -25,4 +25,4 @@ Une unité de travail tient dans une transaction, que seul son appelant commite 
 
 Pour l'API, `db_conn` (`interfaces/api/deps.py`) ouvre la connexion de la requête, partagée par les repositories. Une requête d'écriture aboutie est commitée avant l'envoi de la réponse, avec ses événements d'audit ; une exception l'annule. Une requête de lecture s'ouvre en lecture seule.
 
-Les phases du pipeline qui traitent de grands ensembles commitent par lots, toutes les N opérations : un plantage perd seulement le dernier lot. À l'intérieur d'un lot, chaque item est isolé dans un savepoint : une erreur annule l'item fautif seul, sans emporter les autres.
+Les phases du pipeline qui traitent de grands ensembles commitent par lots : un plantage perd seulement le dernier lot.
