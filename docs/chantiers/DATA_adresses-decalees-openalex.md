@@ -86,7 +86,7 @@ Enregistrements sources de 4 à 200 auteurs :
 
 ### Phase 4 — Signalement à OpenAlex
 
-- [ ] Ticket sur openalex.org/contact : exemples, critère, méthode de correction.
+- [x] Ticket sur openalex.org/contact : exemples, critère, méthode de correction.
 
 ### Phase 5 — Documentation
 
