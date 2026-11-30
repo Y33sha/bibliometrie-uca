@@ -359,6 +359,11 @@ no-any-return = "error"
 # Toutes les fonctions sont annotées.
 unannotated-parameter = "error"
 unannotated-return = "error"
+# Avertissements de pyrefly rendus bloquants.
+deprecated = "error"
+redundant-cast = "error"
+unnecessary-type-conversion = "error"
+untyped-import = "error"
 
 # `explicit-any` désactivé module par module. Les trois premiers servent du JSON de forme libre : l'alias récursif `JsonValue` produirait un type TypeScript circulaire dans `schema.ts`. `facets` appelle une facette par son nom (`getattr`).
 [[tool.pyrefly.sub-config]]
