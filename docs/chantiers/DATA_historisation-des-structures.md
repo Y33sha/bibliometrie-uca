@@ -99,9 +99,9 @@ Le cadre de référence des structures de la recherche (septembre 2025) fonde le
 
 ### Phase 3 — Types et relations
 
-- [ ] Types des unités de la liste : UMR, UR, UAR, fédération, CIR
-- [ ] Rôle de chaque type : affiliation ou contexte (`is_affiliation`)
-- [ ] Reclassement des structures `autre` et `admin` concernées
+- [x] Types `plateforme`, `uar`, `federation`, `cir`, `institut`, `service`
+- [x] Rôle de chaque type : tous sont des affiliations, sauf `site` (`is_affiliation`)
+- [x] Reclassement : les deux UAR en `uar`, les instituts de l'université et d'un organisme en `institut`
 - [x] Types de laboratoire : `LABORATORY_CLUE_TYPES` pour le départage des personnes et la détection des attributions suspectes, `laboratory_types` pour l'import des paiements APC et le rapport des structures
 - [ ] Équipes et plateformes : sources, rattachement à leur laboratoire
 
