@@ -1,47 +1,62 @@
-# Vue d'ensemble
+# Sources
 
-*À jour le 2026-11-10.*
+*À jour le 2026-12-01.*
 
-Le système intègre 9 sources bibliographiques, des sources complémentaires et des imports manuels.
+Le pipeline moissonne neuf sources bibliographiques. Des sources complémentaires renseignent les DOI, les revues et l'open access. Des imports chargent les données de l'établissement. Le paquet de chaque source (`pipeline/ingestion/<source>/`) documente ses requêtes et la lecture de ses champs.
+
+Un [exemple de publication](02-exemple-de-publication.md) compare les métadonnées de cinq sources.
 
 ## Sources bibliographiques
 
-| Source | Type | Couverture | API | Identifiants d'accès |
-|--------|------|-----------|-----|-----|
-| [HAL](02-hal.md) | Archive ouverte | Publications déposées par les chercheurs | Solr (search) | aucun |
-| [OpenAlex](03-openalex.md) | Base bibliométrique ouverte | Vise l'exhaustivité sur le plan mondial | REST (works, sources, publishers) | clé API gratuite, ou adresse électronique de contact |
-| [Web of Science](04-wos.md) | Base bibliométrique commerciale | Publications indexées WoS | REST (Expanded API, quota annuel) | clé API sur demande (selon contrat établissement) |
-| [ScanR](05-scanr.md) | Portail du ministère de l'Enseignement supérieur et de la Recherche | Publications de l'écosystème français de la recherche | Elasticsearch (DataESR) | login et mot de passe sur demande, par le [formulaire de contact](https://scanr.enseignementsup-recherche.gouv.fr/about/contact) |
-| [OPS](13-ops.md) | API de l'Office européen des brevets | Brevets de tous les offices | REST (search, family) | clé et secret d'application, gratuits sur inscription |
-| [theses.fr](08-theses.md) | Portail officiel des thèses françaises | Thèses soutenues et en cours | REST | aucun |
-| [Crossref](06-crossref.md) | Agence d'enregistrement de DOI | Publications dotées d'un [DOI](../glossaire.md#doi) Crossref. Sert aussi à trouver l'éditeur d'un préfixe DOI. | REST (works, prefixes, members) | adresse électronique de contact |
-| [DataCite](07-datacite.md) | Agence d'enregistrement de DOI | Publications dotées d'un [DOI](../glossaire.md#doi) DataCite : jeux de données, logiciels, *preprints*, dépôts d'entrepôts (Zenodo, figshare, recherche-data-gouv…). Sert aussi à trouver l'entrepôt d'un préfixe DOI. | REST (dois, prefixes) | adresse électronique de contact |
-| [INSPIRE-HEP](12-inspire.md) | Base disciplinaire | Physique des hautes énergies, avec les institutions des auteurs | REST (literature) | aucun |
-
-Un [exemple de publication](11-exemple-de-publication.md) compare les métadonnées de cinq sources.
-
-### Modes d'interrogation
+| Source | Couverture | Accès |
+|---|---|---|
+| [HAL](https://api.archives-ouvertes.fr/docs) | Archive ouverte : publications déposées par les chercheurs | libre |
+| [theses.fr](https://theses.fr/api-doc/swagger-ui/index.html) | Portail [ABES](../glossaire.md#abes) des thèses françaises, soutenues et en préparation | libre |
+| [ScanR](https://scanr.enseignementsup-recherche.gouv.fr/docs/overview) | Portail du ministère de l'Enseignement supérieur et de la Recherche : publications de la recherche française | identifiant et mot de passe, gratuits sur demande par le [formulaire de contact](https://scanr.enseignementsup-recherche.gouv.fr/about/contact) |
+| [OpenAlex](https://developers.openalex.org/) | Base bibliométrique ouverte, mondiale | clé API gratuite, ou adresse électronique de contact |
+| [Web of Science](https://developer.clarivate.com/apis/wos) | Base bibliométrique commerciale | clé API sur demande, plusieurs jours de délai ; quota annuel fixé par le contrat de l'établissement |
+| [Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) | Agence d'enregistrement des DOI des éditeurs | adresse électronique de contact |
+| [DataCite](https://support.datacite.org/docs/api) | Agence d'enregistrement des DOI des données de la recherche : jeux de données, logiciels, preprints, dépôts d'entrepôts (Zenodo, recherche-data-gouv, NAKALA…) | adresse électronique de contact |
+| [INSPIRE-HEP](https://github.com/inspirehep/rest-api-doc) | Base de la physique des hautes énergies, tenue par le CERN, DESY, Fermilab, l'IHEP et SLAC | libre |
+| [OPS](https://www.epo.org/en/searching-for-patents/data/web-services/ops) | API de l'Office européen des brevets : brevets de tous les offices | clé et secret d'application, gratuits sur inscription ; quota hebdomadaire |
 
 | Source | Moissonnage par affiliation | Moissonnage par personne | Recherche par identifiant de document |
 |---|---|---|---|
 | HAL | collection HAL + année | ORCID, idHAL, IdRef | hal-id, NNT, DOI |
-| OpenAlex | institution (filtre `lineage`) + année | ORCID | DOI |
-| Web of Science | champ OG (Organization) + année | — | DOI |
-| ScanR | identifiant SIREN + année | ORCID, IdRef | DOI |
-| OPS | nom du déposant + année de priorité | — | numéro de publication ou de demande |
 | theses.fr | PPN d'établissement + année de soutenance | — | NNT |
+| ScanR | identifiant SIREN + année | ORCID, IdRef | hal-id, DOI |
+| OpenAlex | institution + année | ORCID | DOI |
+| Web of Science | champ Organization + année | — | DOI |
 | Crossref | — | ORCID | DOI |
 | DataCite | mot-clé d'affiliation + année | ORCID | DOI |
 | INSPIRE-HEP | numéro d'institution, à défaut nom d'affiliation + année | — | — |
+| OPS | nom du déposant + année de priorité | — | numéro de brevet |
 
 Le moissonnage par personne interroge les identifiants des personnes RH, confirmés ou authentifiés.
 
+## Particularités des sources
+
+- **HAL** donne, pour chaque auteur, des structures de son référentiel, sans texte d'affiliation.
+- **theses.fr** donne le rôle de chaque personne (auteur, direction, rapport, jury, présidence du jury) et son PPN IdRef, identifiant partagé avec d'autres sources. Les thèses récentes ont un DOI de l'ABES.
+- **ScanR** et **Web of Science** attribuent les ORCID des auteurs par un matching interne : le pipeline les écarte. Web of Science est interrogé seulement par un run qui le nomme (`--sources`), car son crédit d'API est limité.
+- **OpenAlex** rattache chaque auteur à une entité construite par algorithme, souvent fautive. Le pipeline lit le nom et l'ORCID donnés par la source amont d'OpenAlex. Les réponses paginées s'arrêtent à 100 auteurs par publication.
+- **Crossref** fait autorité, après theses.fr, sur les métadonnées de ses DOI. Ses affiliations sont rares : Crossref est interrogé par DOI et par ORCID, sans moissonnage par affiliation.
+- **DataCite** : un entrepôt comme Zenodo attribue un DOI à chaque version d'un dépôt, et un DOI concept à l'ensemble des versions. Les DOI d'un entrepôt sans affiliation renseignée, comme NAKALA, entrent par la recherche par DOI et le moissonnage par personne.
+- **INSPIRE-HEP** : ses équipes rattachent chaque auteur à ses institutions. Sa liste d'auteurs remplace celle d'OpenAlex pour le même document.
+- **OPS** : un enregistrement source est une famille de brevets, c'est-à-dire les demandes déposées dans plusieurs offices pour une même invention. Le nom d'un déposant s'écrit différemment d'un office à l'autre.
+
 ## Sources complémentaires
 
-| Source | Type | Couverture | API | Identifiants d'accès |
-|--------|------|-----------|-----|-----|
-| [Unpaywall](09-sources-supplementaires.md#unpaywall) | Base de statuts open access | Statut open access par DOI | REST (gratuit, 100k req/jour) | adresse électronique de contact |
-| [doi.org](09-sources-supplementaires.md#doiorg) | Résolveur des DOI | Agence d'enregistrement par préfixe, existence et URL de résolution par DOI | REST (gratuit) | |
-| [DOAJ](09-sources-supplementaires.md#doaj) | Annuaire des revues open access certifiées | Métadonnées qualifiées par revue (licence, APC, sujets…), rattachées aux revues par ISSN | dump CSV | adresse électronique de contact |
-| [Extraction RH](10-imports-manuels.md#extraction-rh) | Import manuel | Personnel de l'établissement (noms, départements, rôles) | Fichier CSV | |
-| [Données APC](10-imports-manuels.md#données-apc) | Import manuel | Paiements APC (montants, éditeurs) | Fichier CSV | |
+Leurs clients sont dans `pipeline/ingestion/complements/`.
+
+| Source | Apport | Accès |
+|---|---|---|
+| Unpaywall | Statut open access d'un DOI | adresse électronique de contact ; 100 000 requêtes par jour |
+| doi.org | Agence d'enregistrement d'un préfixe DOI ; existence et URL de résolution d'un DOI, seule source de cette URL hors Crossref et DataCite | libre |
+| Sudoc | Titres des revues et liens entre ISSN : titre précédent, titre suivant, supplément | libre, licence Etalab |
+| ISSN International Centre | ISSN-L de chaque ISSN, sans les ISSN annulés | table publique |
+| DOAJ | Conditions de publication des revues en open access : frais, licence, droits d'auteur | dump public |
+
+## Imports
+
+Les scripts de `interfaces/cli/imports/` chargent l'export RH, les frais de publication, les ORCID authentifiés, le dump ROR, le DOAJ et les exports de Web of Science. Chaque script documente le format qu'il lit.

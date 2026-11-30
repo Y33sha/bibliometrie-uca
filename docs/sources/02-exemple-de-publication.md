@@ -2,8 +2,6 @@
 
 Titre : *Mixed data k-Anonymization by Consistent Maximal Association and Microaggregation*. DOI : [10.1145/3746252.3761293](https://doi.org/10.1145/3746252.3761293).
 
-Les tableaux montrent cette publication. Les proportions portent sur les 72 396 publications du périmètre présentes dans au moins deux sources, au 2026-10-30.
-
 ## Publication
 
 | Source | Titre |
@@ -14,7 +12,7 @@ Les tableaux montrent cette publication. Les proportions portent sur les 72 396 
 | OpenAlex | `Mixed data k -Anonymization by Consistent Maximal Association and Microaggregation` |
 | Web of Science | `Mixed data k-Anonymization by Consistent Maximal Association and Microaggregation` |
 
-Les sources donnent le même titre normalisé dans 88,5 % des cas. Ici, l'éditeur a mis le *k* en italique. Crossref transmet la balise. HAL, OpenAlex et ScanR retirent la balise mais gardent l'espace devant le tiret. Web of Science donne la seule chaîne propre.
+L'éditeur a mis le *k* en italique. Crossref transmet la balise. HAL, OpenAlex et ScanR retirent la balise mais gardent l'espace devant le tiret. Web of Science donne la seule chaîne propre.
 
 | Source | Année | Type | Langue | DOI | Résumé |
 |---|---|---|---|---|---|
@@ -24,9 +22,9 @@ Les sources donnent le même titre normalisé dans 88,5 % des cas. Ici, l'édite
 | ScanR | 2025 | `conference_paper` | absente | présent | absent |
 | Web of Science | 2025 | `conference_paper` | `English` | présent | 1 084 caractères |
 
-**Année.** Les sources s'accordent dans 89,4 % des cas. Quand elles diffèrent, l'écart est d'une seule année quatre fois sur cinq. Les deux dates en cause sont la mise en ligne et la parution.
+**Année.** Les sources diffèrent parfois d'une année : l'une retient la mise en ligne, l'autre la parution.
 
-**Type de document.** Les sources s'accordent dans 83,2 % des cas, le plus faible taux. Chaque source a sa nomenclature — `proceedings-article` pour Crossref, `COMM` pour HAL, `conference-paper` pour OpenAlex, `proceedings` pour ScanR, `Proceedings Paper` pour Web of Science. On les ramène à un vocabulaire commun, ici `conference_paper`.
+**Type de document.** Chaque source a sa nomenclature : `proceedings-article` pour Crossref, `COMM` pour HAL, `conference-paper` pour OpenAlex, `proceedings` pour ScanR, `Proceedings Paper` pour Web of Science. On les ramène à un vocabulaire commun, ici `conference_paper`.
 
 **Langue.** Ici, trois sources sur cinq la renseignent, dans deux formats.
 
@@ -74,11 +72,9 @@ Chaque source procède différemment. HAL donne les domaines choisis par le dép
 | ScanR | `Julien Ah-Pine` | IdRef `139791140`, ORCID `0000-0001-6898-3961` | IdRef `253123445`, ORCID `0000-0002-4302-1878` |
 | Web of Science | `Ah-Pine, Julien` | aucun | aucun |
 
-Web of Science donne toujours la forme « Nom, Prénom ». On rattache chaque contribution à une personne d'après ces noms et identifiants ([phase `persons`](../pipeline/05-personnes.md)).
+Web of Science donne toujours la forme « Nom, Prénom ». On rattache chaque contribution à une personne d'après ces noms et identifiants ([personnes](../pipeline/05-personnes.md)).
 
 Les sources attribuent deux identifiants ORCID différents au deuxième auteur.
-
-Part des contributions sources pourvues d'au moins un identifiant : theses.fr 94,7 %, ScanR 47,5 %, Crossref 36,4 %, DataCite 24,6 %, OpenAlex 19,8 %, Web of Science 11,2 %, HAL 6,1 %. Le décompte porte sur toutes les contributions sources, co-auteurs extérieurs compris : les publications à plusieurs centaines d'auteurs pèsent fortement.
 
 ## Adresses et structures
 
