@@ -49,7 +49,7 @@ def _suspects(conn):
 
 
 def _isolated_cluster(conn, mode="idref"):
-    """Sème une personne à fiche RH : trois publications ancrées dans une revue, trois autres dans une autre revue, rattachées par `mode`. Renvoie (personne, [(publication, contribution)] du cluster isolé)."""
+    """Sème une personne à fiche RH : trois publications au rattachement sûr dans une revue, trois autres dans une autre revue, rattachées par `mode`. Renvoie (personne, [(publication, contribution)] du cluster isolé)."""
     person = insert_person(conn, "Morel", first_name="Laurent")
     insert_hr_record(conn, person)
     own_serial = insert_serial(conn, "Biologie cellulaire")
@@ -90,7 +90,7 @@ def test_un_orcid_donne_par_hal_seulement_est_signalable(sa_sync_conn):
     assert _suspects(sa_sync_conn) == [(c, person, "cluster", 1) for _, c in isolated]
 
 
-def test_un_orcid_donne_aussi_par_une_autre_source_ancre_la_publication(sa_sync_conn):
+def test_un_orcid_donne_aussi_par_une_autre_source_est_un_rattachement_sur(sa_sync_conn):
     person, isolated = _isolated_cluster(sa_sync_conn, mode="orcid")
     _orcid_given_by(sa_sync_conn, person, isolated, ["hal", "openalex"])
 

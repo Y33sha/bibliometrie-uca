@@ -21,7 +21,7 @@ from tests.integration.helpers.config import set_config
 
 
 class TestGetYears:
-    def test_uses_config_anchor_when_no_argument(self, sa_sync_conn):
+    def test_uses_config_start_year_when_no_argument(self, sa_sync_conn):
         set_config(sa_sync_conn, "pipeline_start_year_full", 2017)
         current = today().year
         assert get_years(sa_sync_conn) == list(range(2017, current + 1))

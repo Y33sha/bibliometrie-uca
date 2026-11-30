@@ -89,8 +89,8 @@ def _close_words(u: str, v: str) -> bool:
     )
 
 
-def _word_score(x: list[str], y: list[str], *, exact_anchor: bool) -> float:
-    """Renvoie la part des mots du nom le plus court retrouvés dans l'autre : mot identique, puis mot proche, puis initiale face à la première lettre d'un mot. Renvoie 0 sans mot complet commun, ou sans mot identique si `exact_anchor`."""
+def _word_score(x: list[str], y: list[str], *, identical_word_required: bool) -> float:
+    """Renvoie la part des mots du nom le plus court retrouvés dans l'autre : mot identique, puis mot proche, puis initiale face à la première lettre d'un mot. Renvoie 0 sans mot complet commun, ou sans mot identique si `identical_word_required`."""
     a, b = _merge_glued(x, y), _merge_glued(y, x)
     if len(a) > len(b):
         a, b = b, a
@@ -106,7 +106,7 @@ def _word_score(x: list[str], y: list[str], *, exact_anchor: bool) -> float:
                 rest_b.remove(v)
 
     match(lambda u, v: u == v and len(u) > 1)
-    if exact_anchor and len(rest_a) == len(a):
+    if identical_word_required and len(rest_a) == len(a):
         return 0.0
     match(_close_words)
     if len(rest_a) == len(a):
@@ -145,4 +145,4 @@ def name_similarity(
         return 1.0, tie_break
     if not unordered and x and y and tie_break > _SORTED_WORDS_THRESHOLD:
         return 1.0, tie_break
-    return _word_score(x, y, exact_anchor=unordered), tie_break
+    return _word_score(x, y, identical_word_required=unordered), tie_break

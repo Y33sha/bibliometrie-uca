@@ -2,7 +2,7 @@
 
 Deux détections :
 
-- cluster isolé : le graphe des publications d'une personne relie deux publications par la somme des poids de leurs indices partagés. Une partition découpe le graphe en clusters. Un cluster hors du cluster principal, sans contribution ancrée et peu relié au reste du graphe, est signalé (`signaled_clusters`) ;
+- cluster isolé : le graphe des publications d'une personne relie deux publications par la somme des poids de leurs indices partagés. Une partition découpe le graphe en clusters. Un cluster hors du cluster principal, sans rattachement sûr et peu relié au reste du graphe, est signalé (`signaled_clusters`) ;
 - ressemblance avec les publications rejetées : la cascade de départage désigne le profil des publications rejetées pour la personne plutôt que son propre profil (`resembles_rejected`).
 """
 
@@ -53,10 +53,10 @@ CLUE_HAL_STRUCTURE_TYPES: frozenset[str] = frozenset(
 )
 """Types des structures HAL de la famille `HAL_STRUCTURE`. Les établissements sont communs à trop de publications."""
 
-ANCHOR_MODES: frozenset[ContributionMatchReason] = frozenset(
+SURE_MATCH_MODES: frozenset[ContributionMatchReason] = frozenset(
     {ContributionMatchReason.ORCID, ContributionMatchReason.MANUAL}
 )
-"""Modes de rattachement d'une contribution ancrée : la publication est sûrement de la personne."""
+"""Modes de rattachement sûr : la publication est sûrement de la personne."""
 
 SIGNALABLE_IDENTIFIER_MODES: frozenset[ContributionMatchReason] = frozenset(
     {ContributionMatchReason.IDREF, ContributionMatchReason.HAL_PERSON_ID}
@@ -87,9 +87,9 @@ class PublicationClues:
         return self.mode == ContributionMatchReason.ORCID and self.orcid_from_hal_only
 
     @property
-    def anchored(self) -> bool:
-        """Vrai pour un rattachement par `ANCHOR_MODES`, hors ORCID donné par HAL seulement."""
-        return self.mode in ANCHOR_MODES and not self._hal_orcid
+    def surely_matched(self) -> bool:
+        """Vrai pour un rattachement par `SURE_MATCH_MODES`, hors ORCID donné par HAL seulement."""
+        return self.mode in SURE_MATCH_MODES and not self._hal_orcid
 
     @property
     def signalable(self) -> bool:
@@ -179,7 +179,7 @@ def signaled_clusters(
 ) -> list[list[int]]:
     """Renvoie les clusters signalés des publications d'une personne, par identifiant de contribution.
 
-    Le cluster principal réunit le plus de contributions ancrées, puis le plus de publications. Un autre cluster est signalé s'il est sans contribution ancrée, avec une conductance d'au plus `MAX_CONDUCTANCE`, et au moins `MIN_CLUSTER_SIZE` publications signalables (`PublicationClues.signalable`). Seules ses publications signalables sont renvoyées.
+    Le cluster principal réunit le plus de rattachements sûrs, puis le plus de publications. Un autre cluster est signalé s'il est sans rattachement sûr, avec une conductance d'au plus `MAX_CONDUCTANCE`, et au moins `MIN_CLUSTER_SIZE` publications signalables (`PublicationClues.signalable`). Seules ses publications signalables sont renvoyées.
     """
     if len(publications) < MIN_PUBLICATIONS:
         return []
@@ -192,14 +192,14 @@ def signaled_clusters(
         clusters[k].append(i)
     main = max(
         range(len(clusters)),
-        key=lambda k: (sum(publications[i].anchored for i in clusters[k]), len(clusters[k])),
+        key=lambda k: (sum(publications[i].surely_matched for i in clusters[k]), len(clusters[k])),
     )
     conductance = _conductances(membership, weights, len(clusters))
     signaled = []
     for k, members in enumerate(clusters):
         if (
             k == main
-            or any(publications[i].anchored for i in members)
+            or any(publications[i].surely_matched for i in members)
             or conductance[k] > MAX_CONDUCTANCE
         ):
             continue

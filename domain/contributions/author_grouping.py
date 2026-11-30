@@ -203,20 +203,20 @@ class _SourceRecordLinks:
 
     def gaps(self) -> list[tuple[list[SourceContribution], list[Contribution]]]:
         """Renvoie le contenu sans lien de chaque trou présent des deux côtés : contributions sources dans l'ordre de la liste, contributions dans leur ordre. Le trou d'un élément est le nombre de liens qui le précèdent dans sa liste."""
-        anchor_positions = sorted(
+        linked_positions = sorted(
             s.position
             for s in self.record_contributions
             if s.id in self.links and s.position is not None
         )
-        anchor_ranks = sorted(self.rank[g] for g in self.taken if g in self.ranked)
+        linked_ranks = sorted(self.rank[g] for g in self.taken if g in self.ranked)
         by_gap_s: dict[int, list[SourceContribution]] = defaultdict(list)
         for s in self.record_contributions:
             if s.id not in self.links and s.position is not None:
-                by_gap_s[bisect_left(anchor_positions, s.position)].append(s)
+                by_gap_s[bisect_left(linked_positions, s.position)].append(s)
         by_gap_g: dict[int, list[Contribution]] = defaultdict(list)
         for g in self.contributions:
             if g not in self.taken and g in self.ranked:
-                by_gap_g[bisect_left(anchor_ranks, self.rank[g])].append(g)
+                by_gap_g[bisect_left(linked_ranks, self.rank[g])].append(g)
         return [(ss, by_gap_g[k]) for k, ss in by_gap_s.items() if k in by_gap_g]
 
     def same_size_gaps(self) -> None:
