@@ -14,7 +14,6 @@ Proposition soumise à arbitrage. Les notions et les noms suivent le cadre de r�
 | Colonne | Contenu |
 |---|---|
 | `start_date`, `end_date` | Validité de la structure. Une date absente est une borne ouverte. |
-| `label` | Label national : `UMR 6296`, `UR 4281`, `FR 3490`, `FRE 2014` |
 | `structure_type` | Typologie locale, ci-dessous |
 
 L'état se déduit des dates : projet avant `start_date`, fermée après `end_date`, active sinon. L'état « en fermeture » du cadre RNeST sert aux actes administratifs ; aucune lecture n'en a l'usage.
@@ -24,7 +23,8 @@ Typologie et correspondance avec le cadre RNeST :
 | `structure_type` | Exemples | Objet RNeST | Mission RNeST |
 |---|---|---|---|
 | `universite`, `ecole`, `chu`, `onr` | Établissements, organismes | Établissement | |
-| `labo` | UMR, UR, FRE : distingués par `label` | Entité | Recherche |
+| `umr` | Unité mixte de recherche | Entité | Recherche |
+| `ur` | Unité de recherche | Entité | Recherche |
 | `uar` | Unité d'appui et de recherche | Entité | Recherche et services scientifiques, à confirmer |
 | `federation` | Fédération de recherche | Entité | Recherche, à confirmer |
 | `cir` | Centre international de recherche | À confirmer | |
@@ -34,7 +34,7 @@ Typologie et correspondance avec le cadre RNeST :
 | `service` | Bibliothèque, direction | Entité | Services administratifs |
 | `site` | Commune, campus | Hors du cadre | |
 
-`institut` et `service` remplacent `admin`.
+`umr` et `ur` remplacent `labo`, `institut` et `service` remplacent `admin`. La clé de configuration `laboratory_types` désigne les types lus comme laboratoires. Le départage des personnes, la détection des attributions suspectes, l'import des paiements APC et le rapport des structures lisent tous cette clé.
 
 ## Relations
 
@@ -116,7 +116,7 @@ Chaque structure d'une filiation a ses propres identifiants : ROR, RNSR, collect
 
 ## Points à arbitrer
 
-1. **Typologie.** `labo` et `label`, ou un type par label (`umr`, `ur`) ? Proposition : `labo` et `label`. Les labels nationaux varient (FRE, UPR, UMI) ; `laboratory_types` et le départage gardent un seul type.
+1. **Laboratoires.** Types de `laboratory_types` : `umr` et `ur`, avec `uar`, `federation`, `cir` ?
 2. **États.** Dates seules, ou état stocké avec « en fermeture » ? Proposition : dates seules.
 3. **Lecture d'une héritière.** Seules ses publications par défaut, prédécesseurs en option ? Proposition : oui.
 4. **Laboratoire devenu équipe.** Intégration au sens du cadre RNeST : laboratoire fermé, héritière le laboratoire d'accueil. Ou succession vers une structure `equipe` intégrée au laboratoire d'accueil, héritière des publications signées de l'ancien nom. Proposition : succession vers une équipe si les équipes entrent dans le modèle, intégration sinon.
