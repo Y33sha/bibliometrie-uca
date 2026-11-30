@@ -27,7 +27,12 @@
 	import StructureDrawer from '#lib/components/structures/StructureDrawer.svelte';
 	import StructureFormModal from '#lib/components/structures/StructureFormModal.svelte';
 	import StructureTypeTag from '#lib/components/structures/StructureTypeTag.svelte';
-	import { ROR_FORMAT_ERROR, buildApiIds, normalizeRorId } from '#lib/components/structures/types.js';
+	import {
+		ROR_FORMAT_ERROR,
+		emptyStructureForm,
+		structureFormBody,
+		type StructureFormState,
+	} from '#lib/components/structures/types.js';
 
 	import type { components } from '#lib/api/schema.js';
 	import type { PageData } from './$types';
@@ -68,47 +73,26 @@
 
 	// Création d'une structure (session admin)
 	let createModalOpen = $state(false);
-	let mCode = $state('');
-	let mName = $state('');
-	let mAcronym = $state('');
-	let mType = $state('labo');
-	let mRor = $state('');
-	let mHal = $state('');
-	let mApiIds: Record<string, string> = $state({});
+	let createForm: StructureFormState = $state(emptyStructureForm());
 
 	function openCreateModal() {
-		mCode = '';
-		mName = '';
-		mAcronym = '';
-		mType = 'labo';
-		mRor = '';
-		mHal = '';
-		mApiIds = {};
+		createForm = emptyStructureForm();
 		createModalOpen = true;
 	}
 
 	async function submitCreate() {
-		const ror = normalizeRorId(mRor);
-		if (ror === null) {
+		const body = structureFormBody(createForm);
+		if (body === null) {
 			toast(ROR_FORMAT_ERROR, 'error');
 			return;
 		}
-		mRor = ror;
-		const data: Record<string, any> = {
-			code: mCode.trim(),
-			name: mName.trim(),
-			acronym: mAcronym.trim() || null,
-			type: mType,
-			ror_id: mRor.trim() || null,
-			hal_collection: mHal.trim() || null,
-			api_ids: buildApiIds(mApiIds),
-		};
-		if (!data.code || !data.name) {
+		const code = createForm.code.trim();
+		if (!code || !body.name) {
 			toast('Code et nom requis', 'error');
 			return;
 		}
 		try {
-			const created = (await structuresApi.create(data)) as { id: number };
+			const created = (await structuresApi.create({ code, ...body })) as { id: number };
 			createModalOpen = false;
 			list.listing.load();
 			drawer.open(created.id);
@@ -202,13 +186,7 @@
 {#if createModalOpen}
 	<StructureFormModal
 		editMode={false}
-		bind:code={mCode}
-		bind:name={mName}
-		bind:acronym={mAcronym}
-		bind:type={mType}
-		bind:ror={mRor}
-		bind:hal={mHal}
-		bind:apiIds={mApiIds}
+		bind:form={createForm}
 		onclose={() => (createModalOpen = false)}
 		onsubmit={submitCreate}
 	/>

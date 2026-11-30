@@ -1,18 +1,26 @@
-"""Tests de caractérisation du service des structures : création, mise à jour et suppression des structures, de leurs tutelles et de leurs formes de nom."""
+"""Tests de caractérisation du service des structures : création, mise à jour et suppression des structures, de leurs relations, de leurs filiations et de leurs formes de nom."""
+
+from datetime import date
 
 import pytest
 from sqlalchemy import text
 
 from application.ports.repositories.structure_repository import (
+    FiliationCreate,
     NameFormCreate,
     NameFormUpdate,
+    RelationCreate,
+    RelationUpdate,
     StructureCreate,
     StructureUpdate,
 )
-from domain.errors import NotFoundError, ValidationError
+from domain.errors import ConflictError, NotFoundError, ValidationError
+from domain.structures.filiations import FiliationType
+from domain.structures.relations import StructureRelationType
 from domain.structures.structure import StructureType
 from infrastructure.read_models.structures.models import StructureOut
 from interfaces.api.deps import structure_service
+from tests.integration.helpers.structures import insert_perimeter
 
 
 def _create_structure(*, service, structure_type, **fields):
@@ -228,65 +236,224 @@ class TestDeleteStructure:
 # ── structure_relations ─────────────────────────────────────────
 
 
-class TestCreateTutelle:
-    def test_creates(self, sa_sync_conn, service):
-        """Une tutelle créée par le service est une relation de tutelle principale."""
+def _relation(service, parent, child, **fields):
+    return service.create_relation(
+        RelationCreate(parent_id=parent["id"], child_id=child["id"], **fields)
+    )
+
+
+class TestCreateRelation:
+    def test_creates_a_principal_supervisor_by_default(self, sa_sync_conn, service):
         parent = _create_structure(
             code="P", name="Parent", structure_type="universite", service=service
         )
         child = _create_structure(code="C", name="Child", structure_type="labo", service=service)
-        rel = service.create_tutelle(parent_id=parent["id"], child_id=child["id"])
-        assert rel is not None
+        rel = _relation(service, parent, child)
         assert rel["parent_id"] == parent["id"]
         assert rel["child_id"] == child["id"]
         assert rel["relation_type"] == "principal_supervisor"
+        assert rel["start_date"] is rel["end_date"] is None
 
-    def test_returns_none_on_conflict(self, sa_sync_conn, service):
-        """Créer une relation déjà présente renvoie `None`."""
+    def test_creates_a_dated_relation(self, sa_sync_conn, service):
         parent = _create_structure(code="P", name="P", structure_type="universite", service=service)
         child = _create_structure(code="C", name="C", structure_type="labo", service=service)
-        service.create_tutelle(parent_id=parent["id"], child_id=child["id"])
-        again = service.create_tutelle(parent_id=parent["id"], child_id=child["id"])
-        assert again is None
+        rel = _relation(
+            service,
+            parent,
+            child,
+            relation_type=StructureRelationType.ASSOCIATE_SUPERVISOR,
+            start_date=date(2027, 1, 1),
+        )
+        assert (rel["relation_type"], rel["start_date"]) == (
+            "associate_supervisor",
+            date(2027, 1, 1),
+        )
+
+    def test_conflict_on_existing_relation(self, sa_sync_conn, service):
+        parent = _create_structure(code="P", name="P", structure_type="universite", service=service)
+        child = _create_structure(code="C", name="C", structure_type="labo", service=service)
+        _relation(service, parent, child)
+        with pytest.raises(ConflictError):
+            _relation(service, parent, child)
+
+    def test_rejects_an_inverted_period(self, sa_sync_conn, service):
+        parent = _create_structure(code="P", name="P", structure_type="universite", service=service)
+        child = _create_structure(code="C", name="C", structure_type="labo", service=service)
+        with pytest.raises(ValidationError, match="postérieur"):
+            _relation(
+                service, parent, child, start_date=date(2027, 1, 1), end_date=date(2026, 1, 1)
+            )
 
     def test_rejects_self_reference(self, sa_sync_conn, service):
         s = _create_structure(code="S", name="S", structure_type="universite", service=service)
         with pytest.raises(ValidationError, match="Auto-référence"):
-            service.create_tutelle(parent_id=s["id"], child_id=s["id"])
+            _relation(service, s, s)
 
     def test_rejects_cycle(self, sa_sync_conn, service):
         """A → B existe : créer B → A lève une erreur de cycle."""
         a = _create_structure(code="A", name="A", structure_type="universite", service=service)
         b = _create_structure(code="B", name="B", structure_type="labo", service=service)
-        service.create_tutelle(parent_id=a["id"], child_id=b["id"])
+        _relation(service, a, b)
         with pytest.raises(ValidationError, match="Cycle"):
-            service.create_tutelle(parent_id=b["id"], child_id=a["id"])
+            _relation(service, b, a)
 
     def test_rejects_indirect_cycle(self, sa_sync_conn, service):
         """A → B → C existe : créer C → A lève une erreur de cycle."""
         a = _create_structure(code="A", name="A", structure_type="universite", service=service)
         b = _create_structure(code="B", name="B", structure_type="labo", service=service)
         c = _create_structure(code="C", name="C", structure_type="equipe", service=service)
-        service.create_tutelle(parent_id=a["id"], child_id=b["id"])
-        service.create_tutelle(parent_id=b["id"], child_id=c["id"])
+        _relation(service, a, b)
+        _relation(service, b, c)
         with pytest.raises(ValidationError, match="Cycle"):
-            service.create_tutelle(parent_id=c["id"], child_id=a["id"])
+            _relation(service, c, a)
 
 
-class TestDeleteTutelle:
+class TestUpdateRelation:
+    def test_updates_type_and_dates(self, sa_sync_conn, service):
+        parent = _create_structure(code="P", name="P", structure_type="universite", service=service)
+        child = _create_structure(code="C", name="C", structure_type="labo", service=service)
+        rel = _relation(service, parent, child, start_date=date(2020, 1, 1))
+        updated = service.update_relation(
+            rel["id"],
+            RelationUpdate(relation_type=StructureRelationType.PARTICIPANT, start_date=None),
+        )
+        assert (updated["relation_type"], updated["start_date"]) == ("participant", None)
+
+    def test_rejects_an_end_before_the_start_in_place(self, sa_sync_conn, service):
+        parent = _create_structure(code="P", name="P", structure_type="universite", service=service)
+        child = _create_structure(code="C", name="C", structure_type="labo", service=service)
+        rel = _relation(service, parent, child, start_date=date(2027, 1, 1))
+        with pytest.raises(ValidationError, match="postérieur"):
+            service.update_relation(rel["id"], RelationUpdate(end_date=date(2026, 12, 31)))
+
     def test_raises_not_found(self, sa_sync_conn, service):
         with pytest.raises(NotFoundError):
-            service.delete_tutelle(999999)
+            service.update_relation(999999, RelationUpdate(end_date=date(2026, 12, 31)))
+
+
+class TestDeleteRelation:
+    def test_raises_not_found(self, sa_sync_conn, service):
+        with pytest.raises(NotFoundError):
+            service.delete_relation(999999)
 
     def test_deletes_existing(self, sa_sync_conn, service):
         parent = _create_structure(code="P", name="P", structure_type="universite", service=service)
         child = _create_structure(code="C", name="C", structure_type="labo", service=service)
-        rel = service.create_tutelle(parent_id=parent["id"], child_id=child["id"])
-        service.delete_tutelle(rel["id"])
+        rel = _relation(service, parent, child)
+        service.delete_relation(rel["id"])
         result = sa_sync_conn.execute(
             text("SELECT id FROM structure_relations WHERE id = :id"), {"id": rel["id"]}
         )
         assert result.first() is None
+
+
+# ── structure_filiations ────────────────────────────────────────
+
+
+class TestCreateFiliation:
+    def test_merger_closes_the_origin_and_opens_the_successor(self, sa_sync_conn, service):
+        old = _create_structure(code="OLD", name="OLD", structure_type="labo", service=service)
+        new = _create_structure(code="NEW", name="NEW", structure_type="labo", service=service)
+        service.create_filiation(
+            FiliationCreate(
+                origin_id=old["id"], successor_id=new["id"], effective_date=date(2027, 1, 1)
+            )
+        )
+        validity = {
+            r.code: (r.start_date, r.end_date)
+            for r in sa_sync_conn.execute(
+                text(
+                    "SELECT code, start_date, end_date FROM structures WHERE code IN ('OLD', 'NEW')"
+                )
+            )
+        }
+        assert validity == {"OLD": (None, date(2026, 12, 31)), "NEW": (date(2027, 1, 1), None)}
+
+    def test_integration_keeps_the_successor_open(self, sa_sync_conn, service):
+        team = _create_structure(code="T", name="T", structure_type="labo", service=service)
+        host = _create_structure(
+            code="H", name="H", structure_type="labo", start_date=date(2010, 1, 1), service=service
+        )
+        service.create_filiation(
+            FiliationCreate(
+                origin_id=team["id"],
+                successor_id=host["id"],
+                filiation_type=FiliationType.INTEGRATION,
+                effective_date=date(2027, 1, 1),
+            )
+        )
+        start = sa_sync_conn.execute(
+            text("SELECT start_date FROM structures WHERE id = :id"), {"id": host["id"]}
+        ).scalar_one()
+        assert start == date(2010, 1, 1)
+
+    def test_rejects_a_different_closing_date_in_place(self, sa_sync_conn, service):
+        old = _create_structure(
+            code="OLD",
+            name="OLD",
+            structure_type="labo",
+            end_date=date(2025, 6, 30),
+            service=service,
+        )
+        new = _create_structure(code="NEW", name="NEW", structure_type="labo", service=service)
+        with pytest.raises(ValidationError, match="fermée le 2025-06-30"):
+            service.create_filiation(
+                FiliationCreate(
+                    origin_id=old["id"], successor_id=new["id"], effective_date=date(2027, 1, 1)
+                )
+            )
+
+    def test_conflict_on_existing_filiation(self, sa_sync_conn, service):
+        old = _create_structure(code="OLD", name="OLD", structure_type="labo", service=service)
+        new = _create_structure(code="NEW", name="NEW", structure_type="labo", service=service)
+        create = FiliationCreate(
+            origin_id=old["id"], successor_id=new["id"], effective_date=date(2027, 1, 1)
+        )
+        service.create_filiation(create)
+        with pytest.raises(ConflictError):
+            service.create_filiation(create)
+
+
+class TestDeleteFiliation:
+    def test_keeps_the_dates(self, sa_sync_conn, service):
+        old = _create_structure(code="OLD", name="OLD", structure_type="labo", service=service)
+        new = _create_structure(code="NEW", name="NEW", structure_type="labo", service=service)
+        filiation = service.create_filiation(
+            FiliationCreate(
+                origin_id=old["id"], successor_id=new["id"], effective_date=date(2027, 1, 1)
+            )
+        )
+        service.delete_filiation(filiation["id"])
+        end = sa_sync_conn.execute(
+            text("SELECT end_date FROM structures WHERE id = :id"), {"id": old["id"]}
+        ).scalar_one()
+        assert end == date(2026, 12, 31)
+
+    def test_raises_not_found(self, sa_sync_conn, service):
+        with pytest.raises(NotFoundError):
+            service.delete_filiation(999999)
+
+
+class TestStructureValidity:
+    def test_rejects_an_inverted_period(self, sa_sync_conn, service):
+        s = _create_structure(
+            code="S", name="S", structure_type="labo", start_date=date(2027, 1, 1), service=service
+        )
+        with pytest.raises(ValidationError, match="postérieur"):
+            service.update_structure(s["id"], StructureUpdate(end_date=date(2026, 12, 31)))
+
+    def test_closing_updates_the_perimeter(self, sa_sync_conn, service):
+        """Une date de fin borne l'intervalle de la structure dans le périmètre."""
+        root = _create_structure(code="R", name="R", structure_type="universite", service=service)
+        lab = _create_structure(code="L", name="L", structure_type="labo", service=service)
+        _relation(service, root, lab)
+        insert_perimeter(sa_sync_conn, "ps_validity", root_structure_ids=[root["id"]])
+        service.update_structure(lab["id"], StructureUpdate(end_date=date(2026, 12, 31)))
+        validity = sa_sync_conn.execute(
+            text("SELECT upper(validity) FROM perimeter_structures WHERE structure_id = :id"),
+            {"id": lab["id"]},
+        ).scalar_one()
+        assert validity == date(2027, 1, 1)
 
 
 # ── structure_name_forms ──────────────────────────────────────────

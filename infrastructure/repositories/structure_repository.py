@@ -1,5 +1,6 @@
-"""Repository PostgreSQL des structures, de leurs relations et de leurs formes de nom."""
+"""Repository PostgreSQL des structures, de leurs relations, de leurs filiations et de leurs formes de nom."""
 
+from datetime import date
 from typing import cast
 
 from pydantic import ValidationError as PydanticValidationError
@@ -8,23 +9,45 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from application.ports.repositories.structure_repository import (
     StructureColumns,
+    StructureFiliationRow,
     StructureNameFormDeletedRow,
     StructureNameFormRow,
     StructureNameFormUpdateFields,
-    StructureRelationDeletedRow,
+    StructureRelationColumns,
     StructureRelationRow,
     StructureRepository,
     StructureRow,
+    StructureValidity,
 )
 from domain.errors import NotFoundError, ValidationError
-from domain.structures.relations import StructureRelationType
+from domain.structures.filiations import FiliationType
 from domain.types import JsonValue
 from infrastructure.db.tables import (
+    structure_filiations,
     structure_name_forms,
     structure_relations,
     structures,
 )
 from infrastructure.jsonb_models.structure import StructureApiIds
+
+_RELATION_COLUMNS = (
+    structure_relations.c.id,
+    structure_relations.c.parent_id,
+    structure_relations.c.child_id,
+    sql_cast(structure_relations.c.relation_type, Text).label("relation_type"),
+    structure_relations.c.start_date,
+    structure_relations.c.end_date,
+)
+"""Colonnes de `structure_relations` renvoyées par l'insertion, la mise à jour et la suppression (`StructureRelationRow`)."""
+
+_FILIATION_COLUMNS = (
+    structure_filiations.c.id,
+    structure_filiations.c.origin_id,
+    structure_filiations.c.successor_id,
+    sql_cast(structure_filiations.c.filiation_type, Text).label("filiation_type"),
+    structure_filiations.c.effective_date,
+)
+"""Colonnes de `structure_filiations` renvoyées par l'insertion et la suppression (`StructureFiliationRow`)."""
 
 _NAME_FORM_COLUMNS = (
     structure_name_forms.c.id,
@@ -48,6 +71,8 @@ _STRUCTURE_COLUMNS = (
     structures.c.rnsr_ids,
     structures.c.hal_collection,
     structures.c.api_ids,
+    structures.c.start_date,
+    structures.c.end_date,
 )
 """Colonnes de `structures` renvoyées par l'insertion et la mise à jour (`StructureRow`)."""
 
@@ -138,6 +163,14 @@ class PgStructureRepository(StructureRepository):
         self._conn.execute(delete(structures).where(structures.c.id == structure_id))
         return cast(dict[str, JsonValue], snapshot)
 
+    def get_validity(self, structure_id: int) -> StructureValidity | None:
+        row = self._conn.execute(
+            select(structures.c.start_date, structures.c.end_date).where(
+                structures.c.id == structure_id
+            )
+        ).first()
+        return cast(StructureValidity, dict(row._mapping)) if row else None
+
     # ── structure_relations ───────────────────────────────────────
 
     def get_ancestor_ids(self, structure_id: int) -> frozenset[int]:
@@ -162,36 +195,76 @@ class PgStructureRepository(StructureRepository):
         *,
         parent_id: int,
         child_id: int,
-        relation_type: StructureRelationType,
+        columns: StructureRelationColumns,
     ) -> StructureRelationRow | None:
         stmt = (
             pg_insert(structure_relations)
-            .values(parent_id=parent_id, child_id=child_id, relation_type=relation_type)
+            .values(parent_id=parent_id, child_id=child_id, **columns)
             .on_conflict_do_nothing(constraint="structure_relations_key")
-            .returning(
-                structure_relations.c.id,
-                structure_relations.c.parent_id,
-                structure_relations.c.child_id,
-                sql_cast(structure_relations.c.relation_type, Text).label("relation_type"),
-            )
+            .returning(*_RELATION_COLUMNS)
         )
-        result = self._conn.execute(stmt)
-        row = result.first()
+        row = self._conn.execute(stmt).first()
         return cast(StructureRelationRow, dict(row._mapping)) if row else None
 
-    def delete_relation(self, relation_id: int) -> StructureRelationDeletedRow | None:
+    def find_relation(self, relation_id: int) -> StructureRelationRow | None:
+        row = self._conn.execute(
+            select(*_RELATION_COLUMNS).where(structure_relations.c.id == relation_id)
+        ).first()
+        return cast(StructureRelationRow, dict(row._mapping)) if row else None
+
+    def update_relation(
+        self, relation_id: int, columns: StructureRelationColumns
+    ) -> StructureRelationRow | None:
+        stmt = (
+            update(structure_relations)
+            .where(structure_relations.c.id == relation_id)
+            .values(**columns)
+            .returning(*_RELATION_COLUMNS)
+        )
+        row = self._conn.execute(stmt).first()
+        return cast(StructureRelationRow, dict(row._mapping)) if row else None
+
+    def delete_relation(self, relation_id: int) -> StructureRelationRow | None:
         stmt = (
             delete(structure_relations)
             .where(structure_relations.c.id == relation_id)
-            .returning(
-                structure_relations.c.parent_id,
-                structure_relations.c.child_id,
-                sql_cast(structure_relations.c.relation_type, Text).label("relation_type"),
-            )
+            .returning(*_RELATION_COLUMNS)
         )
-        result = self._conn.execute(stmt)
-        row = result.first()
-        return cast(StructureRelationDeletedRow, dict(row._mapping)) if row else None
+        row = self._conn.execute(stmt).first()
+        return cast(StructureRelationRow, dict(row._mapping)) if row else None
+
+    # ── structure_filiations ──────────────────────────────────────
+
+    def create_filiation(
+        self,
+        *,
+        origin_id: int,
+        successor_id: int,
+        filiation_type: FiliationType,
+        effective_date: date,
+    ) -> StructureFiliationRow | None:
+        stmt = (
+            pg_insert(structure_filiations)
+            .values(
+                origin_id=origin_id,
+                successor_id=successor_id,
+                filiation_type=filiation_type,
+                effective_date=effective_date,
+            )
+            .on_conflict_do_nothing(constraint="structure_filiations_key")
+            .returning(*_FILIATION_COLUMNS)
+        )
+        row = self._conn.execute(stmt).first()
+        return cast(StructureFiliationRow, dict(row._mapping)) if row else None
+
+    def delete_filiation(self, filiation_id: int) -> StructureFiliationRow | None:
+        stmt = (
+            delete(structure_filiations)
+            .where(structure_filiations.c.id == filiation_id)
+            .returning(*_FILIATION_COLUMNS)
+        )
+        row = self._conn.execute(stmt).first()
+        return cast(StructureFiliationRow, dict(row._mapping)) if row else None
 
     # ── structure_name_forms ───────────────────────────────────────
 

@@ -166,7 +166,7 @@ class TestMaterializedPerimeterStructures:
         lab = seed_structure(type_="labo")
         pid = seed_perimeter(root_structure_ids=[root])
         r = auth_client.post(
-            "/api/structures/tutelles",
+            "/api/structures/relations",
             json={"parent_id": root, "child_id": lab},
         )
         assert r.status_code == 200

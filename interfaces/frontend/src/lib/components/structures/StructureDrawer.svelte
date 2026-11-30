@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Volet d'édition d'une structure, réservé à la session admin : identifiants, tutelles et formes de nom.
+  // Volet d'édition d'une structure, réservé à la session admin : identifiants, validité, relations, filiations et formes de nom.
   import { tooltip } from "#lib/actions/tooltip.svelte.js";
   import Drawer from "#lib/components/Drawer.svelte";
   import IconButton from "#lib/components/IconButton.svelte";
@@ -11,16 +11,21 @@
   import {
     ROR_FORMAT_ERROR,
     SHORT_FORM_MAX_LENGTH,
-    buildApiIds,
-    normalizeRorId,
+    emptyStructureForm,
+    structureForm,
+    structureFormBody,
     type EditFormState,
     type NameForm,
     type Structure,
     type StructureDetail,
+    type StructureFormState,
   } from "./types";
   import type { components } from "#lib/api/schema.js";
   import { halCollectionUrl, rorFullUrl, rorShortId } from "#lib/utils.js";
-  import RelationsSection from "./RelationsSection.svelte";
+  import { filiationCaption, relationCaption, validityCaption } from "#lib/structureLinks.js";
+  import { structureLabel } from "#lib/structureLabels.js";
+  import LinkedStructuresSection, { type LinkRow } from "./LinkedStructuresSection.svelte";
+  import LinkModal, { type LinkDraft } from "./LinkModal.svelte";
   import NameFormsSection from "./NameFormsSection.svelte";
   import EditFormModal from "./EditFormModal.svelte";
   import StructureFormModal from "./StructureFormModal.svelte";
@@ -37,7 +42,7 @@
   }: {
     id: number;
     onclose: () => void;
-    /** Appelé après une modification de la structure, de ses tutelles ou de ses formes de nom, ou après sa suppression, pour que la page hôte recharge ses données. */
+    /** Appelé après une modification de la structure, de ses relations, de ses filiations ou de ses formes de nom, ou après sa suppression, pour que la page hôte recharge ses données. */
     onchange: () => void;
     /** Ouvre le volet d'une autre structure. */
     onopenStructure: (id: number) => void;
@@ -49,12 +54,12 @@
 
   let allStructuresCache: Structure[] = $state([]);
 
-  // Relation picker state
+  // Sélecteur de la structure à relier : direction `parent`, `child`, `predecessor` ou `successor`.
   let relationPickerOpen = $state(false);
   let relationPickerSearch = $state("");
   let pickerDirection = $state("");
-  let pickerStructId: number | null = $state(null);
   let relationPickerEl: HTMLDivElement | undefined = $state();
+  let linkDraft: LinkDraft | null = $state(null);
 
   // Context picker state
   let ctxPickerOpen = $state(false);
@@ -74,13 +79,7 @@
 
   // Edit modal state
   let editModalOpen = $state(false);
-  let mCode = $state("");
-  let mName = $state("");
-  let mAcronym = $state("");
-  let mType = $state("labo");
-  let mRor = $state("");
-  let mHal = $state("");
-  let mApiIds: Record<string, string> = $state({});
+  let editForm: StructureFormState = $state(emptyStructureForm());
 
   /* ── Data loading ── */
 
@@ -110,9 +109,30 @@
     Object.fromEntries((detail?.forms ?? []).map((f) => [f.id, f.requires_context_of || []])) as Record<number, (number | string)[]>,
   );
 
-  // Structures exclues du sélecteur de tutelles : la structure elle-même et ses tutelles.
+  const relationRows: LinkRow[] = $derived(
+    detail
+      ? [
+          { label: "Structures parentes", direction: "parent", emptyText: "Aucune", links: detail.parents.map((r) => ({ key: r.relation_id, structure: r, caption: relationCaption(r.relation_type, r.start_date, r.end_date) })) },
+          { label: "Structures filles", direction: "child", emptyText: "Aucune", links: detail.children.map((r) => ({ key: r.relation_id, structure: r, caption: relationCaption(r.relation_type, r.start_date, r.end_date) })) },
+        ]
+      : [],
+  );
+
+  const filiationRows: LinkRow[] = $derived(
+    detail
+      ? [
+          { label: "Prédécesseurs", direction: "predecessor", emptyText: "Aucun", links: detail.predecessors.map((f) => ({ key: f.filiation_id, structure: f, caption: filiationCaption(f.filiation_type, f.effective_date) })) },
+          { label: "Successeurs", direction: "successor", emptyText: "Aucun", links: detail.successors.map((f) => ({ key: f.filiation_id, structure: f, caption: filiationCaption(f.filiation_type, f.effective_date) })) },
+        ]
+      : [],
+  );
+
+  // Structures exclues du sélecteur : la structure elle-même et les structures déjà reliées dans la direction du sélecteur.
   const pickerExclude = $derived(
-    new Set<number>(detail ? [...detail.parents.map((p) => p.id), ...detail.children.map((c) => c.id), detail.structure.id] : []),
+    new Set<number>([
+      ...(detail ? [detail.structure.id] : []),
+      ...[...relationRows, ...filiationRows].filter((r) => r.direction === pickerDirection).flatMap((r) => r.links.map((l) => l.structure.id)),
+    ]),
   );
 
   const structLookup = $derived.by(() => {
@@ -151,33 +171,90 @@
   });
 
   const tutelles = $derived(detail ? detail.parents : []);
-  const tutellesDe = $derived(detail ? detail.children : []);
 
-  /* ── Relation picker ── */
+  /* ── Relations et filiations ── */
 
-  function openPicker(direction: string, structId: number) {
+  const isRelation = (direction: string) => direction === "parent" || direction === "child";
+
+  function openPicker(direction: string) {
     pickerDirection = direction;
-    pickerStructId = structId;
     relationPickerSearch = "";
     relationPickerOpen = true;
     ctxPickerOpen = false;
   }
 
-  async function pickStructure(otherId: number) {
-    const parentId = pickerDirection === "parent" ? otherId : pickerStructId!;
-    const childId = pickerDirection === "parent" ? pickerStructId! : otherId;
-    await structuresApi.createTutelle({
-      parent_id: parentId,
-      child_id: childId,
-    });
+  // Le choix d'une structure ouvre la fenêtre du type et des dates du lien.
+  function pickStructure(otherId: number) {
     relationPickerOpen = false;
-    await entity.reload();
-    refreshCache();
-    onchange();
+    linkDraft = {
+      kind: isRelation(pickerDirection) ? "relation" : "filiation",
+      direction: pickerDirection,
+      otherId,
+      otherLabel: structLookup[otherId] ?? `#${otherId}`,
+      key: null,
+      type: isRelation(pickerDirection) ? "principal_supervisor" : "merger",
+      startDate: "",
+      endDate: "",
+      effectiveDate: "",
+    };
   }
 
-  async function deleteTutelle(tutelleId: number) {
-    await structuresApi.deleteTutelle(tutelleId);
+  function editRelation(direction: string, relationId: number) {
+    const relation = [...(detail?.parents ?? []), ...(detail?.children ?? [])].find((r) => r.relation_id === relationId);
+    if (!relation) return;
+    linkDraft = {
+      kind: "relation",
+      direction,
+      otherId: relation.id,
+      otherLabel: structureLabel(relation),
+      key: relationId,
+      type: relation.relation_type,
+      startDate: relation.start_date ?? "",
+      endDate: relation.end_date ?? "",
+      effectiveDate: "",
+    };
+  }
+
+  async function submitLink() {
+    if (!linkDraft) return;
+    const d = linkDraft;
+    try {
+      if (d.kind === "relation") {
+        const dates = { start_date: d.startDate || null, end_date: d.endDate || null };
+        if (d.key !== null) {
+          await structuresApi.updateRelation(d.key, { relation_type: d.type, ...dates });
+        } else {
+          const [parent, child] = d.direction === "parent" ? [d.otherId, id] : [id, d.otherId];
+          await structuresApi.createRelation({ parent_id: parent, child_id: child, relation_type: d.type, ...dates });
+        }
+      } else {
+        if (!d.effectiveDate) {
+          toast("Date d'effet requise", "error");
+          return;
+        }
+        const [origin, successor] = d.direction === "predecessor" ? [d.otherId, id] : [id, d.otherId];
+        await structuresApi.createFiliation({ origin_id: origin, successor_id: successor, filiation_type: d.type, effective_date: d.effectiveDate });
+      }
+    } catch (e) {
+      toastError(e);
+      return;
+    }
+    linkDraft = null;
+    await reloadAfterLinkChange();
+  }
+
+  async function deleteLink(direction: string, key: number) {
+    try {
+      if (isRelation(direction)) await structuresApi.deleteRelation(key);
+      else await structuresApi.deleteFiliation(key);
+    } catch (e) {
+      toastError(e, "Suppression impossible");
+      return;
+    }
+    await reloadAfterLinkChange();
+  }
+
+  async function reloadAfterLinkChange() {
     await entity.reload();
     refreshCache();
     onchange();
@@ -315,7 +392,8 @@
     );
     const lines = [
       `${impact.name_forms} forme(s) de nom`,
-      `${impact.tutelles} tutelle(s)`,
+      `${impact.relations} relation(s)`,
+      `${impact.filiations} filiation(s)`,
       `${impact.confirmed_links} lien(s) adresse-structure confirmé(s)`,
       `${impact.rejected_links} lien(s) adresse-structure rejeté(s)`,
     ];
@@ -323,7 +401,9 @@
       lines.push(`racine des périmètres : ${impact.perimeter_codes.join(", ")}`);
     if (
       !(await confirmDialog({
-        message: `Supprimer cette structure ? La suppression emporte :\n${lines.map((l) => `• ${l}`).join("\n")}`,
+        message:
+          `Supprimer cette structure ? La suppression emporte :\n${lines.map((l) => `• ${l}`).join("\n")}\n\n` +
+          "Une structure disparue se ferme par une date de fin (Modifier la structure) : ses publications et son historique restent.",
         danger: true,
       }))
     )
@@ -339,45 +419,20 @@
 
   /* ── Edit modal ── */
 
-  function normalizeRor(): boolean {
-    const ror = normalizeRorId(mRor);
-    if (ror === null) {
-      toast(ROR_FORMAT_ERROR, "error");
-      return false;
-    }
-    mRor = ror;
-    return true;
-  }
-
   function openEditModal() {
     if (!detail) return;
-    const s = detail.structure;
-    mCode = s.code || "";
-    mName = s.name || "";
-    mAcronym = s.acronym || "";
-    mType = s.type || "labo";
-    mRor = s.ror_id || "";
-    mHal = s.hal_collection || "";
-    mApiIds = Object.fromEntries(
-      Object.entries(s.api_ids ?? {}).map(([src, ids]) => [src, (ids ?? []).join(", ")]),
-    );
+    editForm = structureForm(detail.structure);
     editModalOpen = true;
   }
 
   async function submitEdit() {
-    if (!normalizeRor()) return;
-    const data: Record<string, any> = {};
-    if (mName.trim()) data.name = mName.trim();
-    if (mAcronym.trim() !== (detail?.structure.acronym || ""))
-      data.acronym = mAcronym.trim() || null;
-    if (mType) data.type = mType;
-    if (mRor.trim() !== (detail?.structure.ror_id || "")) data.ror_id = mRor.trim() || null;
-    if (mHal.trim() !== (detail?.structure.hal_collection || ""))
-      data.hal_collection = mHal.trim() || null;
-    data.api_ids = buildApiIds(mApiIds);
-
+    const body = structureFormBody(editForm);
+    if (body === null) {
+      toast(ROR_FORMAT_ERROR, "error");
+      return;
+    }
     try {
-      await structuresApi.update(id, data);
+      await structuresApi.update(id, body);
       editModalOpen = false;
       await entity.reload();
       refreshCache();
@@ -389,7 +444,8 @@
 
   // Échap ferme d'abord un sélecteur ouvert, puis le volet.
   function onescape() {
-    if (relationPickerOpen) relationPickerOpen = false;
+    if (linkDraft) linkDraft = null;
+    else if (relationPickerOpen) relationPickerOpen = false;
     else if (ctxPickerOpen) ctxPickerOpen = false;
     else onclose();
   }
@@ -452,6 +508,9 @@
     <div class="structure-meta">
       <StructureTypeTag type={s.type} />
       <span><span class="field-label">Code</span> {s.code}</span>
+      {#if s.start_date || s.end_date}
+        <span>{validityCaption(s.start_date, s.end_date)}</span>
+      {/if}
     </div>
     {#if s.ror_id || s.rnsr_ids?.length || s.hal_collection}
       <div class="structure-meta">
@@ -478,17 +537,32 @@
       </div>
     {/if}
 
-    <RelationsSection
-      structureId={s.id}
-      {tutelles}
-      {tutellesDe}
-      {relationPickerOpen}
+    <LinkedStructuresSection
+      title="Relations"
+      rows={relationRows}
+      pickerOpen={relationPickerOpen}
       {pickerDirection}
-      {relationPickerResults}
-      bind:relationPickerSearch
-      bind:relationPickerEl
+      pickerResults={relationPickerResults}
+      bind:pickerSearch={relationPickerSearch}
+      bind:pickerEl={relationPickerEl}
       onselect={selectRelatedStructure}
-      ondeleteTutelle={deleteTutelle}
+      onedit={editRelation}
+      ondelete={deleteLink}
+      onopenPicker={openPicker}
+      onpickStructure={pickStructure}
+      onclosePicker={() => (relationPickerOpen = false)}
+    />
+
+    <LinkedStructuresSection
+      title="Filiation"
+      rows={filiationRows}
+      pickerOpen={relationPickerOpen}
+      {pickerDirection}
+      pickerResults={relationPickerResults}
+      bind:pickerSearch={relationPickerSearch}
+      bind:pickerEl={relationPickerEl}
+      onselect={selectRelatedStructure}
+      ondelete={deleteLink}
       onopenPicker={openPicker}
       onpickStructure={pickStructure}
       onclosePicker={() => (relationPickerOpen = false)}
@@ -533,15 +607,17 @@
 {#if editModalOpen}
   <StructureFormModal
     editMode={true}
-    bind:code={mCode}
-    bind:name={mName}
-    bind:acronym={mAcronym}
-    bind:type={mType}
-    bind:ror={mRor}
-    bind:hal={mHal}
-    bind:apiIds={mApiIds}
+    bind:form={editForm}
     onclose={() => (editModalOpen = false)}
     onsubmit={submitEdit}
+  />
+{/if}
+
+{#if linkDraft}
+  <LinkModal
+    bind:draft={linkDraft}
+    onclose={() => (linkDraft = null)}
+    onsubmit={submitLink}
   />
 {/if}
 

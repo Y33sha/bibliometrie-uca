@@ -4,7 +4,7 @@
 """
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from application.ports.model import Model
@@ -81,17 +81,57 @@ class StructureOut(Model):
     rnsr_ids: list[str] | None
     hal_collection: str | None
     api_ids: dict[str, list[str]] | None
+    start_date: date | None
+    end_date: date | None
+    """Fin d'activité : une structure à date de fin passée est fermée."""
 
 
 class RelatedStructureOut(Model):
-    """Structure voisine (tutelle ou sous-structure) dans le détail d'une structure."""
+    """Structure reliée par une relation (`structure_relations`) : structure parente ou structure fille."""
 
     id: int
     code: str
     name: str
     acronym: str | None
     type: str
-    tutelle_id: int
+    relation_id: int
+    relation_type: str
+    start_date: date | None
+    end_date: date | None
+
+
+class FiliationLinkOut(Model):
+    """Structure reliée par une filiation (`structure_filiations`) : prédécesseur ou successeur."""
+
+    id: int
+    code: str
+    name: str
+    acronym: str | None
+    type: str
+    filiation_id: int
+    filiation_type: str
+    effective_date: date
+
+
+class StructureRelationOut(Model):
+    """Relation écrite, renvoyée par POST et PUT sur `/api/structures/relations`."""
+
+    id: int
+    parent_id: int
+    child_id: int
+    relation_type: str
+    start_date: date | None
+    end_date: date | None
+
+
+class StructureFiliationOut(Model):
+    """Filiation écrite, renvoyée par POST sur `/api/structures/filiations`."""
+
+    id: int
+    origin_id: int
+    successor_id: int
+    filiation_type: str
+    effective_date: date
 
 
 class NameFormOut(Model):
@@ -112,6 +152,8 @@ class StructureDetailResponse(Model):
     structure: StructureOut
     parents: list[RelatedStructureOut]
     children: list[RelatedStructureOut]
+    predecessors: list[FiliationLinkOut]
+    successors: list[FiliationLinkOut]
     forms: list[NameFormOut]
     theses_count: int
     members_count: int
@@ -168,7 +210,8 @@ class StructureDeletionImpact(Model):
     """Données supprimées avec une structure."""
 
     name_forms: int
-    tutelles: int
+    relations: int
+    filiations: int
     confirmed_links: int
     rejected_links: int
     perimeter_codes: list[str]

@@ -1,9 +1,10 @@
 """Port StructureRepository : accès aux structures, à leurs relations et à leurs formes de nom."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Protocol, TypedDict
 
 from application.ports.model import Model
+from domain.structures.filiations import FiliationType
 from domain.structures.relations import StructureRelationType
 from domain.structures.structure import StructureType
 from domain.types import JsonValue
@@ -21,6 +22,36 @@ class StructureCreate(Model):
     hal_collection: str | None = None
     api_ids: dict[str, str | list[str]] | None = None
     """Une valeur seule (`str`) devient une liste à l'écriture (`StructureApiIds`)."""
+    start_date: date | None = None
+    end_date: date | None = None
+    """Fin d'activité : une structure à date de fin passée est fermée."""
+
+
+class RelationCreate(Model):
+    """Relation à créer entre une structure (`child_id`) et sa structure parente (`parent_id`)."""
+
+    parent_id: int
+    child_id: int
+    relation_type: StructureRelationType = StructureRelationType.PRINCIPAL_SUPERVISOR
+    start_date: date | None = None
+    end_date: date | None = None
+
+
+class RelationUpdate(Model):
+    """Champs modifiables d'une relation. Seuls les champs fournis sont écrits. `null` efface une date et vaut champ non fourni sur le type."""
+
+    relation_type: StructureRelationType | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+
+
+class FiliationCreate(Model):
+    """Filiation à créer entre une structure d'origine et une structure issue."""
+
+    origin_id: int
+    successor_id: int
+    filiation_type: FiliationType = FiliationType.MERGER
+    effective_date: date
 
 
 class NameFormCreate(Model):
@@ -43,6 +74,8 @@ class StructureUpdate(Model):
     rnsr_ids: list[str] | None = None
     hal_collection: str | None = None
     api_ids: dict[str, str | list[str]] | None = None
+    start_date: date | None = None
+    end_date: date | None = None
 
 
 class NameFormUpdate(Model):
@@ -66,6 +99,8 @@ class StructureColumns(TypedDict, total=False):
     hal_collection: str | None
     api_ids: dict[str, str | list[str]] | None
     """Validé et normalisé par le repository (`StructureApiIds`)."""
+    start_date: date | None
+    end_date: date | None
 
 
 class StructureRow(TypedDict):
@@ -80,6 +115,15 @@ class StructureRow(TypedDict):
     rnsr_ids: list[str] | None
     hal_collection: str | None
     api_ids: dict[str, list[str]] | None
+    start_date: date | None
+    end_date: date | None
+
+
+class StructureValidity(TypedDict):
+    """Période de validité d'une structure."""
+
+    start_date: date | None
+    end_date: date | None
 
 
 class StructureNameFormUpdateFields(TypedDict, total=False):
@@ -91,21 +135,33 @@ class StructureNameFormUpdateFields(TypedDict, total=False):
     requires_context_of: list[int] | None
 
 
+class StructureRelationColumns(TypedDict, total=False):
+    """Colonnes de `structure_relations` à écrire."""
+
+    relation_type: StructureRelationType
+    start_date: date | None
+    end_date: date | None
+
+
 class StructureRelationRow(TypedDict):
-    """Relation renvoyée par la création."""
+    """Relation renvoyée par la création, la mise à jour et la suppression."""
 
     id: int
     parent_id: int
     child_id: int
     relation_type: str
+    start_date: date | None
+    end_date: date | None
 
 
-class StructureRelationDeletedRow(TypedDict):
-    """Relation supprimée : ses structures et son type, pour l'audit."""
+class StructureFiliationRow(TypedDict):
+    """Filiation renvoyée par la création et la suppression."""
 
-    parent_id: int
-    child_id: int
-    relation_type: str
+    id: int
+    origin_id: int
+    successor_id: int
+    filiation_type: str
+    effective_date: date
 
 
 class StructureNameFormRow(TypedDict):
@@ -147,6 +203,10 @@ class StructureRepository(Protocol):
         """
         ...
 
+    def get_validity(self, structure_id: int) -> StructureValidity | None:
+        """Renvoie la période de validité de la structure, ou `None` si la structure est introuvable."""
+        ...
+
     # ── structure_relations ───────────────────────────────────────
 
     def get_ancestor_ids(self, structure_id: int) -> frozenset[int]:
@@ -158,12 +218,37 @@ class StructureRepository(Protocol):
         *,
         parent_id: int,
         child_id: int,
-        relation_type: StructureRelationType,
+        columns: StructureRelationColumns,
     ) -> StructureRelationRow | None:
-        """Crée une relation sans date et renvoie la ligne, ou `None` si elle existe déjà."""
+        """Crée une relation et renvoie la ligne, ou `None` si elle existe déjà (même parent, enfant, type et date de début)."""
         ...
 
-    def delete_relation(self, relation_id: int) -> StructureRelationDeletedRow | None: ...
+    def find_relation(self, relation_id: int) -> StructureRelationRow | None:
+        """Charge une relation, pour édition."""
+        ...
+
+    def update_relation(
+        self, relation_id: int, columns: StructureRelationColumns
+    ) -> StructureRelationRow | None:
+        """Écrit les colonnes fournies et renvoie la ligne écrite, ou `None` si la relation est introuvable."""
+        ...
+
+    def delete_relation(self, relation_id: int) -> StructureRelationRow | None: ...
+
+    # ── structure_filiations ──────────────────────────────────────
+
+    def create_filiation(
+        self,
+        *,
+        origin_id: int,
+        successor_id: int,
+        filiation_type: FiliationType,
+        effective_date: date,
+    ) -> StructureFiliationRow | None:
+        """Crée une filiation et renvoie la ligne, ou `None` si les deux structures sont déjà reliées."""
+        ...
+
+    def delete_filiation(self, filiation_id: int) -> StructureFiliationRow | None: ...
 
     # ── structure_name_forms ───────────────────────────────────────
 

@@ -15,6 +15,61 @@ export type NameForm = components["schemas"]["NameFormOut"];
 export type StructureDetail = components["schemas"]["StructureDetailResponse"];
 
 // ── État UI local ──
+
+/** Champs du formulaire de création et de modification d'une structure. */
+export interface StructureFormState {
+  code: string;
+  name: string;
+  acronym: string;
+  type: string;
+  ror: string;
+  /** Numéros RNSR séparés par des virgules. */
+  rnsr: string;
+  hal: string;
+  /** Dates `AAAA-MM-JJ`, vides pour une borne ouverte. */
+  startDate: string;
+  endDate: string;
+  /** Identifiants de chaque source, séparés par des virgules. */
+  apiIds: Record<string, string>;
+}
+
+export function emptyStructureForm(): StructureFormState {
+  return { code: "", name: "", acronym: "", type: "labo", ror: "", rnsr: "", hal: "", startDate: "", endDate: "", apiIds: {} };
+}
+
+export function structureForm(s: Structure): StructureFormState {
+  return {
+    code: s.code,
+    name: s.name,
+    acronym: s.acronym ?? "",
+    type: s.type,
+    ror: s.ror_id ?? "",
+    rnsr: (s.rnsr_ids ?? []).join(", "),
+    hal: s.hal_collection ?? "",
+    startDate: s.start_date ?? "",
+    endDate: s.end_date ?? "",
+    apiIds: Object.fromEntries(Object.entries(s.api_ids ?? {}).map(([src, ids]) => [src, (ids ?? []).join(", ")])),
+  };
+}
+
+/** Corps de la requête de création ou de modification d'une structure, ou `null` si le ROR est mal formé. Le code se fixe à la création. */
+export function structureFormBody(form: StructureFormState): Record<string, unknown> | null {
+  const ror = normalizeRorId(form.ror);
+  if (ror === null) return null;
+  const rnsr = form.rnsr.split(",").map((s) => s.trim()).filter(Boolean);
+  return {
+    name: form.name.trim(),
+    acronym: form.acronym.trim() || null,
+    type: form.type,
+    ror_id: ror || null,
+    rnsr_ids: rnsr.length ? rnsr : null,
+    hal_collection: form.hal.trim() || null,
+    start_date: form.startDate || null,
+    end_date: form.endDate || null,
+    api_ids: buildApiIds(form.apiIds),
+  };
+}
+
 export interface EditFormState {
   id: number;
   form_text: string;

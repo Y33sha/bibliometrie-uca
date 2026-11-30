@@ -2,6 +2,18 @@
 
 from datetime import UTC, date, datetime
 
+from domain.errors import ValidationError
+
+
+def check_period(start: date | None, end: date | None) -> None:
+    """Vérifie qu'une période commence au plus tard le jour de sa fin. Une date absente est une borne ouverte.
+
+    Raises:
+        ValidationError: début postérieur à la fin.
+    """
+    if start is not None and end is not None and start > end:
+        raise ValidationError(f"Début ({start}) postérieur à la fin ({end})")
+
 
 def today() -> date:
     """Renvoie le jour civil courant, en UTC."""
