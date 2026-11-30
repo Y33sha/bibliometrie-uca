@@ -75,6 +75,16 @@ def test_une_publication_sans_autre_doi_garde_celui_de_son_serveur_de_preprints(
     assert publication.doi == DOI("10.48550/arxiv.1")
 
 
+def test_entre_plusieurs_dois_de_depot_la_publication_prend_celui_de_la_source_prioritaire():
+    """Le preprint arXiv et le preprint SSRN décrivent le même document. Aucun DOI d'éditeur : la publication prend le DOI de dépôt de la source prioritaire."""
+    arxiv = _source_record(id=1, source="datacite", doc_type="preprint", doi="10.48550/arxiv.1")
+    ssrn = _source_record(id=2, source="openalex", doc_type="preprint", doi="10.2139/ssrn.1")
+
+    publication = _publication()
+    refresh_from_sources(publication, [arxiv, ssrn], source_priority=_PRIORITY)
+    assert publication.doi == DOI("10.2139/ssrn.1")
+
+
 def test_les_enregistrements_preprint_passent_apres_la_version_publiee():
     """Le DOI de la publication est celui de l'article : le preprint DataCite, prioritaire par sa source, passe après l'article pour le type, le titre et la date."""
     preprint = _source_record(

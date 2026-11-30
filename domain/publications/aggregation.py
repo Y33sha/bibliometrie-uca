@@ -103,12 +103,16 @@ def assign_publisher(
 
 def _publication_doi(sources: list[SourceRecord]) -> str | None:
     """Renvoie le DOI d'une publication : la clé de partition DOI de ses enregistrements sources (`partition_dois`), à défaut un DOI de dépôt (`main_deposit_dois`). Entre plusieurs candidats, celui du premier enregistrement source de `sources` qui en rejoint un (`doi_among`)."""
-    candidates = partition_dois(s.dois for s in sources) or main_deposit_dois(
-        s.dois for s in sources
-    )
+    candidates = partition_dois(s.dois for s in sources)
+    deposits = not candidates
+    if deposits:
+        candidates = main_deposit_dois(s.dois for s in sources)
     if len(candidates) == 1:
         return next(iter(candidates))
-    return next((d for s in sources if (d := doi_among(s.dois, candidates)) is not None), None)
+    return next(
+        (d for s in sources if (d := doi_among(s.dois, candidates, deposits=deposits)) is not None),
+        None,
+    )
 
 
 def _prioritized(

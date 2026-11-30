@@ -100,6 +100,12 @@ class TestPartitionDois:
         assert doi_among(DoiKeys(frozenset(), frozenset({"b", "x"})), dois) == "b"
         assert doi_among(DoiKeys(frozenset(), frozenset({"a", "b"})), dois) is None
 
+    def test_doi_among_deposit_dois(self):
+        arxiv, ssrn = "10.48550/arxiv.1", "10.2139/ssrn.1"
+        deposits = frozenset({arxiv, ssrn})
+        assert doi_among(DoiKeys(frozenset({arxiv})), deposits, deposits=True) == arxiv
+        assert doi_among(DoiKeys(frozenset({arxiv})), deposits) is None
+
     def test_the_deposit_dois_of_a_member_are_set_aside(self):
         """Un preprint cite l'article et un DOI Zenodo, clé de partition par l'enregistrement source d'un dataset : il rejoint l'article."""
         zenodo, article = "10.5281/zenodo.1", "10.1103/article"

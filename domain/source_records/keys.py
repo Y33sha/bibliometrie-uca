@@ -119,9 +119,9 @@ def main_deposit_dois(keys: Iterable[DoiKeys]) -> frozenset[str]:
     return _main_dois(keys, deposits=True)
 
 
-def doi_among(keys: DoiKeys, dois: frozenset[str]) -> str | None:
-    """Renvoie le DOI de `dois` rejoint par un enregistrement source : l'unique DOI de `dois` parmi ses DOI `primary` ou `derived`, à défaut parmi ses DOI `secondary`. `None` sans DOI unique. Ses DOI de dépôt sont écartés, comme dans `partition_dois`."""
-    candidates = dois - keys.deposits
+def doi_among(keys: DoiKeys, dois: frozenset[str], *, deposits: bool = False) -> str | None:
+    """Renvoie le DOI de `dois` rejoint par un enregistrement source : l'unique DOI de `dois` parmi ses DOI `primary` ou `derived`, à défaut parmi ses DOI `secondary`. `None` sans DOI unique. Seuls comptent ses DOI de dépôt si `deposits`, ses autres DOI sinon."""
+    candidates = dois & keys.deposits if deposits else dois - keys.deposits
     own = keys.strong & candidates or keys.weak & candidates
     return next(iter(own)) if len(own) == 1 else None
 
