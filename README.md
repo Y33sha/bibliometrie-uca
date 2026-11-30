@@ -7,7 +7,7 @@ Le pipeline moissonne dans des sources en ligne les métadonnées de publication
 ## Stack technique
 
 - **Frontend** : SvelteKit (Svelte 5) — `interfaces/frontend/`
-- **Backend** : FastAPI + PostgreSQL 18 (SQLAlchemy) — `interfaces/api/`
+- **Backend** : FastAPI + PostgreSQL (SQLAlchemy) — `interfaces/api/`
 - **Pipeline** : Python — paquet `pipeline/` (orchestrateur `pipeline/run.py`, commande `run_pipeline`)
 - **Architecture** : DDD en 4 couches (`domain/`, `application/`, `infrastructure/`, `interfaces/`), pipeline hors des couches
 
