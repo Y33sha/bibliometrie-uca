@@ -2,7 +2,7 @@
 
 ## Liste `/structures`
 
-Établissements, organismes de recherche, unités, équipes, fédérations et services.
+Les [structures](../../glossaire/01-metier.md#structure) du référentiel : établissements, unités, équipes…
 
 ![Structures](../../img/screenshots/structures.png)
 

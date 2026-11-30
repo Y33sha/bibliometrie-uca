@@ -1,5 +1,7 @@
 # Workflow admin
 
+Les tâches d'administration, avant et après un run du pipeline. Chaque écran est décrit dans sa page : [référentiels](01-referentiels.md), [adresses](02-adresses.md), [pipeline](03-pipeline.md).
+
 ## En amont du pipeline
 
 ### Définition des structures
@@ -9,7 +11,7 @@
 Le moissonnage nécessite des **structures** :
 
 * Créer les structures à moissonner.
-* Renseigner les relations de tutelle entre structures.
+* Renseigner leurs relations, comme la tutelle d'une université sur un laboratoire.
 * Pour le moissonnage, renseigner les identifiants de structure (au moins pour l'établissement de tutelle) :
     * identifiant [OpenAlex](../../glossaire/01-metier.md#openalex), de forme `I198244214` ;
     * theses.fr : PPN de l'établissement (ex. : `252404955`) ;
@@ -21,9 +23,7 @@ Le moissonnage nécessite des **structures** :
 
     Chaque champ peut contenir plusieurs identifiants séparés par des virgules.
 
-![Gestion d'une structure](../../img/screenshots/admin_structure_management.png)
-
-* Pour chaque structure à identifier dans les publications, renseigner les **formes de nom** à détecter dans les adresses. On peut commencer par les plus évidentes (nom complet, acronyme, numéro d'UMR). Les contrôles ultérieurs permettent d'affiner d'après les adresses des publications.
+* Pour chaque structure à identifier dans les publications, renseigner les **formes de nom** à détecter dans les adresses. On peut commencer par les plus évidentes (nom complet, acronyme, numéro d'UMR). Le [contrôle des affiliations](#contrôle-des-affiliations) permet ensuite de les affiner.
 
 > Une forme **ambiguë** (acronyme, numéro d'UMR partagé) peut recevoir une contrainte de contexte : elle identifie la structure seulement si une autre structure, prise dans une liste, est détectée dans la même adresse.
 >
@@ -43,25 +43,20 @@ Les années, les périmètres et les délais de réinterrogation des sources se 
 
 #### Années
 
-Le pipeline a [deux modes](../../pipeline/01-vue-d-ensemble.md) :
-
-- le mode *full* interroge les sources depuis l'année de début configurée jusqu'à l'année courante ;
-- le mode *daily* interroge seulement les dépôts HAL parus depuis le dernier lancement.
-
-Une année de début vide fait commencer le moissonnage cinq ans avant l'année courante.
+L'année de début fixe la première année moissonnée par le [mode complet](../../exploitation/03-pipeline.md#lancement).
 
 #### Délais de réinterrogation
 
 Au-delà d'un délai réglable en jours, le pipeline interroge de nouveau une source :
 
-- un document non revu depuis ce délai est réinterrogé à sa source (90 jours par défaut) ;
-- un identifiant introuvable dans une source y est cherché de nouveau (30 jours par défaut) ;
-- le statut open access d'une publication est vérifié de nouveau auprès d'Unpaywall (15 jours par défaut) ;
-- le fichier du DOAJ est téléchargé de nouveau (30 jours par défaut).
+- un document non revu depuis ce délai est cherché de nouveau dans sa source ;
+- un identifiant introuvable dans une source y est cherché de nouveau ;
+- le statut open access d'une publication est vérifié de nouveau auprès d'Unpaywall ;
+- le fichier du DOAJ est téléchargé de nouveau.
 
 #### Périmètres
 
-Un périmètre se définit par une ou plusieurs structures racines, et inclut tous leurs descendants par les tutelles.
+Un [périmètre](../../glossaire/02-application.md#périmètre) se définit par une ou plusieurs structures racines. Il comprend aussi les structures qui en dépendent : les laboratoires dont une racine est tutelle principale, leurs équipes…
 
 Pour moissonner tous les laboratoires d'une université :
 
@@ -71,20 +66,13 @@ Pour moissonner tous les laboratoires d'une université :
 
 #### Identifiants d'accès aux sources
 
-WoS demande une clé API, ScanR un compte. OpenAlex et Crossref demandent une adresse électronique de contact. Le [tableau des sources](../../sources/01-sources-bibliographiques.md) dit comment obtenir ces identifiants.
-
-Ces identifiants se règlent dans l'environnement du serveur : cf. [documentation d'exploitation](../../exploitation/03-pipeline.md#identifiants-daccès-aux-sources). Une source sans identifiants est sautée au lancement, avec un avertissement.
+Les identifiants d'accès aux sources (clé API de WoS, compte ScanR…) se règlent dans l'environnement du serveur : voir la [documentation d'exploitation](../../exploitation/03-pipeline.md#identifiants-daccès-aux-sources). Une source sans identifiants est sautée au lancement, avec un avertissement.
 
 ## En aval du pipeline
 
 ### Contrôle des affiliations
 
-Le contrôle des affiliations affine les formes de nom de chaque structure :
-
-- confirmer ou rejeter les liens adresse-structure détectés par le pipeline, un par un ou par lot ;
-- comparer la détection automatique et les décisions manuelles (bouton « Qualité de la détection ») : un lien créé à la main signale une forme de nom manquante, un lien rejeté une forme trop permissive.
-
-![Affiliations des adresses](../../img/screenshots/admin_addresses.png)
+Après un run, contrôler les rattachements des adresses aux structures sur la page des [affiliations](02-adresses.md), puis ajuster les formes de nom de chaque structure. Un rattachement créé à la main signale une forme de nom manquante, un rattachement rejeté une forme trop permissive.
 
 Les formes de nom ajoutées ou supprimées prennent effet au run suivant, y compris pour les adresses déjà en base. Une décision manuelle l'emporte toujours sur la détection automatique.
 
@@ -100,7 +88,7 @@ Il faut **fusionner** les doublons, en particulier après les premiers runs. Une
 - les identifiants ;
 - les publications.
 
-Deux personnes présentes dans l'[extraction RH](../../sources/03-complements-et-imports.md#imports) ne fusionnent pas.
+Deux personnes qui ont chacune une [fiche RH](../../glossaire/02-application.md#fiche-rh) ne fusionnent pas.
 
 La file des doublons par nom, dans la liste des personnes, présente les paires candidates : doublons probables en tête, homonymes en fin. Pour chaque paire, on fusionne vers la personne à conserver, ou on marque la paire comme distincte, ce qui la retire de la file.
 
