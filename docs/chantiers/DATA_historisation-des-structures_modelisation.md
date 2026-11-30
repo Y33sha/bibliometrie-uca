@@ -1,6 +1,6 @@
 # Historisation des structures — note de modélisation
 
-Proposition soumise à arbitrage. Les notions et les noms suivent le cadre de référence des structures de la recherche (septembre 2025), socle de RNeST.
+Les notions et les noms suivent le cadre de référence des structures de la recherche (septembre 2025), socle de RNeST.
 
 ## Principes
 
@@ -76,14 +76,16 @@ L'héritière d'une structure fermée est la structure issue d'une succession, d
 
 - **Appartenance au périmètre.** Une structure reconnue compte pour le périmètre si la date de publication tombe dans un de ses intervalles de `perimeter_structures`.
 - **Publication postérieure à la fermeture.** L'héritière remplace la structure reconnue. Une structure fermée sans héritière compte pour le périmètre si elle y était à sa fermeture.
+- **Publication antérieure à l'ouverture.** La structure compte pour le périmètre si elle y était à son ouverture.
+- **Équipes.** Une contribution reconnue dans une équipe compte aussi pour la structure qui l'intègre, si la relation `integrated` couvre la date de publication et si cette structure est dans le périmètre de moissonnage.
 - **Moissonnage.** Les structures fermées restent interrogées : identifiants dans les sources, collection HAL.
 - **Résolution des personnes.** L'indice laboratoire du départage et de la détection des attributions suspectes compare les filiations : une structure et son héritière forment un même indice.
 - **Périmètre de création des personnes.** Même règle que le périmètre de moissonnage.
 
 ## Lectures
 
-- Une structure se lit avec ses seules publications. Une option ajoute les publications de ses prédécesseurs.
-- Les filtres et les facettes proposent les structures fermées, signalées avec leurs dates.
+- Une structure se lit avec ses seules publications.
+- Les filtres et les facettes signalent les structures fermées.
 - Les pages de structure montrent les dates, les relations datées, les prédécesseurs et les successeurs.
 
 ## Base RH
@@ -117,8 +119,3 @@ Chaque structure d'une filiation a ses propres identifiants : ROR, RNSR, collect
 | Unité propre d'un organisme devenue unité mixte | Tutelle `principal_supervisor` de l'université ouverte à la date d'effet. Les publications antérieures sortent du périmètre, sauf mention de l'université dans l'adresse. |
 | Laboratoire d'une autre université, université tutelle associée | `associate_supervisor`. La structure reste hors de `perimeter_structures`. Une contribution entre dans le périmètre par une autre preuve : mention de l'université, identifiant d'une personne RH. |
 | Fédération | Tutelles `principal_supervisor`. Laboratoires `participating`. |
-
-## Points à arbitrer
-
-1. **Publication antérieure à l'ouverture.** Une publication signée d'une structure avant sa date de début : comptée si la structure est dans le périmètre à son ouverture ? Proposition : oui, comme pour une publication postérieure à la fermeture.
-2. **Éclatement.** La lecture d'une structure issue d'un éclatement, avec ses prédécesseurs, inclut-elle les publications de la structure d'origine ?

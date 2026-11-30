@@ -126,9 +126,10 @@ Le cadre de référence des structures de la recherche (septembre 2025) fonde le
 
 ### Phase 7 — Lectures
 
-- [ ] Pages de structure : dates, prédécesseurs, successeurs
-- [ ] Filtres et statistiques : structures fermées, unité lue avec ses prédécesseurs
-- [ ] Périodes RH bornées par la fermeture de leur structure, puis lues comme l'héritière : unité actuelle, filtre par laboratoire de l'annuaire, membres d'un laboratoire
+- [ ] Contributions d'une équipe comptées aussi pour la structure qui l'intègre
+- [x] Pages de structure : dates, prédécesseurs, successeurs
+- [x] Filtres, facettes et statistiques : structures fermées signalées
+- [x] Périodes RH bornées par la fermeture de leur structure, puis lues comme l'héritière : unité actuelle, filtre par laboratoire de l'annuaire, membres d'un laboratoire
 - [ ] « Unité » à la place de « laboratoire » dans l'interface
 
 ### Phase 8 — Application au contrat
@@ -151,3 +152,4 @@ Le cadre de référence des structures de la recherche (septembre 2025) fonde le
 - RNSR : source des filiations, des tutelles et des équipes en attendant RNeST ?
 - Plateformes : quelle source ?
 - Équipes des laboratoires fusionnés : tutelle après la fusion ?
+- Lecture d'une unité avec les publications de ses prédécesseurs : utile ? Pour un éclatement, avec les publications de la structure d'origine ?
