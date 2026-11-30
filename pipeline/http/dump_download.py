@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -122,7 +122,7 @@ def downloaded_dump(
     logger: logging.Logger,
     max_bytes: int,
     allowed_redirect_hosts: frozenset[str] = frozenset(),
-) -> Iterator[str]:
+) -> Generator[str]:
     """Télécharge le dump dans un fichier temporaire `file_name` et renvoie son chemin, le temps du bloc.
 
     Le répertoire temporaire est le seul emplacement en écriture du conteneur (`tmpfs` sur `/tmp`). Le fichier est supprimé à la sortie du bloc. Lève `DumpUnavailableError` quand le téléchargement échoue, avant le début du bloc.

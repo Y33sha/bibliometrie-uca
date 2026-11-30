@@ -8,7 +8,7 @@ Le seuil de 10 absorbe une série ponctuelle d'échecs de requêtes concurrentes
 from __future__ import annotations
 
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
@@ -101,7 +101,7 @@ def source_tripped() -> bool:
 @contextmanager
 def source_circuit_breaker(
     source: str, *, threshold: int = DEFAULT_THRESHOLD, max_per_second: float | None = None
-) -> Iterator[SourceCircuitBreaker]:
+) -> Generator[SourceCircuitBreaker]:
     """Pose le breaker de `source` dans la `ContextVar` le temps du bloc.
 
     Args:

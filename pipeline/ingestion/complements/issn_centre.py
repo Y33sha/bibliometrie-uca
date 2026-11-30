@@ -11,7 +11,7 @@ import io
 import logging
 import re
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 
 from pipeline.http.dump_download import downloaded_dump
@@ -41,7 +41,7 @@ def read_issnl_table(path: str) -> Iterator[tuple[str, str]]:
 @contextmanager
 def downloaded_issnl_table(
     *, user_agent: str, logger: logging.Logger
-) -> Iterator[Iterator[tuple[str, str]]]:
+) -> Generator[Iterator[tuple[str, str]]]:
     """Télécharge la table ISSN-L et renvoie ses couples (ISSN, ISSN-L), le temps du bloc. Lève `DumpUnavailableError` quand le téléchargement échoue, avant le début du bloc."""
     with downloaded_dump(
         ISSNL_TABLE_URL,

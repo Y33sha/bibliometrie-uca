@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import csv
 import logging
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 
 from pipeline.http.dump_download import downloaded_dump
@@ -41,7 +41,7 @@ def read_doaj_dump_rows(path: str) -> Iterator[dict[str, str]]:
 @contextmanager
 def downloaded_doaj_dump(
     *, user_agent: str, logger: logging.Logger
-) -> Iterator[Iterator[dict[str, str]]]:
+) -> Generator[Iterator[dict[str, str]]]:
     """Télécharge le dump CSV du DOAJ et renvoie ses lignes, le temps du bloc.
 
     Le dump transite par un fichier temporaire, relu par le module CSV : une entrée du CSV peut contenir des sauts de ligne dans ses champs. Lève `DumpUnavailableError` quand le téléchargement échoue, avant le début du bloc.

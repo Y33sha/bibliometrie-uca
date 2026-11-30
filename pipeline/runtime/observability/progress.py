@@ -12,7 +12,7 @@ Usage :
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from types import TracebackType
 from typing import Protocol
@@ -313,7 +313,7 @@ def track_progress(
     interval_s: float = MILESTONE_INTERVAL_S,
     count_kept: bool = False,
     erase: bool = False,
-) -> Iterator[Progress]:
+) -> Generator[Progress]:
     """Ouvre un suivi d'avancement et le referme à la sortie du bloc.
 
     Args:
@@ -411,7 +411,7 @@ class Waiting:
 
 
 @contextmanager
-def waiting(label: str, logger: ScopedOrPlainLogger | None) -> Iterator[Waiting]:
+def waiting(label: str, logger: ScopedOrPlainLogger | None) -> Generator[Waiting]:
     """Signale un travail en cours pendant tout le bloc, sans mesure d'avancement."""
     w = Waiting(label, logger)
     try:

@@ -8,7 +8,7 @@ Lancement en développement : `bash start.sh`.
 import logging
 import os
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import anyio.to_thread
@@ -77,7 +77,7 @@ logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     check_auth_config()
     # Le limiteur est attaché à la boucle d'événements : il se règle une fois celle-ci démarrée.
     anyio.to_thread.current_default_thread_limiter().total_tokens = settings.api_threadpool_size

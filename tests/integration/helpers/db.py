@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import os
 import pathlib
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from functools import cache
 from typing import Any
@@ -56,14 +56,14 @@ def _owner_engine() -> Engine:
 
 
 @contextmanager
-def owner_connection() -> Iterator[Connection]:
+def owner_connection() -> Generator[Connection]:
     """Ouvre une connexion SQLAlchemy sous le propriétaire du schéma, en validation immédiate, rendue au pool à la sortie."""
     with _owner_engine().connect() as conn:
         yield conn
 
 
 @contextmanager
-def owner_pool() -> Iterator[psycopg.Cursor[dict[str, Any]]]:
+def owner_pool() -> Generator[psycopg.Cursor[dict[str, Any]]]:
     """Ouvre un curseur psycopg à lignes en dictionnaire sur une connexion `owner_connection`, fermé à la sortie."""
     with owner_connection() as conn:
         with conn.connection.driver_connection.cursor(row_factory=dict_row) as cur:

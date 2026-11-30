@@ -5,7 +5,7 @@ Une requête de lecture ouvre ses connexions par la composition root de l'API, e
 Un middleware de l'API déclare la requête de lecture par `read_request()`. Hors de cette déclaration, le garde-fou laisse tout passer : le pipeline et les scripts en ligne de commande écrivent.
 """
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
@@ -15,7 +15,7 @@ _read_request: ContextVar[bool] = ContextVar("read_request", default=False)
 
 
 @contextmanager
-def read_request() -> Iterator[None]:
+def read_request() -> Generator[None]:
     """Déclare le bloc au service d'une requête de lecture.
 
     La déclaration suit le contexte d'exécution. Elle vaut pour le thread de la route, et pour les threads démarrés par une lecture parallélisée avec une copie du contexte.
