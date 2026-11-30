@@ -139,7 +139,7 @@ Le cadre de référence des structures de la recherche (septembre 2025) fonde le
 - [x] Laboratoire devenu équipe, au 1er janvier 2027
 - [x] Laboratoire devenu unité mixte avec l'université : tutelle de l'université au 1er janvier 2027
 - [x] Numéros RNSR, d'après le jeu ouvert des structures actives
-- [ ] Fédérations et CIR
+- [x] Fédérations et CIR
 - [ ] Écarts de tutelles avec la délibération, à clarifier avec la direction de la recherche
 - [ ] Dates de début des groupements d'établissements : école d'architecture établissement-composante au 1er janvier 2024
 
