@@ -213,6 +213,11 @@ _REFRESH_STRUCTURE_VIEWS = Task(
         "contributions.roles",
         "aligned_source_contributions",
         "persons.exclusion",
+        "publications.publication_date",
+        # Remontée d'une équipe à la structure qui l'intègre, dans le périmètre de moissonnage.
+        "structure_relations",
+        "perimeter_structures",
+        "config",
         "source_contribution_rors",
         "ror_relations",
         "structures.ror_id",
