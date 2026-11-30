@@ -112,11 +112,12 @@ Le cadre de référence des structures de la recherche (septembre 2025) fonde le
 
 ### Phase 5 — Pipeline et imports
 
-- [ ] Périmètre daté : appartenance d'une contribution source selon la date de sa publication
-- [ ] Reconnaissance des formes de nom des structures fermées
-- [ ] Moissonnage des structures fermées
-- [ ] Rattachement aux structures héritières, selon le modèle arbitré
-- [ ] Import RH : libellés d'unité des structures fermées et issues d'une fusion
+- [x] Périmètre daté : intervalles de `perimeter_structures`, appartenance d'une contribution source à la date de sa publication, ramenée dans la validité de la structure
+- [x] Reconnaissance des formes de nom des structures fermées : formes conservées, reconnaissance sans date
+- [x] Moissonnage des structures fermées : elles restent dans `perimeter_structures`
+- [x] Rattachement aux structures héritières (`structure_heirs`)
+- [x] Indice laboratoire du départage et des attributions suspectes : dernière héritière
+- [x] Import RH : libellés d'unité résolus par les formes de nom, structures fermées comprises
 
 ### Phase 6 — Administration
 
@@ -127,6 +128,7 @@ Le cadre de référence des structures de la recherche (septembre 2025) fonde le
 
 - [ ] Pages de structure : dates, prédécesseurs, successeurs
 - [ ] Filtres et statistiques : structures fermées, unité lue avec ses prédécesseurs
+- [ ] Périodes RH bornées par la fermeture de leur structure, puis lues comme l'héritière : unité actuelle, filtre par laboratoire de l'annuaire, membres d'un laboratoire
 - [ ] « Unité » à la place de « laboratoire » dans l'interface
 
 ### Phase 8 — Application au contrat
