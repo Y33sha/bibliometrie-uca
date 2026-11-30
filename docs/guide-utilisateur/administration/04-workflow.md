@@ -88,7 +88,7 @@ Il faut **fusionner** les doublons, en particulier après les premiers runs. Une
 - les identifiants ;
 - les publications.
 
-Deux personnes qui ont chacune une [fiche RH](../../glossaire/02-application.md#fiche-rh) ne fusionnent pas.
+Deux personnes présentes dans le [SI RH](../../glossaire/02-application.md#si-rh) ne fusionnent pas.
 
 La file des doublons par nom, dans la liste des personnes, présente les paires candidates : doublons probables en tête, homonymes en fin. Pour chaque paire, on fusionne vers la personne à conserver, ou on marque la paire comme distincte, ce qui la retire de la file.
 

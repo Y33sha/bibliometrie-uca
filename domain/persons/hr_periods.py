@@ -1,4 +1,4 @@
-"""Périodes de présence d'une personne dans une unité, d'après les exports RH : fusion, mise à jour par un export."""
+"""Périodes de présence d'une personne dans une unité, d'après les extractions RH : fusion, mise à jour par une extraction."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass, replace

@@ -1,1 +1,1 @@
-"""Publications : corrections de métadonnées des enregistrements sources, regroupement des enregistrements sources en publications, contributions, relations, sujets et statut open access."""
+"""Publications : corrections de métadonnées des enregistrements sources, résolution des publications, contributions, relations, sujets et statut open access."""

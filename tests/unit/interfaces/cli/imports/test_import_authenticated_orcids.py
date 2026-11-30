@@ -46,7 +46,7 @@ class TestLoadRows:
         assert _load_rows(chemin) == []
 
     def test_caracteres_invisibles_d_un_tableur_retires(self, tmp_path):
-        """Les espaces insécables d'un fichier composé dans un tableur sont retirés ; sinon le matching des emails échouerait sans signalement."""
+        """Les espaces insécables d'un fichier composé dans un tableur sont retirés ; sinon le rattachement des emails aux personnes échouerait sans signalement."""
         chemin = self._fichier(tmp_path, f" marie@uca.fr , {_ORCID}\n")
 
         assert _load_rows(chemin) == [("marie@uca.fr", _ORCID)]

@@ -1,4 +1,4 @@
-"""Moissonnage d'une source par l'identifiant des personnes RH, identifiant confirmé ou authentifié : socle commun des tâches `harvest_by_person`.
+"""Moissonnage d'une source par l'identifiant des personnes présentes dans le SI RH, identifiant confirmé ou authentifié : socle commun des tâches `harvest_by_person`.
 
 Chaque source est interrogée par lots de personnes, page après page, sur la plage d'années du moissonnage. Les lots réunissent les personnes qui copublient (`person_batches`). Une requête réunit tous les identifiants des personnes du lot, dans les types acceptés par la source (`SourceProfile.person_identifiers`). Les lots partent en parallèle, dans la limite de requêtes simultanées de la recherche (`max_concurrent`). Un document ramené par plusieurs lots est écrit une fois par run. Une erreur sur un lot émet un signal `harvest_error`, et le moissonnage passe au suivant.
 """
@@ -43,7 +43,7 @@ type Identifiers = Mapping[PersonIdentifierType, list[str]]
 def searched_persons(
     conn: Connection, id_types: Collection[PersonIdentifierType]
 ) -> dict[int, Identifiers]:
-    """Renvoie, par identifiant de personne RH, ses identifiants des types `id_types` aux statuts `HUMAN_ATTRIBUTION_STATUSES`. Une personne sans identifiant de ces types est absente."""
+    """Renvoie, pour chaque personne présente dans le SI RH, ses identifiants des types `id_types` aux statuts `HUMAN_ATTRIBUTION_STATUSES`. Une personne sans identifiant de ces types est absente."""
     rows = conn.execute(
         text("""
             SELECT pi.person_id, pi.id_type::text AS id_type, pi.id_value
@@ -75,7 +75,7 @@ def merge_identifiers(persons: list[Identifiers]) -> dict[PersonIdentifierType, 
 
 
 class PersonSearchHarvester[ClientT](SourceHarvester[ClientT]):
-    """Documents des personnes RH, cherchés par lots de personnes."""
+    """Documents des personnes présentes dans le SI RH, cherchés par lots de personnes."""
 
     BATCH_SIZE: ClassVar[int] = 10
     """Personnes par requête."""
@@ -103,7 +103,9 @@ class PersonSearchHarvester[ClientT](SourceHarvester[ClientT]):
     def run(self, window: HarvestWindow) -> PhaseMetrics:
         persons = searched_persons(self.conn, self.id_types)
         if not persons:
-            raise HarvestConfigError("aucune personne RH à identifiant confirmé ou authentifié")
+            raise HarvestConfigError(
+                "aucune personne présente dans le SI RH à identifiant confirmé ou authentifié"
+            )
         all_years = self._years(window)
         years = (min(all_years), max(all_years))
         publications, units = read_batching_inputs(self.conn, persons, years)

@@ -22,12 +22,12 @@ Les verdicts sur les attributions suspectes s'enregistrent en rejets ou en épin
 
 ## Imports
 
-Les scripts de `interfaces/cli/imports/` chargent le référentiel RH, les ORCID authentifiés, les frais de publication et le dump ROR. `infrastructure/db/seed.sql` charge les pays, les langues et les noms de lieux.
+Les scripts de `interfaces/cli/imports/` chargent l'extraction RH, les ORCID authentifiés, les frais de publication et le dump ROR. `infrastructure/db/seed.sql` charge les pays, les langues et les noms de lieux.
 
 ## Décisions et recalcul
 
 Une décision reste attachée à son objet quand le pipeline recalcule :
 
-- **clé naturelle** : un rejet et une fusion manuelle s'enregistrent sous la clé `(source, source_id)` des enregistrements sources. Ils suivent leurs regroupements, et ils s'appliquent au retour d'un enregistrement source disparu ;
+- **clé naturelle** : un rejet et une fusion manuelle s'enregistrent sous la clé `(source, source_id)` des enregistrements sources. Ils suivent ces enregistrements sources d'une publication à l'autre, et ils s'appliquent au retour d'un enregistrement source disparu ;
 - **identifiant stable** : les publications, les contributions et les contributions sources gardent leur identifiant quand le pipeline les recalcule. Un épinglage reste ainsi sur sa contribution source ;
 - **redirection de fusion** : l'identifiant d'une entité absorbée par une fusion redirige vers l'entité conservée (`merge_redirects`).

@@ -31,7 +31,7 @@ flowchart TB
         monographs --> serials
         platforms
     end
-    source_records -->|regroupement| publications
+    source_records -->|résolution| publications
     source_contributions -->|alignement| contributions
     contributions --> publications
     contributions -->|rattachement| persons

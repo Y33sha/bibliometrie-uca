@@ -30,13 +30,13 @@ Le pipeline moissonne neuf sources bibliographiques. Le paquet de chaque source 
 | INSPIRE-HEP | numéro d'institution, à défaut nom d'affiliation + année | — | — |
 | OPS | nom du déposant + année de priorité | — | numéro de brevet |
 
-Le moissonnage par personne interroge les identifiants des personnes RH, confirmés ou authentifiés.
+Le moissonnage par personne interroge les identifiants des personnes présentes dans le SI RH, confirmés ou authentifiés.
 
 ## Particularités
 
 - **HAL** donne, pour chaque auteur, des structures de son référentiel, sans texte d'affiliation.
 - **theses.fr** donne le rôle de chaque personne (auteur, direction, rapport, jury, présidence du jury) et son PPN IdRef, identifiant partagé avec d'autres sources. Les thèses récentes ont un DOI de l'ABES.
-- **ScanR** et **Web of Science** attribuent les ORCID des auteurs par un matching interne : le pipeline les écarte. Web of Science est interrogé seulement par un run qui le nomme (`--sources`), car son crédit d'API est limité.
+- **ScanR** et **Web of Science** attribuent les ORCID des auteurs par algorithme : le pipeline les écarte. Web of Science est interrogé seulement par un run qui le nomme (`--sources`), car son crédit d'API est limité.
 - **OpenAlex** rattache chaque auteur à une entité construite par algorithme, souvent fautive. Le pipeline lit le nom et l'ORCID donnés par la source amont d'OpenAlex. Les réponses paginées s'arrêtent à 100 auteurs par publication.
 - **Crossref** fait autorité, après theses.fr, sur les métadonnées de ses DOI. Ses affiliations sont rares : Crossref est interrogé par DOI et par ORCID, sans moissonnage par affiliation.
 - **DataCite** : un entrepôt comme Zenodo attribue un DOI à chaque version d'un dépôt, et un DOI concept à l'ensemble des versions. Les DOI d'un entrepôt sans affiliation renseignée, comme NAKALA, entrent par la recherche par DOI et le moissonnage par personne.

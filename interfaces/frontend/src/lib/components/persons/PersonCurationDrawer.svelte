@@ -42,7 +42,7 @@
 	const mergeSearch = useDebouncedSearch<PersonSearchResult>({
 		search: (q, request) =>
 			request<PersonSearchResult[]>(`/api/persons/search?search=${encodeURIComponent(q)}`),
-		// Une personne RH est toujours conservée : elle ne figure pas parmi les personnes à absorber.
+		// Une personne présente dans le SI RH est toujours conservée : elle ne figure pas parmi les personnes à absorber.
 		transform: (results) => results.filter((r) => r.id !== activeMergePersonId && !r.has_rh),
 	});
 

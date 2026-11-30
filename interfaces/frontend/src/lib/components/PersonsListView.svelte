@@ -33,7 +33,7 @@
 		apiKey?: string;
 		/** Contexte labo fixe : restreint l'annuaire aux personnes du laboratoire (période de présence ou contribution), et présélectionne le laboratoire dans la facette Laboratoires. */
 		labId?: number;
-		/** Le laboratoire `labId` compte des personnes à période de présence actuelle. Sinon, la liste s'ouvre sans les présélections Base RH et Laboratoires. */
+		/** Le laboratoire `labId` compte des personnes à période de présence actuelle. Sinon, la liste s'ouvre sans les présélections SI RH et Laboratoires. */
 		labHasMembers?: boolean;
 		urlSync?: boolean;
 		basePath?: string;

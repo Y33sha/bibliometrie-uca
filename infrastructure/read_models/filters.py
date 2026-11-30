@@ -588,7 +588,7 @@ def person_laboratory_clause(structure_ids: list[int]) -> WhereClause | None:
 
 
 def person_has_rh_clause(value: bool | None) -> WhereClause | None:
-    """Renvoie le filtre : la personne a (ou n'a pas) une fiche dans la base RH."""
+    """Renvoie le filtre : la personne est (ou n'est pas) présente dans le SI RH."""
     if value is None:
         return None
     return WhereClause("prh.id IS NOT NULL" if value else "prh.id IS NULL", {})

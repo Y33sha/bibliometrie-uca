@@ -4839,7 +4839,7 @@ export interface components {
         };
         /**
          * PersonExclusion
-         * @description Motif d'exclusion d'une personne, décidé à la main. Une personne exclue est absente de l'interface publique et du périmètre. Ses formes de nom servent au matching. Une personne qui a une fiche RH est valide.
+         * @description Motif d'exclusion d'une personne, décidé à la main. Une personne exclue est absente de l'interface publique et du périmètre. Ses formes de nom servent au rattachement des contributions. Une personne qui a une fiche RH est valide.
          * @enum {string}
          */
         PersonExclusion: "not_a_person" | "out_of_perimeter";

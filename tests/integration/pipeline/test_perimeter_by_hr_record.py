@@ -22,7 +22,7 @@ _ORCID = "0000-0001-2345-6789"
 
 @pytest.fixture
 def rh_person(sa_sync_conn) -> int:
-    """Insère une personne RH présente de 2020 à 2023, à ORCID confirmé."""
+    """Insère une personne présente dans le SI RH de 2020 à 2023, à ORCID confirmé."""
     person = insert_person(sa_sync_conn, "Rh")
     insert_hr_record(sa_sync_conn, person)
     insert_hr_period(

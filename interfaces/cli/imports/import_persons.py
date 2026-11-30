@@ -1,5 +1,5 @@
 # STATUS: recurring (imports)
-"""Import des personnes depuis un export RH (CSV ou TSV).
+"""Import des personnes depuis une extraction RH (CSV ou TSV).
 
 Usage :
     uv run python -m interfaces.cli.imports.import_persons export_rh.csv
@@ -114,7 +114,7 @@ _HEADER_SEARCH_ROWS = 20
 
 @dataclass(frozen=True)
 class HrRow:
-    """Agent d'un export RH : identité, attributs, périodes de présence."""
+    """Personne d'une extraction RH : identité, attributs, périodes de présence."""
 
     last_name: str
     first_name: str
@@ -129,7 +129,7 @@ class HrRow:
 
 @dataclass(frozen=True)
 class HrExport:
-    """Export RH : fenêtre d'observation et lignes."""
+    """Extraction RH : fenêtre d'observation et lignes."""
 
     window_start: date | None
     window_end: date | None
@@ -186,12 +186,12 @@ def _header_index(rows: Sequence[Sequence[str]]) -> int | None:
 
 
 def _cell(row: Sequence[str], idx: int | None) -> str | None:
-    # Mise à plat comme sur les champs moissonnés : un export RH transite par un tableur, d'où des espaces insécables et, sur les cellules recopiées depuis une page web, du balisage et des entités HTML.
+    # Mise à plat comme sur les champs moissonnés : une extraction RH transite par un tableur, d'où des espaces insécables et, sur les cellules recopiées depuis une page web, du balisage et des entités HTML.
     return optional_plain_text(row[idx]) if idx is not None and idx < len(row) else None
 
 
 def parse_rows(rows: Sequence[Sequence[str]]) -> HrExport:
-    """Lit un export RH déjà découpé en cellules.
+    """Lit une extraction RH déjà découpée en cellules.
 
     Raises:
         ValueError: aucune ligne d'en-têtes ne nomme le nom et le prénom.
@@ -234,7 +234,7 @@ def parse_rows(rows: Sequence[Sequence[str]]) -> HrExport:
 
 
 def read_export(filepath: str) -> HrExport:
-    """Lit un export RH CSV ou TSV. Le séparateur retenu est le premier qui fait apparaître la ligne d'en-têtes."""
+    """Lit une extraction RH CSV ou TSV. Le séparateur retenu est le premier qui fait apparaître la ligne d'en-têtes."""
     with open(filepath, encoding="utf-8-sig") as f:
         content = f.read()
     try:
@@ -469,7 +469,7 @@ class OlderExportError(ValueError):
 
 
 def import_export(conn: Connection, export: HrExport) -> dict[RhImportOutcome, int]:
-    """Importe les agents d'un export RH. Renvoie le nombre d'agents par issue. L'appelant commite.
+    """Importe les personnes d'une extraction RH. Renvoie le nombre de personnes par issue. L'appelant commite.
 
     Raises:
         OlderExportError: l'export est antérieur au dernier importé.
@@ -497,8 +497,8 @@ def import_export(conn: Connection, export: HrExport) -> dict[RhImportOutcome, i
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Import personnes RH → base")
-    parser.add_argument("file", help="Export RH (CSV ou TSV)")
+    parser = argparse.ArgumentParser(description="Import des personnes depuis une extraction RH")
+    parser.add_argument("file", help="Extraction RH (CSV ou TSV)")
     parser.add_argument(
         "--export-date",
         type=str,

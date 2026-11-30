@@ -13,7 +13,7 @@ Le [déroulement du pipeline](deroulement.html) montre le circuit des données, 
 
 ## Entrées et données déduites
 
-Les entrées du pipeline persistent d'un run à l'autre : documents moissonnés, décisions de l'administration, données importées comme le référentiel RH. Le reste se déduit de ces entrées.
+Les entrées du pipeline persistent d'un run à l'autre : documents moissonnés, décisions de l'administration, données importées comme l'extraction RH. Le reste se déduit de ces entrées.
 
 Les publications, les contributions et les contributions sources gardent leur identifiant quand le pipeline les recalcule. Une décision humaine reste ainsi attachée à son objet : épinglage d'une contribution source, correction d'une publication.
 

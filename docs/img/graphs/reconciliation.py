@@ -1,4 +1,4 @@
-"""Génère le graphe illustratif de réconciliation des publications.
+"""Génère le graphe illustratif de la résolution des publications.
 
 Nœuds = source_records anonymes ; arêtes pleines = clés de confirmation
 partagées ; pointillé = rattachement à une publication. Trois cas remarquables :

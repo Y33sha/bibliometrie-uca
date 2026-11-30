@@ -68,7 +68,7 @@ def pinned(source_contribution_id: str) -> str:
 
 
 def active_name_form(form: str) -> str:
-    """Renvoie la condition vraie quand la forme de nom `form` (ligne de `person_name_forms`, ou son alias) désigne sa personne au matching : une forme dérivée du nom de la personne, ou une forme non rejetée."""
+    """Renvoie la condition vraie quand la forme de nom `form` (ligne de `person_name_forms`, ou son alias) désigne sa personne au rattachement des contributions : une forme dérivée du nom de la personne, ou une forme non rejetée."""
     return (
         f"({form}.status <> '{AttributionStatus.REJECTED.value}'"
         f" OR '{CANONICAL_NAME_FORM_SOURCE}' = ANY({form}.sources))"
@@ -233,7 +233,7 @@ _RH_IDENTIFIERS = f"""(
     JOIN {_HR_PRESENCE} r ON r.person_id = pi.person_id
     WHERE pi.status::text IN {in_clause(HUMAN_ATTRIBUTION_STATUSES)}
 )"""
-"""Identifiants des personnes RH, aux statuts interrogés, avec les années de présence de chaque intervalle : de l'année qui suit le début à l'année de fin. Sans date : 0, 9999."""
+"""Identifiants des personnes présentes dans le SI RH, aux statuts interrogés, avec les années de présence de chaque intervalle : de l'année qui suit le début à l'année de fin. Sans date : 0, 9999."""
 
 
 def hr_record_source_contributions(source_contribution_filter: str = "") -> str:

@@ -27,7 +27,7 @@ def build_orcid_query(orcids: list[str], first_year: int, last_year: int) -> str
 
 
 class DatacitePersonHarvester(PersonSearchHarvester[DataciteClient]):
-    """DOI DataCite des personnes RH, cherchés par ORCID."""
+    """DOI DataCite des personnes présentes dans le SI RH, cherchés par ORCID."""
 
     SOURCE = "datacite"
 

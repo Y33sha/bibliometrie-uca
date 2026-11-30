@@ -150,7 +150,7 @@ export const personExclusionLabels: Record<PersonExclusion, string> = {
 /** Libellé FR du statut d'une personne sans motif d'exclusion. */
 export const PERSON_VALID_LABEL = 'Valide';
 
-/** Libellés FR des catégories de personnel de l'export RH (`hr_records.staff_category`). Une catégorie absente s'affiche telle quelle. */
+/** Libellés FR des catégories de personnel de l'extraction RH (`hr_records.staff_category`). Une catégorie absente s'affiche telle quelle. */
 export const staffCategoryLabels: Record<string, string> = {
 	ENSEIG: 'Enseignants',
 	BIATSS: 'BIATSS'

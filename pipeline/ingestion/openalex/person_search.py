@@ -24,7 +24,7 @@ def build_orcid_filter(orcids: list[str], first_year: int, last_year: int) -> st
 
 
 class OpenalexPersonHarvester(PersonSearchHarvester[OpenalexClient]):
-    """Works OpenAlex des personnes RH, cherchés par ORCID."""
+    """Works OpenAlex des personnes présentes dans le SI RH, cherchés par ORCID."""
 
     SOURCE = "openalex"
     # OpenAlex accepte jusqu'à 100 valeurs réunies par OU dans un filtre.

@@ -9,7 +9,7 @@ Un [périmètre](../donnees/02-entites.md#structures-et-périmètres) est un ens
 La phase `affiliations` fait entrer une contribution source dans le périmètre par un **indice** (`domain/structures/perimeter_evidence.py`) :
 
 - une structure du périmètre, reconnue dans une adresse ou donnée par la source (ROR, structure HAL) ;
-- l'identifiant d'une personne du référentiel RH, pour une publication parue pendant son contrat ;
+- l'identifiant d'une personne présente dans le SI RH, pour une publication parue pendant son contrat ;
 - une thèse soutenue dans un établissement du périmètre, ou préparée dans un laboratoire partenaire du périmètre ;
 - une famille de brevets déposée par une structure du périmètre.
 
@@ -27,5 +27,6 @@ Une contribution réunit les indices de ses contributions sources. Une publicati
 
 - La phase `publications` crée une publication seulement pour un enregistrement source du périmètre.
 - La phase `persons` crée une personne seulement pour une contribution du périmètre.
-- La phase `finalize` supprime une publication sans enregistrement source, ou sans contribution rattachée à une personne ni thèse ou brevet du périmètre.
-- La phase `persons` supprime une personne sans contribution du périmètre, sauf si elle a une fiche RH ou fait l'objet d'une décision humaine.
+- La phase `finalize` supprime une publication sans enregistrement source.
+- La phase `finalize` supprime une publication sans contribution rattachée à une personne, sauf une thèse ou un brevet du périmètre.
+- La phase `persons` supprime une personne sans contribution du périmètre, sauf si elle est présente dans le SI RH ou fait l'objet d'une décision humaine.

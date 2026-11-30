@@ -27,7 +27,7 @@ def build_orcid_filter(orcids: list[str], first_year: int, last_year: int) -> st
 
 
 class CrossrefPersonHarvester(PersonSearchHarvester[CrossrefClient]):
-    """Œuvres Crossref des personnes RH, cherchées par ORCID."""
+    """Œuvres Crossref des personnes présentes dans le SI RH, cherchées par ORCID."""
 
     SOURCE = "crossref"
 

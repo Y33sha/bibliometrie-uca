@@ -19,7 +19,7 @@ dependencies = [
     "python-dotenv==1.2.4",      # requis par pydantic-settings pour env_file ; jamais importé
     "pydantic==2.14.3",          # requis par pydantic-settings et utilisé directement
     "pydantic-settings==2.16.3",
-    "pyahocorasick==2.3.1",      # automate Aho-Corasick : matching multi-formes des adresses (phase affiliations)
+    "pyahocorasick==2.3.1",      # automate Aho-Corasick : recherche des formes de nom dans les adresses (phase affiliations)
     "defusedxml==0.7.1",         # lecture du TEI des enregistrements HAL, sans développer les entités XML
     "igraph==1.0.0",             # partition de Leiden des publications d'une personne (phase suspect_attributions)
     "orjson>=3.13.0",

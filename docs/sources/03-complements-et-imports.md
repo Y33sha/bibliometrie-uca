@@ -16,4 +16,4 @@ Les sources complémentaires renseignent les DOI, les revues et l'open access. L
 
 ## Imports
 
-Les scripts de `interfaces/cli/imports/` chargent les données de l'établissement et des référentiels : l'export RH, les frais de publication, les ORCID authentifiés, le dump ROR, le DOAJ et les exports de Web of Science. Chaque script documente le format qu'il lit.
+Les scripts de `interfaces/cli/imports/` chargent les données de l'établissement et des référentiels : l'extraction RH, les frais de publication, les ORCID authentifiés, le dump ROR, le DOAJ et les exports de Web of Science. Chaque script documente le format qu'il lit.

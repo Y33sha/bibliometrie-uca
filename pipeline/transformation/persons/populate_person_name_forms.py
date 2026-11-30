@@ -38,7 +38,7 @@ class SyncCounts(NamedTuple):
 
 
 def fetch_persons_names(conn: Connection) -> list[PersonNameRow]:
-    """Renvoie le nom de chaque personne, exclues comprises : leurs formes de nom servent au matching, qui ne recrée donc pas ces personnes."""
+    """Renvoie le nom de chaque personne, exclues comprises : leurs formes de nom servent au rattachement des contributions, qui ne recrée donc pas ces personnes."""
     rows = conn.execute(
         text("""
             SELECT id,

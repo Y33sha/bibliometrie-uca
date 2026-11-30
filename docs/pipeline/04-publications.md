@@ -1,6 +1,6 @@
 # Publications
 
-*À jour le 2026-11-30.*
+*À jour le 2026-12-01.*
 
 Une [publication](../donnees/02-entites.md#publications-et-contributions) réunit les enregistrements sources qui décrivent le même document, toutes sources confondues. La phase `publications` rattache chaque enregistrement source à sa publication, puis calcule les métadonnées de chaque publication.
 
@@ -27,11 +27,11 @@ Chaque partition aboutit à une seule publication :
 
 ![Graphe de résolution : enregistrements sources reliés par clés partagées, partitionnés puis rattachés à des publications](../img/graphs/reconciliation.png)
 
-La réconciliation traite les enregistrements sources modifiés et leur voisinage direct, c'est-à-dire les enregistrements sources qui partagent une clé avec eux.
+La résolution des publications traite les enregistrements sources modifiés et leur voisinage direct, c'est-à-dire les enregistrements sources qui partagent une clé avec eux.
 
-## Corriger avant de regrouper
+## Corriger avant de rattacher
 
-Une erreur de source fausse le regroupement : un chapitre qui a le DOI de son ouvrage fusionnerait avec l'ouvrage. La phase `metadata_correction` corrige donc les enregistrements sources avant la réconciliation : type de document, DOI partagés par des œuvres distinctes, DOI inconnus de doi.org, DOI d'une version relié à celui de l'œuvre. La valeur d'origine est conservée, et chaque run recalcule la correction depuis elle.
+Une erreur de source fausse le rattachement : un chapitre qui a le DOI de son ouvrage fusionnerait avec l'ouvrage. La phase `metadata_correction` corrige donc les enregistrements sources avant la résolution des publications : type de document, DOI partagés par des œuvres distinctes, DOI inconnus de doi.org, DOI d'une version relié à celui de l'œuvre. La valeur d'origine est conservée, et chaque run recalcule la correction depuis elle.
 
 ## Métadonnées de la publication
 

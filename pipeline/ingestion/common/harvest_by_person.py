@@ -30,7 +30,7 @@ def _search(source: str) -> TaskRun:
 _CHILDREN = tuple(
     Task(
         str(source),
-        summary=f"Interroge {source_label(source)} sur les identifiants des personnes du référentiel RH.",
+        summary=f"Interroge {source_label(source)} sur les identifiants des personnes présentes dans le SI RH.",
         reads=(
             "config",
             "contributions",
@@ -43,7 +43,7 @@ _CHILDREN = tuple(
             "structures",
         ),
         writes=("staging", "staging_normalization_queue"),
-        # Identifiants des personnes RH et publications qui composent les lots, posés par les phases suivantes.
+        # Identifiants des personnes présentes dans le SI RH et publications qui composent les lots, posés par les phases suivantes.
         previous_runs=(
             "contributions",
             "person_identifiers",

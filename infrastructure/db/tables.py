@@ -1423,7 +1423,7 @@ hr_records = Table(
 )
 
 
-# Période de présence d'une personne dans une unité, d'après l'export RH. `structure_id` est renseigné quand l'unité est un laboratoire de `structures`.
+# Période de présence d'une personne dans une unité, d'après le SI RH. `structure_id` est renseigné quand l'unité est un laboratoire de `structures`.
 hr_periods = Table(
     "hr_periods",
     metadata,

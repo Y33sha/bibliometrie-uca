@@ -37,7 +37,7 @@ def build_identifiers_query(
 
 
 class ScanrPersonHarvester(PersonSearchHarvester[ScanrClient]):
-    """Documents ScanR des personnes RH, cherchés par IdRef et ORCID."""
+    """Documents ScanR des personnes présentes dans le SI RH, cherchés par IdRef et ORCID."""
 
     SOURCE = "scanr"
     BATCH_SIZE: ClassVar[int] = 30

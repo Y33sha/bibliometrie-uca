@@ -32,7 +32,7 @@ Contribution du périmètre sans personne : le pipeline n'a pas su à qui la rat
 Personne nommée dans un [enregistrement source](#enregistrement-source), avec son rôle : auteur, direction de thèse, membre du jury, inventeur… Elle garde le nom tel que la source l'écrit, et parfois des identifiants (ORCID, IdRef…) et des [adresses](01-metier.md#adresse).
 
 ## Correction
-Modification d'une métadonnée fausse d'un enregistrement source par une règle du pipeline : type de document erroné, DOI qui désigne un autre document… La valeur d'origine est conservée. Voir [Publications](../pipeline/04-publications.md#corriger-avant-de-regrouper).
+Modification d'une métadonnée fausse d'un enregistrement source par une règle du pipeline : type de document erroné, DOI qui désigne un autre document… La valeur d'origine est conservée. Voir [Publications](../pipeline/04-publications.md#corriger-avant-de-rattacher).
 
 ## Décision humaine
 Choix de l'administration que le pipeline conserve d'un run à l'autre : épinglage, rejet, fusion, exclusion, statut d'un identifiant, rattachement d'une adresse à une structure… Voir [Entrées et décisions humaines](../donnees/03-entrees-et-decisions.md).
@@ -49,9 +49,6 @@ Décision de l'administration qui fixe une contribution source sur une personne.
 ## Exclusion
 Décision de l'administration qui retire une personne de l'interface publique et du périmètre. Une personne est exclue quand elle n'en est pas une (un nom d'organisme pris pour un auteur), ou quand elle est entrée dans le périmètre par erreur.
 
-## Fiche RH
-Données d'un agent de l'établissement, importées du système d'information des ressources humaines : matricule, catégorie, [corps](01-metier.md#corps), grade, [périodes de présence](#période-de-présence). La documentation parle aussi de base RH, d'export RH ou d'extraction RH. Un chercheur qui a une fiche RH est une personne RH.
-
 ## Forme de nom
 Graphie sous laquelle une structure, un éditeur ou une personne apparaît dans les données : « Lab. de mathématiques », « UMR 1234 », « Dupont, J. ». Le pipeline s'en sert pour reconnaître une structure dans une adresse, un éditeur dans les métadonnées, une personne dans une liste d'auteurs.
 
@@ -67,7 +64,7 @@ Fusion de publications décidée par l'administration, quand aucun identifiant c
 Raison pour laquelle une contribution ou une publication relève du [périmètre](#périmètre) :
 
 - une structure du périmètre, reconnue dans une adresse, ou donnée par la source sous forme de ROR ou de structure HAL ;
-- l'identifiant d'un chercheur qui a une fiche RH, pour une publication parue pendant sa présence ;
+- l'identifiant d'un chercheur présent dans le [SI RH](#si-rh), pour une publication parue pendant sa présence ;
 - une thèse soutenue dans un établissement du périmètre, ou préparée dans un de ses laboratoires ;
 - un brevet déposé par une structure du périmètre.
 
@@ -87,19 +84,16 @@ Le mot a deux sens :
 Classement des sources, de celle qui fait foi à celle qui sert en dernier recours, pour les métadonnées d'une publication. theses.fr fait autorité sur les thèses, OPS sur les brevets, Crossref et DataCite sur leurs propres DOI.
 
 ## Période de présence
-Intervalle pendant lequel un agent appartient à une unité, d'après les exports RH. Une publication parue pendant cette période relève du périmètre par l'identifiant du chercheur.
+Intervalle pendant lequel une personne appartient à une unité, d'après le [SI RH](#si-rh). Une publication parue pendant cette période relève du périmètre par l'identifiant du chercheur.
 
 ## Périmètre
 Ensemble des structures étudiées : quelques structures racines, comme une université, et les structures qui en dépendent, comme ses laboratoires et leurs équipes. Le périmètre décide quels documents moissonner, quelles contributions comptent, et pour quels auteurs créer une personne. Voir [Périmètre](../pipeline/03-perimetre.md).
 
 ## Personne
-Chercheur identifié à travers les sources. Une personne réunit toutes les contributions d'une même personne réelle. L'interface parle de « chercheurs ». Seuls les auteurs liés au périmètre ont une personne : contribution du périmètre, fiche RH ou décision de l'administration.
+Chercheur identifié à travers les sources. Une personne réunit toutes les contributions d'une même personne réelle. L'interface parle de « chercheurs ». Seuls les auteurs liés au périmètre ont une personne : contribution du périmètre, présence dans le [SI RH](#si-rh) ou décision de l'administration.
 
 ## Rattachement
 Lien établi entre deux éléments : une adresse et une structure ; un enregistrement source et sa publication, sa revue ou son éditeur ; une contribution et sa personne. Pour une contribution, on parle aussi d'attribution.
-
-## Réconciliation
-Regroupement en publications des enregistrements sources qui décrivent le même document. Elle rattache un enregistrement source à une publication existante, fusionne deux publications qui désignent le même document, ou scinde une publication qui en réunissait deux. Voir [Publications](../pipeline/04-publications.md).
 
 ## Reconstruction
 Nouveau calcul de tout le stock, pour appliquer une règle modifiée aux données déjà traitées. En temps normal, le pipeline retraite seulement ce qui a changé depuis le run précédent.
@@ -109,6 +103,15 @@ Décision de l'administration qui écarte une personne d'une publication. La per
 
 ## Relation entre publications
 Lien orienté d'une publication vers une autre : preprint d'un article, supplément, partie d'un ouvrage, erratum, avis de rétractation, traduction, data paper qui décrit un jeu de données…
+
+## Résolution d'entités
+Terme générique pour l'opération qui rattache chaque enregistrement à une entrée d'un référentiel, et crée l'entrée qui manque. L'application résout ainsi les [publications](#résolution-des-publications) et les personnes ([rattachement](#rattachement) des contributions).
+
+## Résolution des publications
+Rattachement de chaque enregistrement source à la publication du même document, avec création de la publication qui manque. La résolution fusionne aussi deux publications qui désignent le même document, ou scinde une publication qui en réunissait deux. Le code l'appelle réconciliation (`domain/publications/reconciliation.py`). Voir [Publications](../pipeline/04-publications.md).
+
+## SI RH
+Système d'information des ressources humaines de l'établissement. Une personne présente dans le SI RH y a une fiche RH : matricule, catégorie, [corps](01-metier.md#corps), grade, [périodes de présence](#période-de-présence). L'application importe des extractions du SI RH (`interfaces/cli/imports/import_persons.py`).
 
 ## Source
 Base de données interrogée par le pipeline : HAL, OpenAlex, Web of Science, ScanR, theses.fr, Crossref, DataCite, INSPIRE-HEP, OPS. Chaque source décrit les documents à sa façon. Les sources complémentaires (Unpaywall, doi.org, Sudoc…) renseignent les DOI, les revues et l'open access, sans apporter de documents. Voir les [sources bibliographiques](../sources/01-sources-bibliographiques.md).
