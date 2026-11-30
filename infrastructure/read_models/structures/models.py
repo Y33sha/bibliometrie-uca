@@ -49,6 +49,8 @@ class StructureListItem(Model):
     type: str
     ror_id: str | None
     hal_collection: str | None
+    end_date: date | None
+    """Fin d'activité : une structure à date de fin passée est fermée."""
     perimeter_ids: list[int]
     """Périmètres qui contiennent la structure, directement ou par une tutelle ; vide hors de tout périmètre."""
     tutelles: list[RelatedStructureOut] | None

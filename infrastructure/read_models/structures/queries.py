@@ -24,6 +24,7 @@ from infrastructure.read_models.filters import (
     person_exclusion_clause,
     person_laboratory_clause,
 )
+from infrastructure.read_models.sql_fragments import structure_option_label
 from infrastructure.read_models.structures.models import (
     FiliationLinkOut,
     NameFormOut,
@@ -163,7 +164,7 @@ _STRUCTURE_SORT: dict[str, str] = {
 
 _STRUCTURE_LIST_COLUMNS = """
     s.id, s.code, s.name, s.acronym, s.structure_type::text AS type,
-    s.ror_id, s.hal_collection,
+    s.ror_id, s.hal_collection, s.end_date,
     ARRAY(
         SELECT DISTINCT ps.perimeter_id FROM perimeter_structures ps
         WHERE ps.structure_id = s.id ORDER BY ps.perimeter_id
@@ -190,6 +191,7 @@ def _list_item_from_row(r: Row[tuple[object, ...]]) -> StructureListItem:
         type=r.type,
         ror_id=r.ror_id,
         hal_collection=r.hal_collection,
+        end_date=r.end_date,
         perimeter_ids=list(r.perimeter_ids),
         tutelles=[RelatedStructureOut.model_validate(x) for x in (r.tutelles or [])],
     )
@@ -270,7 +272,7 @@ class StructuresQueries:
         where, binds = _structure_where(filters, skip="tutelles")
         tutelle_rows = self._conn.execute(
             text(f"""
-                SELECT sp.id AS value, COALESCE(sp.acronym, sp.name) AS label, COUNT(*) AS n
+                SELECT sp.id AS value, {structure_option_label("sp")} AS label, COUNT(*) AS n
                 FROM structures s
                 JOIN structure_relations sr ON sr.child_id = s.id
                 JOIN structures sp ON sp.id = sr.parent_id

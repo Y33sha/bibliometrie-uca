@@ -45,6 +45,14 @@ export function filiationCaption(type: string, effectiveDate: string): string {
 	return `${labelOf(FILIATION_TYPES, type)} au ${formatDate(effectiveDate)}`;
 }
 
+/** Vrai pour une structure à date de fin passée, au jour local. */
+export function isClosed(end: string | null | undefined): boolean {
+	if (!end) return false;
+	const now = new Date();
+	const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+	return end < today;
+}
+
 /** Période de validité d'une structure : « Ouverte le 01/01/2027 », « Fermée le 31/12/2026 », ou les deux ; vide sans date. */
 export function validityCaption(start: string | null | undefined, end: string | null | undefined): string {
 	const parts = [];

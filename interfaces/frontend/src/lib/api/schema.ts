@@ -6527,6 +6527,11 @@ export interface components {
             /** Hal Collection */
             hal_collection: string | null;
             /**
+             * End Date
+             * @description Fin d'activité : une structure à date de fin passée est fermée.
+             */
+            end_date: string | null;
+            /**
              * Perimeter Ids
              * @description Périmètres qui contiennent la structure, directement ou par une tutelle ; vide hors de tout périmètre.
              */

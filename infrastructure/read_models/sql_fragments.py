@@ -50,6 +50,14 @@ def other_name_form_holders(name_form: str, person_id: str) -> str:
     )
 
 
+def structure_option_label(structure: str = "s") -> str:
+    """Renvoie le libellé de la structure aliasée `structure` dans une liste d'options : sigle, à défaut nom, suivi de « (fermée) » pour une structure fermée avant la date du jour."""
+    return (
+        f"(COALESCE({structure}.acronym, {structure}.name)"
+        f" || CASE WHEN {structure}.end_date < current_date THEN ' (fermée)' ELSE '' END)"
+    )
+
+
 def current_hr_period(period: str = "hp") -> str:
     """Renvoie la condition vraie quand la période de présence aliasée `period` couvre la date du jour. Une date absente est une borne ouverte."""
     return (

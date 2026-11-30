@@ -14,7 +14,10 @@ from infrastructure.read_models.contributions.models import (
     OrphanFilters,
 )
 from infrastructure.read_models.publications.models import PublicationLabItem
-from infrastructure.read_models.sql_fragments import contributor_display_name
+from infrastructure.read_models.sql_fragments import (
+    contributor_display_name,
+    structure_option_label,
+)
 from infrastructure.sql_fragments import (
     allows_person_creation,
     case_priority,
@@ -170,7 +173,7 @@ class ContributionsQueries:
                 SELECT lab.id, lab.label, COUNT(*) AS n
                 FROM orphan g
                 LEFT JOIN LATERAL (
-                    SELECT s.id, COALESCE(s.acronym, s.name) AS label FROM {_CONTRIBUTION_LABS}
+                    SELECT s.id, {structure_option_label("s")} AS label FROM {_CONTRIBUTION_LABS}
                 ) lab ON TRUE
                 GROUP BY lab.id, lab.label
                 ORDER BY lab.label

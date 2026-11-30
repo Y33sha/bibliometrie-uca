@@ -22,6 +22,7 @@
 	import { nextSort, sortDirection } from '#lib/sort.js';
 	import IdentifierLink from '#lib/components/IdentifierLink.svelte';
 	import { structureLabel } from '#lib/structureLabels.js';
+	import { isClosed } from '#lib/structureLinks.js';
 	import IconButton from '#lib/components/IconButton.svelte';
 	import { useDrawerParam } from '#lib/composables/useDrawerParam.svelte.js';
 	import StructureDrawer from '#lib/components/structures/StructureDrawer.svelte';
@@ -165,6 +166,7 @@
 				</td>
 				<td>
 					<a href={resolve(`structures/${s.id}`)} class="entity-link">{s.name}</a>
+					{#if isClosed(s.end_date)}<span class="muted-small">(fermée)</span>{/if}
 				</td>
 				<td class="tutelles-col muted">{(s.tutelles || []).map(structureLabel).join(', ')}</td>
 				<td>
