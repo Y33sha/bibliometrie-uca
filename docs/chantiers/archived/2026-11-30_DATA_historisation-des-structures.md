@@ -94,7 +94,7 @@ Le cadre de référence des structures de la recherche (septembre 2025) fonde le
 
 ### Phase 2 — Modélisation
 
-- [x] [Note de modélisation](DATA_historisation-des-structures_modelisation.md)
+- [x] [Note de modélisation](2026-11-30_DATA_historisation-des-structures_modelisation.md)
 - [ ] Arbitrage du modèle
 
 ### Phase 3 — Types et relations
@@ -141,11 +141,11 @@ Le cadre de référence des structures de la recherche (septembre 2025) fonde le
 - [x] Numéros RNSR, d'après le jeu ouvert des structures actives
 - [x] Fédérations et CIR
 - [ ] Écarts de tutelles avec la délibération, à clarifier avec la direction de la recherche
-- [ ] Dates de début des groupements d'établissements : école d'architecture établissement-composante au 1er janvier 2024
+- [x] Dates de début des groupements d'établissements : école d'architecture établissement-composante au 1er janvier 2024
 
 ### Phase 9 — Documentation
 
-- [ ] Mise à jour de la documentation : données (structures, données dérivées), pipeline (affiliations), guide de l'administration, glossaire
+- [x] Mise à jour de la documentation : données (structures, données dérivées), pipeline (affiliations), guide de l'administration, glossaire
 
 ## Questions ouvertes
 
