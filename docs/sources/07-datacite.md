@@ -11,9 +11,9 @@ Documentation API :
 DataCite est l'agence d'enregistrement des DOI des données de la recherche : jeux de données, logiciels, *preprints*, thèses, et plus largement tout ce que déposent les entrepôts institutionnels et disciplinaires (Zenodo, figshare, recherche-data-gouv, theses.fr, NAKALA…). Chaque préfixe DOI est rattaché à un *provider* (l'organisation déposante) et à un *client* (l'entrepôt précis).
 
 Le pipeline interroge DataCite de trois façons :
-- [moissonnage](../pipeline/02-harvest.md#moissonnage-par-affiliation-harvest), en mode `full` : par année, les DOI avec une affiliation de créateur contenant l'un des mots-clés saisis pour les structures du périmètre (champ DataCite des identifiants de structure) ;
-- [`fetch_missing_doi`](../pipeline/02-harvest.md#documents-absents-dune-source-fetch_missing) : les DOI rattachés à DataCite et trouvés seulement dans les autres sources ;
-- [moissonnage par personne](../pipeline/02-harvest.md#moissonnage-par-personne-harvest_by_person) : les DOI dont un créateur a l'ORCID d'une personne RH (`creators.nameIdentifiers.nameIdentifier`).
+- [moissonnage](../pipeline/02-moissonnage.md#retrouver-tous-les-documents), en mode `full` : par année, les DOI avec une affiliation de créateur contenant l'un des mots-clés saisis pour les structures du périmètre (champ DataCite des identifiants de structure) ;
+- [`fetch_missing`](../pipeline/02-moissonnage.md#retrouver-tous-les-documents) : les DOI rattachés à DataCite et trouvés seulement dans les autres sources ;
+- [moissonnage par personne](../pipeline/02-moissonnage.md#retrouver-tous-les-documents) : les DOI dont un créateur a l'ORCID d'une personne RH (`creators.nameIdentifiers.nameIdentifier`).
 
 Les DOI d'un entrepôt sans affiliation renseignée (NAKALA, notamment) entrent par les deux dernières voies.
 
@@ -26,7 +26,7 @@ Les DOI d'un entrepôt sans affiliation renseignée (NAKALA, notamment) entrent 
 - Adresse électronique de contact dans le `User-Agent` (`POLITE_POOL_EMAIL`)
 - Pas de quota contractuel. Débit et requêtes simultanées du pipeline : `pipeline/ingestion/api_params.py`
 
-**Prefixes API** (`https://api.datacite.org/prefixes/{prefix}`) — identifie l'organisation déposante (*provider*) et l'entrepôt (*client*) d'un préfixe DOI, pour la phase [`publishing`](../pipeline/05-publishing.md) (`resolve_datacite_publishers`), une fois connue l'agence d'enregistrement du préfixe (phase [`dois`](../pipeline/05-publishing.md#référentiel-des-doi-dois)).
+**Prefixes API** (`https://api.datacite.org/prefixes/{prefix}`) — identifie l'organisation déposante (*provider*) et l'entrepôt (*client*) d'un préfixe DOI, pour la phase `publishing` (`resolve_datacite_publishers`), une fois connue l'agence d'enregistrement du préfixe (phase `dois`).
 
 ## Données récupérées
 
@@ -89,7 +89,7 @@ Les DOI d'un entrepôt sans affiliation renseignée (NAKALA, notamment) entrent 
 
 ### Relations entre publications
 
-DataCite déclare ses relations dans `relatedIdentifiers[].relationType`, sous des valeurs comme `IsSupplementTo` ou `IsPartOf`. La phase [relations](../pipeline/11-enrichissements.md#relations-entre-publications-relations) les traduit vers son vocabulaire, et écarte celles qui désignent la même œuvre, une citation ou une évaluation.
+DataCite déclare ses relations dans `relatedIdentifiers[].relationType`, sous des valeurs comme `IsSupplementTo` ou `IsPartOf`. La phase `relations` les traduit vers son vocabulaire, et écarte celles qui désignent la même œuvre, une citation ou une évaluation.
 
 ### Type de document
 
@@ -101,10 +101,10 @@ DataCite déduit `container` des éléments liés ou de la description `SeriesIn
 
 ### Affiliations textuelles
 
-Les affiliations des créateurs sont du texte, parfois avec un ROR. Elles deviennent des adresses, examinées par la phase [`affiliations`](../pipeline/04-affiliations.md).
+Les affiliations des créateurs sont du texte, parfois avec un ROR. Elles deviennent des adresses, examinées par la phase [`affiliations`](../pipeline/03-perimetre.md).
 
 ### DOI liés et concept/version
 
-Un entrepôt comme Zenodo attribue un DOI distinct à chaque version d'un dépôt, plus un **DOI concept** stable couvrant toutes les versions. Le champ `relatedIdentifiers` expose ces liens, et la relation `IsVersionOf` pointe d'une version vers son concept. La phase [`metadata_correction`](../pipeline/06-metadata-correction.md) s'en sert pour réunir les versions et le concept dans une seule publication.
+Un entrepôt comme Zenodo attribue un DOI distinct à chaque version d'un dépôt, plus un **DOI concept** stable couvrant toutes les versions. Le champ `relatedIdentifiers` expose ces liens, et la relation `IsVersionOf` pointe d'une version vers son concept. La phase [`metadata_correction`](../pipeline/04-publications.md#corriger-avant-de-regrouper) s'en sert pour réunir les versions et le concept dans une seule publication.
 
 Les DOI apparentés (versions, formes, parties, suppléments) deviennent des identifiants liés, cherchés par la phase `fetch_missing`.

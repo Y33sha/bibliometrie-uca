@@ -1,0 +1,34 @@
+# Personnes
+
+*À jour le 2026-11-30.*
+
+Une [personne](../donnees/05-persons.md) réunit les contributions d'une personne réelle, toutes publications confondues. Deux phases la construisent : `author_grouping` aligne les auteurs d'une publication d'une source à l'autre, puis `persons` attribue chaque contribution à une personne.
+
+## Aligner les auteurs
+
+Une [contribution](../donnees/04-contributions.md) réunit les contributions sources d'un même auteur dans une publication, au plus une par enregistrement source. Les listes d'auteurs diffèrent d'une source à l'autre : graphie des noms, ordre, troncature, auteurs répétés. L'alignement suit l'ordre des listes et la ressemblance des noms (`domain/contributions/author_grouping.py`). Les contributions sources collectives et les doublons d'auteur restent hors de toute contribution.
+
+## Attribuer une contribution à une personne
+
+La phase `persons` interroge des critères, du plus fiable au moins fiable (`domain/persons/contribution_matching.py`) :
+
+1. épinglage d'une contribution source par l'administration ;
+2. identifiant : ORCID déposé par l'auteur, compte HAL, IdRef ;
+3. forme de nom ;
+4. départage des homonymes par le contexte de la publication : coauteurs, laboratoire, revue, années d'activité.
+
+Le premier critère qui propose des candidats décide. Ses candidats sont l'intersection des candidats des contributions sources de la contribution. Une contradiction entre contributions sources laisse la contribution sans personne. Un identifiant compte seulement si le nom de sa contribution source est compatible avec celui de la personne désignée.
+
+Seule une contribution du périmètre est attribuée par le nom. Une contribution du périmètre au nom inconnu crée une personne.
+
+## Arbitrage des identifiants
+
+Un identifiant est parfois placé sur un autre auteur que son titulaire. Une valeur d'identifiant contenue dans des contributions sources sous plusieurs noms va au nom majoritaire. Les autres contributions sources la neutralisent : elle n'y désigne aucune personne et n'y apporte aucun indice de [périmètre](03-perimetre.md).
+
+## Redécision
+
+Une contribution rattachée garde sa personne d'un run à l'autre. Elle est redécidée quand ses contributions sources changent, ou quand l'identifiant ou la forme de nom à l'origine du rattachement est invalidé. Une contribution épinglée garde sa personne.
+
+## Attributions suspectes
+
+La phase `suspect_attributions` signale à l'administration deux sortes de publications d'une personne : un groupe de publications isolé du reste de sa production, et une publication proche de ses publications rejetées. L'administration [rejette ou confirme](../guide-utilisateur/administration/04-workflow.md) chaque attribution signalée (`domain/persons/suspect_attributions.py`).

@@ -48,7 +48,7 @@
 | `pipeline_phase_executions` | `ops` | [Exploitation](08-ref-et-ops.md#exploitation) |
 | `place_name_forms` | `ref` | [Référentiels externes](08-ref-et-ops.md) |
 | `platforms` | `publishing` | [Édition](07-publishing.md#plateformes) |
-| `publication_author_alignment` (vue matérialisée) | `publications` | [Alignement des auteurs](../pipeline/08-author-grouping.md) |
+| `publication_author_alignment` (vue matérialisée) | `publications` | [Alignement des auteurs](../pipeline/05-personnes.md#aligner-les-auteurs) |
 | `publication_contributions_queue` | `queues` | [Données dérivées](09-donnees-derivees.md#incrémental-ou-recalcul-complet) |
 | `publication_relations` | `publications` | [Publications](03-publications.md) |
 | `publication_rors` (vue matérialisée) | `publications` | [Données dérivées](09-donnees-derivees.md#vues-matérialisées) |

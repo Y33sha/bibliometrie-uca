@@ -110,7 +110,7 @@ Les cinq champs de personnes (`auteurs`, `directeurs`, `rapporteurs`, `membresJu
 
 ### Identifiants : PPN IdRef pour les personnes, NNT pour les thèses
 
-Le PPN [IdRef](../glossaire.md#idref) d'une personne, identifiant de l'ABES partagé avec d'autres sources, sert de clé forte à la [résolution des personnes](../pipeline/09-persons.md).
+Le PPN [IdRef](../glossaire.md#idref) d'une personne, identifiant de l'ABES partagé avec d'autres sources, sert de clé forte à la [résolution des personnes](../pipeline/05-personnes.md).
 
 Le NNT (ex. `2017CLFAC001`) est l'identifiant primaire de l'enregistrement source. HAL, OpenAlex et ScanR le donnent aussi : leurs enregistrements sources sont rattachés à la même publication.
 

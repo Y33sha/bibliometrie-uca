@@ -30,7 +30,7 @@ Deux tables contiennent les décisions de l'administration sur le rattachement d
 
 ## Écriture
 
-**Pipeline.** La [phase `persons`](../pipeline/09-persons.md) arbitre les identifiants, rattache les contributions, crée les personnes, régénère les formes de nom et purge. Les identifiants lus dans les sources entrent avec le statut `pending`.
+**Pipeline.** La [phase `persons`](../pipeline/05-personnes.md) rattache les contributions, crée les personnes, régénère les formes de nom et purge. Les identifiants lus dans les sources entrent avec le statut `pending`.
 
 **Import RH** (`interfaces/cli/imports/import_persons.py`). Rattache chaque agent à sa fiche RH, ou crée la personne, et met à jour ses périodes de présence.
 

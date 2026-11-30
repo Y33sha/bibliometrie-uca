@@ -4,7 +4,7 @@
 
 Un enregistrement source est la description d'un document par une source : HAL, OpenAlex, Web of Science, ScanR, OPS, theses.fr, Crossref, DataCite ou INSPIRE-HEP. Une contribution source est une personne nommée par la source dans un enregistrement source, avec son rôle. Ces tables conservent les données de chaque source, avant tout regroupement. Toutes les sources partagent les mêmes tables, et la colonne `source` les distingue.
 
-Seul le pipeline écrit ces tables. Une métadonnée fausse se corrige par une règle de [correction](../pipeline/06-metadata-correction.md), qui garde la valeur d'origine.
+Seul le pipeline écrit ces tables. Une métadonnée fausse se corrige par une règle de [correction](../pipeline/04-publications.md#corriger-avant-de-regrouper), qui garde la valeur d'origine.
 
 ## Tables
 
@@ -53,11 +53,11 @@ Schéma PostgreSQL `sources`.
 
 ## Écriture
 
-- Les phases de [moissonnage](../pipeline/02-harvest.md) écrivent `staging` et `failed_lookups`.
-- La phase [`normalize`](../pipeline/03-normalize.md) crée et met à jour les enregistrements sources et leurs contributions sources à partir de `staging`.
-- La phase [`metadata_correction`](../pipeline/06-metadata-correction.md) corrige les métadonnées typées des enregistrements sources et calcule `doi_targets`.
-- La phase [`affiliations`](../pipeline/04-affiliations.md) écrit les indices de périmètre des contributions sources.
-- La phase [`publications`](../pipeline/07-publications.md) rattache chaque enregistrement source à sa publication.
-- La phase [`author_grouping`](../pipeline/08-author-grouping.md) marque les doublons d'auteur.
-- La phase `normalize` neutralise des identifiants : identifiant partagé dans une liste d'auteurs, [arbitrage des identifiants](../pipeline/09-persons.md#arbitrage-des-identifiants-normalizearbitrate_identifiers).
-- La phase [`countries`](../pipeline/04-affiliations.md#pays-countries) écrit les pays. Les phases [`dois`](../pipeline/05-publishing.md#référentiel-des-doi-dois) et [`open_access`](../pipeline/11-enrichissements.md#statut-open-access-open_access) écrivent `dois`.
+- Les phases de [moissonnage](../pipeline/02-moissonnage.md) écrivent `staging` et `failed_lookups`.
+- La phase [`normalize`](../pipeline/02-moissonnage.md) crée et met à jour les enregistrements sources et leurs contributions sources à partir de `staging`.
+- La phase [`metadata_correction`](../pipeline/04-publications.md#corriger-avant-de-regrouper) corrige les métadonnées typées des enregistrements sources et calcule `doi_targets`.
+- La phase [`affiliations`](../pipeline/03-perimetre.md) écrit les indices de périmètre des contributions sources.
+- La phase [`publications`](../pipeline/04-publications.md) rattache chaque enregistrement source à sa publication.
+- La phase [`author_grouping`](../pipeline/05-personnes.md#aligner-les-auteurs) marque les doublons d'auteur.
+- La phase `normalize` neutralise des identifiants : identifiant partagé dans une liste d'auteurs, [arbitrage des identifiants](../pipeline/05-personnes.md#arbitrage-des-identifiants).
+- La phase `countries` écrit les pays. Les phases `dois` et `open_access` écrivent `dois`.

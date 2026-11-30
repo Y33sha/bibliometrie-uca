@@ -8,7 +8,7 @@ Documentation API:
 - https://www.crossref.org/documentation/retrieve-metadata/rest-api/
 - https://api.crossref.org/swagger-ui/index.html
 
-Le pipeline interroge Crossref par DOI, pour les documents découverts par les autres sources ([`fetch_missing_doi`](../pipeline/02-harvest.md#documents-absents-dune-source-fetch_missing)), et par l'ORCID des personnes RH ([moissonnage par personne](../pipeline/02-harvest.md#moissonnage-par-personne-harvest_by_person)). Crossref fait autorité, après theses.fr, sur les métadonnées des DOI Crossref.
+Le pipeline interroge Crossref par DOI, pour les documents découverts par les autres sources ([`fetch_missing`](../pipeline/02-moissonnage.md#retrouver-tous-les-documents)), et par l'ORCID des personnes RH ([moissonnage par personne](../pipeline/02-moissonnage.md#retrouver-tous-les-documents)). Crossref fait autorité, après theses.fr, sur les métadonnées des DOI Crossref.
 
 ## API utilisée
 
@@ -19,7 +19,7 @@ Le pipeline interroge Crossref par DOI, pour les documents découverts par les a
 - Adresse électronique de contact dans le `User-Agent` (`POLITE_POOL_EMAIL`)
 - Limites du polite pool Crossref : 10 req/s et 3 requêtes simultanées. Débit et requêtes simultanées du pipeline : `pipeline/ingestion/api_params.py`
 
-**Prefixes API** (`https://api.crossref.org/prefixes/{prefix}`) — identifie l'éditeur (membre Crossref) d'un préfixe DOI, pour la phase [`publishing`](../pipeline/05-publishing.md) (`resolve_crossref_publishers`), une fois connue l'agence d'enregistrement du préfixe (phase [`dois`](../pipeline/05-publishing.md#référentiel-des-doi-dois)).
+**Prefixes API** (`https://api.crossref.org/prefixes/{prefix}`) — identifie l'éditeur (membre Crossref) d'un préfixe DOI, pour la phase `publishing` (`resolve_crossref_publishers`), une fois connue l'agence d'enregistrement du préfixe (phase `dois`).
 
 ## Données récupérées
 
@@ -78,7 +78,7 @@ Document `10.1063/5.0056957` (2 auteurs en mécanique). Réduit aux champs lus p
 
 ### Relations entre publications
 
-Crossref déclare ses relations dans `source_extras.relation`, sous des clés comme `is-preprint-of` ou `erratum`. La phase [relations](../pipeline/11-enrichissements.md#relations-entre-publications-relations) les traduit vers son vocabulaire, et écarte celles qui désignent la même œuvre, une citation ou une évaluation.
+Crossref déclare ses relations dans `source_extras.relation`, sous des clés comme `is-preprint-of` ou `erratum`. La phase `relations` les traduit vers son vocabulaire, et écarte celles qui désignent la même œuvre, une citation ou une évaluation.
 
 ### Affiliations mal renseignées
 

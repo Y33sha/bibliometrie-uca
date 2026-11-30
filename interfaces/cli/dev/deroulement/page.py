@@ -44,7 +44,7 @@ def code_links() -> dict[str, str]:
 
 
 def doc_href(doc: str) -> str:
-    """Renvoie l'adresse d'un chapitre de `docs/pipeline` depuis la page publiée : `02-harvest.md#ancre` donne `02-harvest/#ancre`."""
+    """Renvoie l'adresse d'un chapitre de `docs/pipeline` depuis la page publiée : `02-moissonnage.md#ancre` donne `02-moissonnage/#ancre`."""
     page, _, anchor = doc.partition("#")
     return page.removesuffix(".md") + "/" + (f"#{anchor}" if anchor else "")
 

@@ -8,7 +8,7 @@ Documentation API : https://github.com/inspirehep/rest-api-doc
 
 INSPIRE-HEP est la base disciplinaire de la physique des hautes énergies, tenue par le CERN, DESY, Fermilab, l'IHEP et SLAC. Elle couvre la discipline quel que soit le laboratoire. Ses équipes rattachent chaque auteur à des fiches d'institutions et à son profil d'auteur.
 
-Le [moissonnage](../pipeline/02-harvest.md#moissonnage-par-affiliation-harvest) d'INSPIRE-HEP cherche, année par année, les fiches dont un auteur est affilié à une institution du périmètre (champ INSPIRE-HEP des identifiants de structure). Un numéro d'institution INSPIRE est cherché par `affid`, un nom d'affiliation par `aff`.
+Le [moissonnage](../pipeline/02-moissonnage.md#retrouver-tous-les-documents) d'INSPIRE-HEP cherche, année par année, les fiches dont un auteur est affilié à une institution du périmètre (champ INSPIRE-HEP des identifiants de structure). Un numéro d'institution INSPIRE est cherché par `affid`, un nom d'affiliation par `aff`.
 
 Le filtre d'année `date` retient une fiche quand l'une de ses dates tombe dans l'année : publication, impression ou prépublication. Une fiche datée de plusieurs années de la fenêtre revient seulement dans la première.
 
@@ -64,7 +64,7 @@ Article `10.1103/PhysRevD.108.012021` de la collaboration LHCb. Réduit à un au
 
 ### Institution comme adresse
 
-L'adresse d'une contribution source est le nom de chaque institution rattachée à l'auteur (« Clermont-Ferrand U. »). La phase [`affiliations`](../pipeline/04-affiliations.md) la reconnaît par les formes de nom des structures. L'affiliation brute, reprise de l'éditeur, reste hors du payload : elle reproduit les décalages d'affiliations de certains éditeurs entre auteurs homonymes. Le ROR donné par INSPIRE va sur l'adresse d'un auteur à une seule institution.
+L'adresse d'une contribution source est le nom de chaque institution rattachée à l'auteur (« Clermont-Ferrand U. »). La phase [`affiliations`](../pipeline/03-perimetre.md) la reconnaît par les formes de nom des structures. L'affiliation brute, reprise de l'éditeur, reste hors du payload : elle reproduit les décalages d'affiliations de certains éditeurs entre auteurs homonymes. Le ROR donné par INSPIRE va sur l'adresse d'un auteur à une seule institution.
 
 ### Type de document
 
@@ -76,13 +76,13 @@ L'année est celle de la première publication (`publication_info.year`), hors e
 
 ### Auteurs
 
-L'ORCID d'un auteur sert au [rattachement des personnes](../pipeline/09-persons.md#rattacher-une-contribution-à-une-personne) (`ORCID_MATCH_SOURCES`).
+L'ORCID d'un auteur sert au [rattachement des personnes](../pipeline/05-personnes.md#attribuer-une-contribution-à-une-personne) (`ORCID_MATCH_SOURCES`).
 
-Un enregistrement source OpenAlex du même document qu'une fiche est sans contributions sources ([listes d'auteurs d'INSPIRE-HEP](../pipeline/03-normalize.md#listes-dauteurs-dinspire-hep-withhold_openalex_authors)).
+Un enregistrement source OpenAlex du même document qu'une fiche est sans contributions sources (`domain/source_records/inspire_author_lists.py`).
 
 ### Identifiants
 
-Le DOI d'un autre document (erratum, addendum, jeu de données) est lié dès qu'une de ses mentions le marque ainsi. L'identifiant arXiv devient le DOI de son dépôt (`10.48550/arxiv.<identifiant>`). Le hal-id et le numéro de fiche CDS sont des clés de confirmation de la [réconciliation](../pipeline/07-publications.md) : la fiche rejoint ainsi le dépôt HAL et la copie CDS du même article.
+Le DOI d'un autre document (erratum, addendum, jeu de données) est lié dès qu'une de ses mentions le marque ainsi. L'identifiant arXiv devient le DOI de son dépôt (`10.48550/arxiv.<identifiant>`). Le hal-id et le numéro de fiche CDS sont des clés de confirmation de la [réconciliation](../pipeline/04-publications.md#reconnaître-le-même-document) : la fiche rejoint ainsi le dépôt HAL et la copie CDS du même article.
 
 ### Revue
 
