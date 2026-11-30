@@ -1,6 +1,6 @@
 """Moissonnage OPS : tâche `harvest.ops`.
 
-Les graphies des déposants du périmètre (`api_ids.ops`) servent de termes de recherche (`pa all "…"`), réduites aux graphies minimales (`search_forms`). Une publication trouvée est gardée si l'un de ses déposants a exactement l'une de ces graphies, et si l'une de ses priorités tombe dans la fenêtre d'années, ou à défaut de date de priorité. La famille INPADOC de chaque publication gardée est lue, puis écrite dans `staging` sous le numéro de sa priorité la plus ancienne (`family_key`), si cette priorité tombe dans la fenêtre. Plusieurs familles docdb d'une même famille INPADOC donnent un seul document.
+Les graphies des déposants du périmètre (`api_ids.ops`) servent de termes de recherche (`pa all "…"`), réduites aux graphies minimales (`search_forms`). Une publication trouvée est gardée si l'un de ses déposants a exactement l'une de ces graphies, et si l'une de ses priorités tombe dans la fenêtre d'années, ou à défaut de date de priorité. La famille INPADOC de chaque publication gardée est lue, puis écrite dans `staging` sous le numéro de sa priorité la plus ancienne (`family_key`), si cette priorité tombe dans la fenêtre. Plusieurs familles docdb d'une même famille INPADOC donnent un seul document. Une publication trouvée par la recherche existe, donc une famille en 404 est indisponible (cf. `pipeline.ingestion.ops.api`) : elle compte en erreur et émet un signal `harvest_incomplete`. Le moissonnage suivant la cherche de nouveau.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from pipeline.ingestion.ops.api import (
     search_params,
 )
 from pipeline.ingestion.ops.family import family_key, family_members, first_priority
+from pipeline.runtime.observability.log_format import BRANCH_CONTINUATION, inflect, quantity
 from pipeline.runtime.observability.logging_scope import scoped_logger
 from pipeline.runtime.observability.metrics import PhaseMetrics
 from pipeline.runtime.observability.progress import Progress, track_progress
@@ -79,6 +80,20 @@ class OpsHarvester(SourceHarvester[None]):
             lambda progress: self._stage_families(publications, years, progress),
             scope="familles",
         )
+        if metrics.errors:
+            self.logger.warning(
+                "%s%s, %s au prochain run",
+                BRANCH_CONTINUATION,
+                quantity(metrics.errors, "famille indisponible", "familles indisponibles"),
+                inflect(metrics.errors, "reportée", "reportées"),
+            )
+            signal_harvest_incomplete(
+                metrics,
+                self.SOURCE,
+                "familles",
+                received=len(publications) - metrics.errors,
+                announced=len(publications),
+            )
         for form, received, total in capped:
             signal_harvest_incomplete(
                 metrics, self.SOURCE, form, received=received, announced=total
@@ -116,6 +131,7 @@ class OpsHarvester(SourceHarvester[None]):
             progress.advance()
             body = get_json(family_path(publication), label=f"famille {publication}")
             if body is None:
+                metrics.add(errors=1)
                 continue
             members = family_members(body if isinstance(body, Mapping) else {})
             key = family_key(members)

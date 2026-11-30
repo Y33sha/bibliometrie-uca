@@ -20,6 +20,8 @@ _OPS = API_BASE_URLS["ops"]
 _SEARCH = f"{_OPS}/rest-services/published-data/search/biblio"
 _FAMILY_PATH = f"{_OPS}/rest-services/family/publication/docdb"
 _APPLICATION_PATH = f"{_OPS}/rest-services/family/application/docdb"
+_PUBLICATION_PATH = f"{_OPS}/rest-services/published-data/publication/docdb"
+_NO_EXTENDED_FAMILY = "<code>SERVER.NoExtendedFamily</code>"
 _FAMILY = json.loads(
     (Path(__file__).parents[2] / "unit/pipeline/ingestion/ops/family_FR1658141.json").read_text(
         encoding="utf-8"
@@ -179,6 +181,49 @@ class TestFetchByNumber:
         async with httpx2.AsyncClient() as client:
             found = await fetch_by_number(client, "FR9999999", frozenset({APPLICATION_NUMBER}))
         assert isinstance(found, NotFound)
+
+    @pytest.mark.asyncio
+    async def test_famille_en_404_d_une_publication_existante_indisponible(self, http_mock):
+        """OPS répond 404 pour la famille de publications existantes : le numéro attend le run suivant."""
+        http_mock.get(f"{_FAMILY_PATH}/FR.3160882/biblio").mock(
+            return_value=httpx2.Response(404, text=_NO_EXTENDED_FAMILY)
+        )
+        http_mock.get(f"{_PUBLICATION_PATH}/FR.3160882/biblio").mock(
+            return_value=httpx2.Response(200, json={})
+        )
+        async with httpx2.AsyncClient() as client:
+            found = await fetch_by_number(client, "FR3160882", frozenset({PUBLICATION_NUMBER}))
+        assert isinstance(found, Unavailable)
+
+    @pytest.mark.asyncio
+    async def test_numero_de_publication_inexistant_introuvable(self, http_mock):
+        http_mock.get(f"{_FAMILY_PATH}/FR.9999999/biblio").mock(
+            return_value=httpx2.Response(404, text=_NO_EXTENDED_FAMILY)
+        )
+        http_mock.get(f"{_PUBLICATION_PATH}/FR.9999999/biblio").mock(
+            return_value=httpx2.Response(404, text="SERVER.EntityNotFound")
+        )
+        async with httpx2.AsyncClient() as client:
+            found = await fetch_by_number(client, "FR9999999", frozenset({PUBLICATION_NUMBER}))
+        assert isinstance(found, NotFound)
+
+    @pytest.mark.asyncio
+    async def test_famille_en_404_d_une_publication_trouvee_par_la_recherche_indisponible(
+        self, http_mock
+    ):
+        """Rafraîchissement d'une famille (`fetch_stale`) : sans réponse du service famille, la famille reste en base, sans marque de disparition."""
+        http_mock.get(f"{_APPLICATION_PATH}/FR.2403622/biblio").mock(
+            return_value=httpx2.Response(404, text=_NO_EXTENDED_FAMILY)
+        )
+        http_mock.get(_SEARCH).mock(
+            return_value=httpx2.Response(200, json=_search_result("FR3160882"))
+        )
+        http_mock.get(f"{_FAMILY_PATH}/FR.3160882/biblio").mock(
+            return_value=httpx2.Response(404, text=_NO_EXTENDED_FAMILY)
+        )
+        async with httpx2.AsyncClient() as client:
+            found = await fetch_by_number(client, "FR2403622", frozenset({APPLICATION_NUMBER}))
+        assert isinstance(found, Unavailable)
 
     @pytest.mark.asyncio
     async def test_recherche_saturee_abandonnee_sans_attente(self, http_mock):

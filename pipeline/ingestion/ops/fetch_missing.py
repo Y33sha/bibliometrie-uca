@@ -1,6 +1,6 @@
 """Recherche dans OPS par numéro de brevet : phase `fetch_missing` (tâche `fetch_missing.ops_by_number`) et rafraîchissement d'une famille (`fetch_stale`).
 
-Les numéros cherchés sont ceux des publications du périmètre sans famille OPS, absents de toute famille en base. Un numéro de publication donne directement sa famille, comme un numéro de demande autre qu'international. À défaut, un numéro de demande est cherché comme priorité (`pr`) : une priorité jamais publiée elle-même figure seulement dans les demandes qui la revendiquent. Une demande internationale, écrite sans son office de dépôt, est cherchée comme numéro quelconque (`num`). Une famille trouvée est gardée si ses numéros contiennent le numéro cherché.
+Les numéros cherchés sont ceux des publications du périmètre sans famille OPS, absents de toute famille en base. Un numéro de publication donne directement sa famille, comme un numéro de demande autre qu'international. À défaut, un numéro de demande est cherché comme priorité (`pr`) : une priorité jamais publiée elle-même figure seulement dans les demandes qui la revendiquent. Une demande internationale, écrite sans son office de dépôt, est cherchée comme numéro quelconque (`num`). Une famille trouvée est gardée si ses numéros contiennent le numéro cherché. Une famille en 404 d'une publication présente dans OPS est indisponible (cf. `pipeline.ingestion.ops.api`) : le numéro attend le run suivant.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from sqlalchemy import Connection, text
 from domain.source_records.identifiers import SourceIdentifierRole, SourceIdentifierType
 from domain.sources.staging import StagingEntryMode
 from domain.types import JsonValue
-from pipeline.http.lookup import NOT_FOUND, LookupOutcome, NotFound, Unavailable
+from pipeline.http.lookup import NOT_FOUND, UNAVAILABLE, LookupOutcome, NotFound, Unavailable
 from pipeline.ingestion.common.failed_lookups import (
     LookupIdType,
     pending_failed_lookup_sql,
@@ -27,6 +27,7 @@ from pipeline.ingestion.ops.api import (
     family_path,
     get_json_async,
     publication_forms,
+    publication_path,
     search_page,
     search_params,
 )
@@ -94,7 +95,7 @@ async def _family(
 async def _family_by_search(
     client: httpx2.AsyncClient, number: str
 ) -> LookupOutcome[Mapping[str, JsonValue]]:
-    """Renvoie la famille de la première publication trouvée par la recherche d'un numéro de demande : comme priorité (`pr`), ou, pour une demande internationale écrite sans son office de dépôt, comme numéro quelconque (`num`). Une recherche refusée pour surcharge donne `UNAVAILABLE` sans attente : le numéro attend le run suivant."""
+    """Renvoie la famille de la première publication trouvée par la recherche d'un numéro de demande : comme priorité (`pr`), ou, pour une demande internationale écrite sans son office de dépôt, comme numéro quelconque (`num`). Une recherche refusée pour surcharge donne `UNAVAILABLE` sans attente : le numéro attend le run suivant. La publication trouvée existe, donc une famille en 404 donne `UNAVAILABLE`."""
     query = f"num={number}" if number.startswith("WO") else f"pr={number}"
     body = await get_json_async(
         client,
@@ -108,13 +109,18 @@ async def _family_by_search(
     _, hits = search_page(body)
     if not hits:
         return NOT_FOUND
-    return await _family(client, family_path(hits[0].publication), f"famille {hits[0].publication}")
+    publication = hits[0].publication
+    found = await _family(client, family_path(publication), f"famille {publication}")
+    return UNAVAILABLE if isinstance(found, NotFound) else found
 
 
 async def fetch_by_number(
     client: httpx2.AsyncClient, number: str, types: frozenset[LookupIdType]
 ) -> LookupOutcome[Mapping[str, JsonValue]]:
-    """Renvoie la famille qui contient `number` sous l'un de ses types, son absence ou l'indisponibilité d'OPS."""
+    """Renvoie la famille qui contient `number` sous l'un de ses types, son absence ou l'indisponibilité d'OPS.
+
+    Un numéro de publication sans famille servie est cherché dans le service bibliographique : présent, sa famille est indisponible.
+    """
     lookups: list[Callable[[], Awaitable[LookupOutcome[Mapping[str, JsonValue]]]]] = []
     if _PUBLICATION in types:
         lookups += [
@@ -125,12 +131,14 @@ async def fetch_by_number(
         if (path := application_family_path(number)) is not None:
             lookups.append(lambda: _family(client, path, f"famille de la demande {number}"))
         lookups.append(lambda: _family_by_search(client, number))
+    served = False
     for lookup in lookups:
         found = await lookup()
         if isinstance(found, Unavailable):
             return found
         if isinstance(found, NotFound):
             continue
+        served = True
         published, filed = family_numbers(
             family_members(found["family"] if isinstance(found["family"], Mapping) else {})
         )
@@ -138,6 +146,12 @@ async def fetch_by_number(
             _APPLICATION in types and number in filed
         ):
             return found
+    if _PUBLICATION in types and not served:
+        biblio = await get_json_async(
+            client, publication_path(number), label=f"publication {number}"
+        )
+        if not isinstance(biblio, NotFound):
+            return UNAVAILABLE
     return NOT_FOUND
 
 

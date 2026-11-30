@@ -1,6 +1,8 @@
 """Accès à l'API OPS de l'Office européen des brevets : recherche bibliographique et famille INPADOC.
 
 Les requêtes suivent la politique commune de `pipeline.http.http_retry`. Le flux d'authentification `OpsAuth` obtient le jeton d'accès par la clé et le secret de l'application (`client_credentials`), le joint à chaque requête et le renouvelle sur un refus 401. En surcharge, OPS refuse une requête par un 403 et passe au noir le feu du service dans l'en-tête `X-Throttling-Control` : la requête est retentée après `OVERLOAD_PAUSE` secondes (`overload_refusal`). Les recherches, limitées à quelques requêtes par minute quand OPS est chargé, partent au plus une toutes les `SEARCH_INTERVAL` secondes.
+
+Le service famille répond 404 (`SERVER.NoExtendedFamily`) pour un numéro inexistant, mais aussi pour des publications existantes. La famille en 404 d'une publication présente dans le service bibliographique (`publication_path`) est donc indisponible.
 """
 
 from __future__ import annotations
@@ -144,6 +146,11 @@ async def get_json_async(
 def family_path(publication: str) -> str:
     """Chemin de la famille INPADOC d'un numéro de publication sans code de type (`FR3053353` → `FR.3053353`, au format docdb), avec la bibliographie de chaque membre."""
     return f"/rest-services/family/publication/docdb/{publication[:2]}.{publication[2:]}/biblio"
+
+
+def publication_path(publication: str) -> str:
+    """Chemin de la bibliographie d'un numéro de publication sans code de type, au format docdb (`FR3053353` → `FR.3053353`)."""
+    return f"/rest-services/published-data/publication/docdb/{publication[:2]}.{publication[2:]}/biblio"
 
 
 def publication_forms(publication: str) -> list[str]:

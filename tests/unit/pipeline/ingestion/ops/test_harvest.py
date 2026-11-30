@@ -60,6 +60,28 @@ def test_un_depassement_du_plafond_de_recherche_emet_un_signal(monkeypatch):
     ]
 
 
+def test_famille_en_404_comptee_indisponible_et_signalee(monkeypatch, caplog):
+    """La publication trouvée par la recherche existe : sa famille en 404 est indisponible, reportée au moissonnage suivant."""
+    harvester = ops_harvest.OpsHarvester(None, logging.getLogger("test_ops"), None)  # type: ignore[arg-type]
+    monkeypatch.setattr(harvester, "_api_ids", lambda: ["univ clermont auvergne"])
+    monkeypatch.setattr(harvester, "_years", lambda window: [2021])
+    monkeypatch.setattr(
+        harvester, "_search", lambda form: ([_hit(("UNIV CLERMONT AUVERGNE [FR]",))], 1)
+    )
+    monkeypatch.setattr(ops_harvest, "get_json", lambda *a, **k: None)
+
+    with caplog.at_level(logging.WARNING):
+        metrics = harvester.run(HarvestWindow())
+
+    assert metrics.errors == 1
+    assert [(s["code"], s["message"]) for s in metrics.signals] == [
+        ("harvest_incomplete", "OPS familles : 0 documents reçus sur 1 annoncés")
+    ]
+    assert [r.getMessage() for r in caplog.records] == [
+        "  │  1 famille indisponible, reportée au prochain run"
+    ]
+
+
 def _hit(applicants: tuple[str, ...], dates: tuple[str, ...] = ("20210302",)) -> SearchHit:
     return SearchHit(
         family_id="1", publication="FR3120309", priority_dates=dates, applicants=applicants
