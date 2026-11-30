@@ -16,7 +16,7 @@ Proposition soumise à arbitrage. Les notions et les noms suivent le cadre de r�
 | `start_date`, `end_date` | Validité de la structure. Une date absente est une borne ouverte. |
 | `structure_type` | Typologie locale, ci-dessous |
 
-L'état se déduit des dates : projet avant `start_date`, fermée après `end_date`, active sinon. L'état « en fermeture » du cadre RNeST sert aux actes administratifs ; aucune lecture n'en a l'usage.
+L'état se déduit des dates : projet avant `start_date`, fermée après `end_date`, active sinon. Le cadre RNeST place l'état « en fermeture » entre la fin d'activité et la fermeture administrative. `end_date` est la fin d'activité.
 
 Typologie et correspondance avec le cadre RNeST :
 
@@ -34,7 +34,7 @@ Typologie et correspondance avec le cadre RNeST :
 | `service` | Bibliothèque, direction | Entité | Services administratifs |
 | `site` | Commune, campus | Hors du cadre | |
 
-`umr` et `ur` remplacent `labo`, `institut` et `service` remplacent `admin`. La clé de configuration `laboratory_types` désigne les types lus comme laboratoires. Le départage des personnes, la détection des attributions suspectes, l'import des paiements APC et le rapport des structures lisent tous cette clé.
+`umr` et `ur` remplacent `labo`, `institut` et `service` remplacent `admin`. La clé de configuration `laboratory_types` désigne les types lus comme laboratoires : `umr` et `ur`. Le départage des personnes, la détection des attributions suspectes, l'import des paiements APC et le rapport des structures lisent tous cette clé.
 
 ## Relations
 
@@ -46,9 +46,9 @@ Typologie et correspondance avec le cadre RNeST :
 | `associate_supervisor` | Tutelle associée | Rattachement, tutelle associée | Non |
 | `participant` | Établissement apportant des moyens | Rattachement, participant | Non |
 | `host` | Établissement hébergeur | Hébergeur | Non |
-| `integrated` | Équipe ou plateforme intégrée à une entité | Intégrée | Oui |
-| `participating` | Entité participant à une autre (laboratoire dans une fédération) | Participante | Non |
-| `member` | Entité membre d'une structure intermédiaire ; structure intermédiaire rattachée à un établissement | Absente des tableaux du cadre ; rattachement | Oui |
+| `integrated` | Entité composante d'une autre entité, au plus une : équipe ou plateforme d'un laboratoire | Intégrée | Oui |
+| `participating` | Entité contribuant à une autre entité, avec ses propres tutelles : laboratoire dans une fédération | Participante | Non |
+| `member` | Entité regroupée dans une structure intermédiaire : laboratoire dans un institut ; structure intermédiaire rattachée à un établissement | Absente des tableaux du cadre ; rattachement | Oui |
 
 `perimeter_structures` devient la clôture des relations qui étendent le périmètre, avec ses intervalles de validité : intersection des validités des structures et des relations du chemin. Une structure a plusieurs intervalles quand ses relations changent.
 
@@ -116,11 +116,9 @@ Chaque structure d'une filiation a ses propres identifiants : ROR, RNSR, collect
 
 ## Points à arbitrer
 
-1. **Laboratoires.** Types de `laboratory_types` : `umr` et `ur`, avec `uar`, `federation`, `cir` ?
-2. **États.** Dates seules, ou état stocké avec « en fermeture » ? Proposition : dates seules.
-3. **Lecture d'une héritière.** Seules ses publications par défaut, prédécesseurs en option ? Proposition : oui.
-4. **Laboratoire devenu équipe.** Intégration au sens du cadre RNeST : laboratoire fermé, héritière le laboratoire d'accueil. Ou succession vers une structure `equipe` intégrée au laboratoire d'accueil, héritière des publications signées de l'ancien nom. Proposition : succession vers une équipe si les équipes entrent dans le modèle, intégration sinon.
-5. **Structure fermée sans héritière.** Publication postérieure à la fermeture : comptée si la structure était dans le périmètre à sa fermeture, ou hors du périmètre ? Proposition : comptée.
-6. **UAR mère de laboratoires.** Deux laboratoires ont une UAR pour parent dans `structure_parents`. Relation `participating`, `member` ou `integrated` ?
-7. **Groupement d'établissements.** Le cadre RNeST relie un groupement à ses établissements membres. Faut-il cette relation, et étend-elle le périmètre ?
-8. **Éclatement.** La lecture d'une structure issue d'un éclatement, avec ses prédécesseurs, inclut-elle les publications de la structure d'origine ?
+1. **Lecture d'une héritière.** Seules ses publications par défaut, prédécesseurs en option ? Proposition : oui.
+2. **Laboratoire devenu équipe.** Intégration au sens du cadre RNeST : laboratoire fermé, héritière le laboratoire d'accueil. Ou succession vers une structure `equipe` intégrée au laboratoire d'accueil, héritière des publications signées de l'ancien nom. Proposition : succession vers une équipe si les équipes entrent dans le modèle, intégration sinon.
+3. **Structure fermée sans héritière.** Publication postérieure à la fermeture : comptée si la structure était dans le périmètre à sa fermeture, ou hors du périmètre ? Proposition : comptée.
+4. **UAR mère de laboratoires.** Deux laboratoires ont une UAR pour parent dans `structure_parents`. Le RNSR range cette UAR parmi les structures fédératives de recherche, avec les deux laboratoires pour enfants. Proposition : `participating`, comme dans une fédération. Les deux laboratoires ont l'université pour tutelle principale : le choix laisse le périmètre inchangé.
+5. **Groupement d'établissements.** Le cadre RNeST relie un groupement à ses établissements membres. Faut-il cette relation, et étend-elle le périmètre ?
+6. **Éclatement.** La lecture d'une structure issue d'un éclatement, avec ses prédécesseurs, inclut-elle les publications de la structure d'origine ?
