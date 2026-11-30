@@ -190,6 +190,22 @@ def test_filtre_par_type_de_document(lancer, monkeypatch):
     assert resultat.mises_a_jour == [("hal", "hal-2")]
 
 
+def test_filtre_par_fichier_d_identifiants(lancer, tmp_path):
+    """`--ids-file` garde les clés listées dans le fichier."""
+    fichier = tmp_path / "ids.txt"
+    fichier.write_text("W2\n\nW3\n")
+    resultat = lancer(
+        {"openalex": {"W1": {}, "W2": {}}},
+        "--sources",
+        "openalex",
+        "--ids-file",
+        str(fichier),
+        lignes_presentes={"W1", "W2"},
+    )
+
+    assert resultat.mises_a_jour == [("openalex", "W2")]
+
+
 def test_simulation_n_ouvre_pas_la_base(lancer):
     resultat = lancer({"hal": {"hal-1": {}, "hal-2": {}}}, "--sources", "hal", "--dry-run")
 
