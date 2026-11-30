@@ -992,7 +992,7 @@ class TestExternalDoiCarrier:
         assert n == 1
 
 
-class TestWorkAnchors:
+class TestWorkPartitionKeys:
     def test_two_patent_families_with_the_same_metadata_split(self, sa_sync_conn):
         """Deux familles ScanR brevets du même jour, au même titre, sont deux publications."""
         conn = sa_sync_conn

@@ -157,7 +157,7 @@ class TestSplit:
         assert plan.dissolved == ()  # la publication 10 reste, publication cible de X
 
     def test_bridge_without_doi_forms_its_own_partition(self):
-        """Composante à plusieurs DOI : l'enregistrement source sans DOI relie les deux ancres ; il forme sa propre partition, sur sa publication."""
+        """Composante à plusieurs DOI : l'enregistrement source sans DOI relie les deux clés de partition ; il forme sa propre partition, sur sa publication."""
         plan = plan_reconciliation(
             [
                 _m(
@@ -181,10 +181,10 @@ class TestSplit:
         assert plan.dissolved == ()
 
 
-class TestDoiAnchors:
-    """Coupe par les ancres : DOI primaires ou dérivés, à défaut DOI des membres qui en ont un seul."""
+class TestDoiPartitionKeys:
+    """Coupe par les clés de partition DOI : DOI primaires ou dérivés, à défaut DOI des membres qui en ont un seul."""
 
-    def test_secondary_doi_shared_with_the_anchor_keeps_the_component_whole(self):
+    def test_secondary_doi_shared_with_the_partition_key_keeps_the_component_whole(self):
         """Un enregistrement source OpenAlex cite le DOI de l'article et celui d'une copie d'archive, en DOI secondaires."""
         plan = plan_reconciliation(
             [
@@ -200,7 +200,7 @@ class TestDoiAnchors:
         assert _groups(plan) == {10: (1, 2)}
         assert plan.groups[0].doi == "10.1/article"
 
-    def test_secondary_dois_alone_anchor_the_component(self):
+    def test_secondary_dois_alone_are_partition_keys(self):
         """Un dépôt HAL et un enregistrement source WoS partagent un DOI secondaire."""
         plan = plan_reconciliation(
             [
@@ -211,7 +211,7 @@ class TestDoiAnchors:
         assert _groups(plan) == {10: (1, 2)}
         assert plan.groups[0].doi == "10.1/x"
 
-    def test_member_joins_the_anchor_of_its_primary_or_derived_doi(self):
+    def test_member_joins_the_partition_of_its_primary_or_derived_doi(self):
         """Un enregistrement source scanR : DOI dérivé de l'article, DOI secondaire de la communication."""
         plan = plan_reconciliation(
             [
@@ -228,8 +228,8 @@ class TestDoiAnchors:
         )
         assert _groups(plan) == {10: (1, 3), 20: (2,)}
 
-    def test_member_without_a_unique_anchor_forms_its_own_partition(self):
-        """Un enregistrement source OpenAlex cite en DOI secondaires l'article et la communication, deux ancres."""
+    def test_member_without_a_unique_partition_key_forms_its_own_partition(self):
+        """Un enregistrement source OpenAlex cite en DOI secondaires l'article et la communication, deux clés de partition."""
         plan = plan_reconciliation(
             [
                 _m(1, 10, doi="10.1/article", tokens=[("doi", "10.1/article")]),
@@ -250,7 +250,7 @@ _ARXIV = "10.48550/arxiv.1"
 
 
 def _preprint_component(*, doc_type=None):
-    """Composante à deux ancres, l'article et la communication, et un preprint arXiv sur deux publications, 30 et 40. Les enregistrements sources 6 et 7 citent le DOI arXiv à côté de l'article et de la communication."""
+    """Composante à deux clés de partition, l'article et la communication, et un preprint arXiv sur deux publications, 30 et 40. Les enregistrements sources 6 et 7 citent le DOI arXiv à côté de l'article et de la communication."""
     return [
         _m(1, 10, doi="10.1/article", tokens=[("doi", "10.1/article")], doc_type="article"),
         _m(
@@ -280,22 +280,22 @@ def _preprint_component(*, doc_type=None):
 
 
 class TestBridges:
-    """Dans une composante à plusieurs ancres, les enregistrements sources sans ancre forment des sous-composantes."""
+    """Dans une composante à plusieurs clés de partition, les enregistrements sources sans clé de partition forment des sous-composantes."""
 
     def test_records_of_a_bridge_stay_together(self):
-        """Le preprint relie l'article et la communication : ses deux publications fusionnent, hors des deux ancres."""
+        """Le preprint relie l'article et la communication : ses deux publications fusionnent, hors des deux partitions."""
         plan = plan_reconciliation(_preprint_component(doc_type="preprint"))
 
         assert _groups(plan) == {10: (1, 6), 20: (2, 7), 30: (4, 5)}
         assert plan.dissolved == (DissolvedPublication(40, 30),)
 
-    def test_a_bridge_joins_the_only_anchor_of_its_doc_type(self):
+    def test_a_bridge_joins_the_only_partition_of_its_doc_type(self):
         plan = plan_reconciliation(_preprint_component(doc_type="article"))
 
         assert _groups(plan) == {10: (1, 4, 5, 6), 20: (2, 7)}
         assert plan.dissolved == (DissolvedPublication(30, 10), DissolvedPublication(40, 10))
 
-    def test_a_bridge_joins_the_anchor_of_its_manual_merge(self):
+    def test_a_bridge_joins_the_partition_of_its_manual_merge(self):
         """Cas réel : le dépôt HAL des recommandations ABC 3, sans DOI, a le titre, le type et l'année de la version de The Breast et de celle d'Annals of Oncology. La fusion manuelle avec Annals of Oncology l'emporte."""
         block = ("meta", "article|abc 3|2017")
         merge = ("manual_merge", "1")
@@ -321,8 +321,8 @@ class TestBridges:
 
         assert _groups(plan) == {10: (1,), 20: (2, 3)}
 
-    def test_a_subcomponent_linked_to_one_anchor_joins_it(self):
-        """Seul l'enregistrement source 6 cite le DOI arXiv à côté d'une ancre : le preprint rejoint l'article."""
+    def test_a_subcomponent_linked_to_one_partition_key_joins_its_partition(self):
+        """Seul l'enregistrement source 6 cite le DOI arXiv à côté d'une clé de partition : le preprint rejoint l'article."""
         members = [m for m in _preprint_component(doc_type="preprint") if m.source_record_id != 7]
         members.append(
             _m(
@@ -354,8 +354,8 @@ def _family(source_record_id, publication_id, family, *tokens):
     )
 
 
-class TestWorkAnchors:
-    """Un enregistrement source d'œuvre, comme une famille de brevets, est une ancre."""
+class TestWorkPartitionKeys:
+    """Un enregistrement source d'œuvre, comme une famille de brevets, est une clé de partition."""
 
     def test_two_works_with_the_same_metadata_split(self):
         """Deux familles au même bloc de métadonnées : la seconde crée sa publication."""
@@ -445,7 +445,7 @@ _COMMUNICATION = _m(
 
 
 class TestDerivedRecords:
-    """Composante à deux ancres, l'article et la communication : un enregistrement source dérivé suit l'ancre de son parent."""
+    """Composante à deux clés de partition, l'article et la communication : un enregistrement source dérivé suit la clé de partition de son parent."""
 
     def test_un_enregistrement_derive_suit_son_parent(self):
         """Le dépôt HAL cite le DOI de l'article ; l'enregistrement scanR dérivé du dépôt, sans DOI, le suit."""
@@ -462,7 +462,9 @@ class TestDerivedRecords:
 
         assert _groups(plan) == {10: (1, 3, 4), 20: (2,)}
 
-    def test_sans_parent_les_enregistrements_derives_suivent_l_ancre_de_l_un_d_eux(self):
+    def test_sans_parent_les_enregistrements_derives_suivent_la_cle_de_partition_de_l_un_d_eux(
+        self,
+    ):
         """Le dépôt HAL est absent du voisinage : le work OpenAlex dérivé du dépôt cite l'article, l'enregistrement scanR dérivé du dépôt suit."""
         openalex = _m(
             3, 30, weak=("10.1/article",), tokens=[_HAL, ("doi", "10.1/article")], derived=_HAL
@@ -473,7 +475,9 @@ class TestDerivedRecords:
 
         assert _groups(plan) == {10: (1, 3, 4), 20: (2,)}
 
-    def test_l_ancre_du_parent_l_emporte_sur_celle_de_l_enregistrement_derive(self):
+    def test_la_cle_de_partition_du_parent_l_emporte_sur_celle_de_l_enregistrement_derive(
+        self,
+    ):
         """Le work OpenAlex dérivé du dépôt HAL cite le DOI de la communication ; il suit le dépôt, qui cite l'article."""
         hal = _m(
             3,
@@ -984,7 +988,7 @@ class TestUniqueDois:
         ]
 
     def test_le_doi_reste_a_la_partition_ou_il_est_fort(self):
-        """Le preprint, relié à l'article et au jeu de données, forme un pont sans ancre de son type. Il perd le DOI du jeu de données, puis rejoint l'article, seule ancre qui lui reste reliée."""
+        """Le preprint, relié à l'article et au jeu de données, forme un pont sans partition de son type. Il perd le DOI du jeu de données, puis rejoint l'article, seule clé de partition qui lui reste reliée."""
         members = self._preprint_with_a_dataset_doi()
         plan = plan_reconciliation(members)
 
@@ -992,7 +996,7 @@ class TestUniqueDois:
         assert _groups(plan) == {10: (1, 3, 4), 20: (2,)}
 
     def test_un_doi_fort_nulle_part_est_retire_de_toutes_les_partitions(self):
-        """Deux enregistrements sources, chacun ancré par son propre DOI, citent le même DOI d'archive en secondaire."""
+        """Deux enregistrements sources, chacun dans la partition de son propre DOI, citent le même DOI d'archive en secondaire."""
         plan = plan_reconciliation(
             [
                 _m(

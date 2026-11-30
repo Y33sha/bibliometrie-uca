@@ -13,7 +13,7 @@ Deux enregistrements sources décrivent le même document quand ils partagent un
 
 Les enregistrements sources reliés de proche en proche par des clés partagées forment une **composante**.
 
-Une règle prime sur les clés : deux **ancres** distinctes désignent deux documents distincts. Les ancres sont des DOI, hors DOI de dépôt (serveur de preprints, archive de copies), et les œuvres des sources à œuvres distinctes, comme une famille de brevets (`domain/source_records/keys.py`). Une composante à plusieurs ancres se découpe en **partitions**, une par ancre. Un preprint rejoint ainsi la publication de sa version publiée.
+Une règle prime sur les clés de confirmation : deux **clés de partition** distinctes désignent deux documents distincts. Les clés de partition sont des DOI, hors DOI de dépôt (serveur de preprints, archive de copies), et les œuvres des sources à œuvres distinctes, comme une famille de brevets (`domain/source_records/keys.py`). Une composante à plusieurs clés de partition se découpe en **partitions**, une par clé de partition. Un preprint rejoint ainsi la publication de sa version publiée.
 
 Chaque partition aboutit à une seule publication :
 

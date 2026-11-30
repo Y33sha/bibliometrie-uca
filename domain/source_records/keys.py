@@ -7,7 +7,7 @@
 
 Les valeurs sont celles de l'enregistrement source corrigé (phase `metadata_correction`). Le voisinage SQL de la réconciliation (`_UNIVERSE_SQL`) réécrit ces clés, et `TestUniverseMatchesPythonTokens` vérifie que les deux concordent. Un type d'identifiant de plus demande son entrée dans `CONFIRMATION_ID_TYPES`. Une clé composite demande aussi sa branche dans `_UNIVERSE_SQL`.
 
-Les ancres d'un ensemble d'enregistrements sources (`doi_anchors`) sont les DOI qui le coupent à la réconciliation et qui donnent son DOI à une publication. Un DOI de dépôt (`is_deposit_doi`) est seulement le DOI d'une publication sans ancre (`deposit_anchors`) : un preprint ou une copie rejoint ainsi la publication de sa version publiée.
+Les clés de partition DOI d'un ensemble d'enregistrements sources (`partition_dois`) coupent cet ensemble à la réconciliation et donnent son DOI à une publication. Un DOI de dépôt (`is_deposit_doi`) est seulement le DOI d'une publication sans clé de partition DOI (`main_deposit_dois`) : un preprint ou une copie rejoint ainsi la publication de sa version publiée.
 """
 
 from collections.abc import Iterable, Mapping
@@ -92,7 +92,7 @@ def doi_keys(
     return DoiKeys(frozenset(strong), frozenset(weak - strong), doc_type)
 
 
-def _anchors(keys: Iterable[DoiKeys], *, deposits: bool) -> frozenset[str]:
+def _main_dois(keys: Iterable[DoiKeys], *, deposits: bool) -> frozenset[str]:
     """Renvoie les DOI `primary` ou `derived` des enregistrements sources, à défaut le DOI de ceux qui ont un seul DOI, parmi les DOI de dépôt ou parmi les autres."""
     kept = []
     for k in keys:
@@ -109,19 +109,19 @@ def _anchors(keys: Iterable[DoiKeys], *, deposits: bool) -> frozenset[str]:
     return frozenset(next(iter(k.weak)) for k in kept if len(k.weak) == 1)
 
 
-def doi_anchors(keys: Iterable[DoiKeys]) -> frozenset[str]:
-    """Renvoie les ancres d'un ensemble d'enregistrements sources, hors DOI de dépôt : leurs DOI `primary` ou `derived` ; à défaut, le DOI de ceux qui ont un seul DOI."""
-    return _anchors(keys, deposits=False)
+def partition_dois(keys: Iterable[DoiKeys]) -> frozenset[str]:
+    """Renvoie les clés de partition DOI d'un ensemble d'enregistrements sources, hors DOI de dépôt : leurs DOI `primary` ou `derived` ; à défaut, le DOI de ceux qui ont un seul DOI."""
+    return _main_dois(keys, deposits=False)
 
 
-def deposit_anchors(keys: Iterable[DoiKeys]) -> frozenset[str]:
-    """Renvoie les DOI de dépôt d'un ensemble d'enregistrements sources, choisis comme les ancres (`doi_anchors`). Ils donnent son DOI à une publication sans ancre."""
-    return _anchors(keys, deposits=True)
+def main_deposit_dois(keys: Iterable[DoiKeys]) -> frozenset[str]:
+    """Renvoie les DOI de dépôt d'un ensemble d'enregistrements sources, choisis comme les clés de partition DOI (`partition_dois`). Ils donnent son DOI à une publication sans clé de partition DOI."""
+    return _main_dois(keys, deposits=True)
 
 
-def anchor_of(keys: DoiKeys, anchors: frozenset[str]) -> str | None:
-    """Renvoie l'ancre rejointe par un enregistrement source : celle de son DOI `primary` ou `derived`, à défaut l'unique ancre parmi ses DOI `secondary`. `None` sans ancre unique. Ses DOI de dépôt sont écartés, comme dans `doi_anchors`."""
-    candidates = anchors - keys.deposits
+def doi_among(keys: DoiKeys, dois: frozenset[str]) -> str | None:
+    """Renvoie le DOI de `dois` rejoint par un enregistrement source : l'unique DOI de `dois` parmi ses DOI `primary` ou `derived`, à défaut parmi ses DOI `secondary`. `None` sans DOI unique. Ses DOI de dépôt sont écartés, comme dans `partition_dois`."""
+    candidates = dois - keys.deposits
     own = keys.strong & candidates or keys.weak & candidates
     return next(iter(own)) if len(own) == 1 else None
 

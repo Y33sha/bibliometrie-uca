@@ -540,8 +540,8 @@ class SourceRecordCorrectionStore:
         )
         return list(rows.scalars())
 
-    def fetch_anchor_dois(self, dois: Iterable[str]) -> frozenset[str]:
-        """Renvoie les DOI de `dois` actifs en rôle fort (`STRONG_ROLES`) d'un enregistrement source : ancres de la réconciliation."""
+    def fetch_strong_dois(self, dois: Iterable[str]) -> frozenset[str]:
+        """Renvoie les DOI de `dois` actifs en rôle fort (`STRONG_ROLES`) d'un enregistrement source."""
         rows = self._conn.execute(
             text(f"""
                 SELECT DISTINCT id_value FROM source_record_identifiers

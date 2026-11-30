@@ -11,7 +11,7 @@ from domain.platforms.registry import is_publisher_platform_prefix
 from domain.publications.conference import arbitrate_conference
 from domain.publications.publication import Publication
 from domain.publishers.attribution import publication_publisher
-from domain.source_records.keys import anchor_of, deposit_anchors, doi_anchors
+from domain.source_records.keys import doi_among, main_deposit_dois, partition_dois
 from domain.source_records.source_record import SourceRecord
 from domain.sources.registry import AGGREGATOR_SOURCES, Source
 from domain.types import JsonValue
@@ -102,11 +102,13 @@ def assign_publisher(
 
 
 def _publication_doi(sources: list[SourceRecord]) -> str | None:
-    """Renvoie le DOI d'une publication : l'ancre de ses enregistrements sources (`doi_anchors`), à défaut un DOI de dépôt (`deposit_anchors`). Entre plusieurs candidats, celui du premier enregistrement source de `sources` qui en rejoint un."""
-    candidates = doi_anchors(s.dois for s in sources) or deposit_anchors(s.dois for s in sources)
+    """Renvoie le DOI d'une publication : la clé de partition DOI de ses enregistrements sources (`partition_dois`), à défaut un DOI de dépôt (`main_deposit_dois`). Entre plusieurs candidats, celui du premier enregistrement source de `sources` qui en rejoint un (`doi_among`)."""
+    candidates = partition_dois(s.dois for s in sources) or main_deposit_dois(
+        s.dois for s in sources
+    )
     if len(candidates) == 1:
         return next(iter(candidates))
-    return next((a for s in sources if (a := anchor_of(s.dois, candidates)) is not None), None)
+    return next((d for s in sources if (d := doi_among(s.dois, candidates)) is not None), None)
 
 
 def _prioritized(
@@ -128,8 +130,8 @@ def _arbitration_order(
 
 
 def _has_published_version(sources: list[SourceRecord]) -> bool:
-    """Vrai si une publication a une version publiée : une ancre (`doi_anchors`), ou la revue ou la monographie d'un enregistrement source typé autrement que preprint."""
-    if doi_anchors(s.dois for s in sources):
+    """Vrai si une publication a une version publiée : une clé de partition DOI (`partition_dois`), ou la revue ou la monographie d'un enregistrement source typé autrement que preprint."""
+    if partition_dois(s.dois for s in sources):
         return True
     return any(
         s.doc_type not in (None, DocType.PREPRINT)
