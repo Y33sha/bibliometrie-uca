@@ -27,8 +27,7 @@ Typologie et correspondance avec le cadre RNeST :
 | `structure_type` | Exemples | Objet RNeST | Mission RNeST |
 |---|---|---|---|
 | `universite`, `ecole`, `chu`, `onr` | Établissements, organismes | Établissement | |
-| `umr` | Unité mixte de recherche | Entité | Recherche |
-| `ur` | Unité de recherche | Entité | Recherche |
+| `labo` | UMR, UR | Entité | Recherche |
 | `uar` | Unité d'appui et de recherche | Entité | Recherche et services scientifiques, à confirmer |
 | `federation` | Fédération de recherche | Entité | Recherche, à confirmer |
 | `cir` | Centre international de recherche | À confirmer | |
@@ -38,7 +37,7 @@ Typologie et correspondance avec le cadre RNeST :
 | `service` | Bibliothèque, direction | Entité | Services administratifs |
 | `site` | Commune, campus | Hors du cadre | |
 
-`umr` et `ur` remplacent `labo`, `institut` et `service` remplacent `admin`. La clé de configuration `laboratory_types` désigne les types lus comme laboratoires : `umr` et `ur`. Le départage des personnes, la détection des attributions suspectes, l'import des paiements APC et le rapport des structures lisent tous cette clé.
+`institut` et `service` remplacent `admin`. Une structure est multi-tutelles à une date si elle a alors plusieurs tutelles principales : le cadre RNeST en fait une propriété calculée. Le label officiel peut différer : une UR a parfois deux tutelles.
 
 ## Relations
 
@@ -121,6 +120,6 @@ Chaque structure d'une filiation a ses propres identifiants : ROR, RNSR, collect
 
 ## Points à arbitrer
 
-1. **Laboratoire devenu équipe.** Intégration au sens du cadre RNeST : laboratoire fermé, héritière le laboratoire d'accueil. Ou succession vers une structure `equipe` intégrée au laboratoire d'accueil, héritière des publications signées de l'ancien nom. Proposition : succession vers une équipe si les équipes entrent dans le modèle, intégration sinon.
+1. **Changement de type.** Un laboratoire devient une équipe. Type daté : la structure garde son identifiant, et toute lecture du type prend une date. Ou filiation : le laboratoire est fermé, une structure `equipe` intégrée au laboratoire d'accueil lui succède. Proposition : filiation. Un changement de type est rare, et la forme mixte ou propre d'une unité se calcule sans changer le type.
 2. **Structure fermée sans héritière.** Publication postérieure à la fermeture : comptée si la structure était dans le périmètre à sa fermeture, ou hors du périmètre ? Proposition : comptée.
 3. **Éclatement.** La lecture d'une structure issue d'un éclatement, avec ses prédécesseurs, inclut-elle les publications de la structure d'origine ?
