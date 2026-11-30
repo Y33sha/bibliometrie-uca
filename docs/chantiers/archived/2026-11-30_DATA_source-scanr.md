@@ -8,7 +8,7 @@ ScanR agrège HAL, Crossref, theses.fr et des affiliations extraites du texte in
 - des affiliations d'auteurs, tirées de HAL ou du texte intégral ;
 - l'IdRef des auteurs, trouvé par matching.
 
-Chacun de ces apports produit des erreurs. Chaque correction serait une règle propre à ScanR. Le bilan mesure les pertes et les corrections dues au retrait de la source `scanr`, ou à l'abandon de ses affiliations. Sauf mention contraire, les mesures datent du 2026-11-10. Les scripts des mesures du 2026-11-26 sont dans `data/experiments/source-scanr/`, ceux de la résolution des personnes dans `data/experiments/resolution-personnes/`. La source `scanr_patents` est remplacée par OPS (chantier [brevets](archived/2026-11-10_DATA_brevets.md)).
+Chacun de ces apports produit des erreurs. Chaque correction serait une règle propre à ScanR. Le bilan mesure les pertes et les corrections dues au retrait de la source `scanr`, ou à l'abandon de ses affiliations. Sauf mention contraire, les mesures datent du 2026-11-10. Les scripts des mesures du 2026-11-26 sont dans `data/experiments/source-scanr/`, ceux de la résolution des personnes dans `data/experiments/resolution-personnes/`. La source `scanr_patents` est remplacée par OPS (chantier [brevets](2026-11-10_DATA_brevets.md)).
 
 ## Bilan
 
@@ -122,6 +122,10 @@ Règles propres à ScanR hors de `pipeline/ingestion/scanr/` :
 - alignement des auteurs : listes d'auteurs tronquées (`SCANR_TRUNCATED_LENGTHS`), copie d'un dépôt HAL écartée du vote des listes d'auteurs (`DEFERRED_SOURCE`) ;
 - `fetch_missing` : recherche dans ScanR par identifiant HAL ;
 - rôles, types de document, licences, détection des pays, identifiant ScanR dans la liste et la fiche des publications.
+
+## Décisions
+
+- La source ScanR est gardée telle quelle, affiliations comprises. Ses erreurs se traitent sans retrait de la source.
 
 ## Questions ouvertes
 
