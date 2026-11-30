@@ -120,5 +120,5 @@ Chaque structure d'une filiation a ses propres identifiants : ROR, RNSR, collect
 
 ## Points à arbitrer
 
-1. **Structure fermée sans héritière.** Publication postérieure à la fermeture : comptée si la structure était dans le périmètre à sa fermeture, ou hors du périmètre ? Proposition : comptée.
+1. **Publication antérieure à l'ouverture.** Une publication signée d'une structure avant sa date de début : comptée si la structure est dans le périmètre à son ouverture ? Proposition : oui, comme pour une publication postérieure à la fermeture.
 2. **Éclatement.** La lecture d'une structure issue d'un éclatement, avec ses prédécesseurs, inclut-elle les publications de la structure d'origine ?
