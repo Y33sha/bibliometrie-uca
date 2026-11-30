@@ -10,7 +10,9 @@
 	import { api } from '#lib/api/index.js';
 	import { plural } from '#lib/plural.js';
 	import IdentifierLink from '#lib/components/IdentifierLink.svelte';
+	import EntityMetaItem from '#lib/components/EntityMetaItem.svelte';
 	import { structureLabel } from '#lib/structureLabels.js';
+	import { filiationCaption, validityCaption } from '#lib/structureLinks.js';
 	import PublicationsDashboard from '#lib/components/PublicationsDashboard.svelte';
 	import SubjectsCard from '#lib/components/SubjectsCard.svelte';
 	import PersonsListView from '#lib/components/PersonsListView.svelte';
@@ -32,12 +34,15 @@
 	import type { components } from '#lib/api/schema.js';
 	type Structure = components['schemas']['StructureOut'];
 	type LabProfile = components['schemas']['StructureDetailResponse'];
+	type FiliationLink = components['schemas']['FiliationLinkOut'];
 
 	// Volet d'édition de la structure, en session admin : ouvert tant que `?structure=<id>` figure dans l'URL.
 	const drawer = useDrawerParam('structure', isAdmin);
 
 	// --- State ---
 	let lab: Structure | null = $state(null);
+	let predecessors: FiliationLink[] = $state([]);
+	let successors: FiliationLink[] = $state([]);
 	let thesesCount = $state(0);
 	let membersCount = $state(0);
 	let hasPartners = $state(false);
@@ -72,6 +77,8 @@
 		try {
 			const profileData = await api<LabProfile>(`/api/structures/${labId}`);
 			lab = profileData.structure;
+			predecessors = profileData.predecessors;
+			successors = profileData.successors;
 			thesesCount = profileData.theses_count;
 			membersCount = profileData.members_count;
 			hasPartners = profileData.has_partners;
@@ -117,7 +124,26 @@
 				{#if lab!.ror_id}<IdentifierLink id_type="ror" id_value={lab!.ror_id} />{/if}
 			{/snippet}
 		</TitleRow>
+		{#if lab.start_date || lab.end_date || predecessors.length || successors.length}
+			<div class="entity-meta">
+				{#if lab.start_date || lab.end_date}
+					<span>{validityCaption(lab.start_date, lab.end_date)}</span>
+				{/if}
+				{@render filiation('Issue de', predecessors)}
+				{@render filiation('Devenue', successors)}
+			</div>
+		{/if}
 	</div>
+
+	{#snippet filiation(label: string, links: FiliationLink[])}
+		{#if links.length}
+			<EntityMetaItem {label}>
+				{#each links as f (f.filiation_id)}
+					<span><a href={resolve(`structures/${f.id}`)}>{structureLabel(f)}</a> ({filiationCaption(f.filiation_type, f.effective_date)})</span>
+				{/each}
+			</EntityMetaItem>
+		{/if}
+	{/snippet}
 
 	<!-- Tabs -->
 	<TabNav
