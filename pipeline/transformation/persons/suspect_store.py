@@ -21,7 +21,7 @@ from domain.persons.suspect_attributions import (
 from domain.persons.tie_break import LABORATORY_CLUE_TYPES, ContributionContext
 from domain.structures.perimeter_evidence import PerimeterEvidence
 from domain.subjects.subject import SubjectVocabulary
-from infrastructure.sql_fragments import in_clause
+from infrastructure.sql_fragments import FINAL_HEIRS_CTE, final_heir, in_clause
 
 _TOPIC = (SubjectVocabulary.OPENALEX, 4)
 _HAL_DOMAIN = (SubjectVocabulary.HAL_DOMAIN, 2)
@@ -58,6 +58,7 @@ def _subjects(vocabulary: str, level: int) -> str:
 
 
 _CLUES_SQL = f"""
+    WITH {FINAL_HEIRS_CTE}
     SELECT g.id, g.person_id, g.resolution_mode::text AS mode,
            (SELECT count(*) FROM contributions o WHERE o.publication_id = g.publication_id) AS contribution_count,
            EXISTS (SELECT 1 FROM aligned_source_contributions gm
@@ -69,7 +70,7 @@ _CLUES_SQL = f"""
            ARRAY(SELECT o.person_id FROM contributions o
                  WHERE o.publication_id = g.publication_id AND o.id <> g.id
                    AND o.person_id IS NOT NULL AND o.person_id <> g.person_id) AS coauthors,
-           ARRAY(SELECT DISTINCT scs.structure_id FROM aligned_source_contributions gm
+           ARRAY(SELECT DISTINCT {final_heir("scs.structure_id")} FROM aligned_source_contributions gm
                  JOIN source_contribution_structures scs ON scs.source_contribution_id = gm.source_contribution_id
                  JOIN structures s ON s.id = scs.structure_id
                  WHERE gm.contribution_id = g.id
@@ -194,8 +195,9 @@ _SOURCE_CONTRIBUTIONS_SQL = """
 """
 """Noms des contributions sources des enregistrements rejetés et des publications : toutes pour un enregistrement d'au plus `LARGE_COLLABORATION` contributions sources, seulement celles au nom d'une personne examinée au-delà. Une grande collaboration n'apporte pas de coauteurs."""
 
-_STRUCTURES_SQL = """
-    SELECT scs.source_contribution_id, 'laboratory' AS kind, scs.structure_id AS structure
+_STRUCTURES_SQL = f"""
+    WITH {FINAL_HEIRS_CTE}
+    SELECT scs.source_contribution_id, 'laboratory' AS kind, {final_heir("scs.structure_id")} AS structure
     FROM source_contribution_structures scs JOIN structures s ON s.id = scs.structure_id
     WHERE scs.source_contribution_id = ANY(:ids) AND s.structure_type::text = ANY(:laboratory_types)
     UNION ALL
@@ -204,7 +206,7 @@ _STRUCTURES_SQL = """
     JOIN hal_structures h ON h.hal_structure_id = sch.hal_structure_id
     WHERE sch.source_contribution_id = ANY(:ids) AND h.structure_type = ANY(:hal_types)
 """
-"""Laboratoires et structures HAL des contributions sources de la personne."""
+"""Laboratoires, comptés pour leur dernière héritière, et structures HAL des contributions sources de la personne."""
 
 
 @dataclass(frozen=True)

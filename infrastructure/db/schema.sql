@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict kFvIgrY8I7W3IWFdGRqmhqGv5PCGH22xTGGglPdKhQMff59knadI7ddXkOeC8cb
+\restrict YkwLmUvIO6r2H3tI1JQjtxJgHlCjEHwDXWQs2xgyZzRD1g2swNLB3ddFcFp709V
 
 -- Dumped from database version 18.7 (Ubuntu 18.7-1.pgdg22.04+5)
 -- Dumped by pg_dump version 19.0 (Ubuntu 19.0-2.pgdg22.04+1)
@@ -1608,8 +1608,16 @@ COMMENT ON TABLE structures.idref_structures IS 'Structure interne d''un PPN IdR
 
 CREATE TABLE structures.perimeter_structures (
     perimeter_id integer NOT NULL,
-    structure_id integer NOT NULL
+    structure_id integer NOT NULL,
+    validity daterange DEFAULT '(,)'::daterange NOT NULL
 );
+
+
+--
+-- Name: COLUMN perimeter_structures.validity; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON COLUMN structures.perimeter_structures.validity IS 'Intervalle de validité de la structure dans le périmètre : intersection des validités des structures et des relations du chemin depuis une racine.';
 
 
 --
@@ -1623,6 +1631,66 @@ CREATE TABLE structures.perimeters (
     created_at timestamp with time zone DEFAULT now(),
     root_structure_ids integer[] DEFAULT '{}'::integer[] CONSTRAINT perimeters_structure_ids_not_null NOT NULL
 );
+
+
+--
+-- Name: structure_filiations; Type: TABLE; Schema: structures; Owner: -
+--
+
+CREATE TABLE structures.structure_filiations (
+    id integer NOT NULL,
+    origin_id integer NOT NULL,
+    successor_id integer NOT NULL,
+    filiation_type public.structure_filiation_type NOT NULL,
+    effective_date date NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT structure_filiations_no_self_reference CHECK ((origin_id <> successor_id))
+);
+
+
+--
+-- Name: TABLE structure_filiations; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON TABLE structures.structure_filiations IS 'Filiation d''une structure d''origine à une structure issue, à une date d''effet : succession, intégration, fusion, essaimage, éclatement. Les types suivent le cadre de référence des structures de la recherche (RNeST).';
+
+
+--
+-- Name: structure_heirs; Type: VIEW; Schema: structures; Owner: -
+--
+
+CREATE VIEW structures.structure_heirs AS
+ WITH RECURSIVE direct AS (
+         SELECT structure_filiations.origin_id,
+            min(structure_filiations.successor_id) AS heir_id
+           FROM structures.structure_filiations
+          WHERE (structure_filiations.filiation_type = ANY (ARRAY['succession'::public.structure_filiation_type, 'integration'::public.structure_filiation_type, 'merger'::public.structure_filiation_type]))
+          GROUP BY structure_filiations.origin_id
+         HAVING (count(*) = 1)
+        ), chain AS (
+         SELECT direct.origin_id AS structure_id,
+            direct.heir_id,
+            1 AS depth
+           FROM direct
+        UNION ALL
+         SELECT c.structure_id,
+            d.heir_id,
+            (c.depth + 1)
+           FROM (chain c
+             JOIN direct d ON ((d.origin_id = c.heir_id)))
+          WHERE (c.depth < 20)
+        )
+ SELECT structure_id,
+    heir_id,
+    depth
+   FROM chain;
+
+
+--
+-- Name: VIEW structure_heirs; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON VIEW structures.structure_heirs IS 'Héritières de chaque structure, de proche en proche (depth) : structures issues d''une succession, d''une intégration ou d''une fusion. Une structure à plusieurs structures issues de ces types est sans héritière.';
 
 
 --
@@ -1673,13 +1741,36 @@ COMMENT ON COLUMN structures.structures.end_date IS 'Fin d''activité de la stru
 
 CREATE MATERIALIZED VIEW sources.source_contribution_structures AS
  WITH RECURSIVE perimeter AS (
-         SELECT ps.structure_id
+         SELECT ps.structure_id,
+            ps.validity
            FROM structures.perimeter_structures ps
           WHERE (ps.perimeter_id = ( SELECT perimeters.id
                    FROM structures.perimeters
                   WHERE (perimeters.code = ( SELECT (config.value #>> '{}'::text[])
                            FROM ops.config
                           WHERE (config.key = 'perimeter_extraction'::text)))))
+        ), heirs AS MATERIALIZED (
+         SELECT h.structure_id,
+            h.heir_id,
+            h.depth,
+            s.end_date
+           FROM (structures.structure_heirs h
+             JOIN structures.structures s ON ((s.id = h.heir_id)))
+        ), candidates AS (
+         SELECT perimeter.structure_id
+           FROM perimeter
+        UNION
+         SELECT heirs.structure_id
+           FROM heirs
+          WHERE (heirs.heir_id IN ( SELECT perimeter.structure_id
+                   FROM perimeter))
+        ), timeless AS (
+         SELECT p.structure_id
+           FROM (perimeter p
+             JOIN structures.structures s ON ((s.id = p.structure_id)))
+          WHERE ((s.start_date IS NULL) AND (s.end_date IS NULL))
+          GROUP BY p.structure_id
+         HAVING bool_and((p.validity = '(,)'::daterange))
         ), hal_match AS (
          SELECT hs.hal_structure_id,
             s.id AS structure_id
@@ -1735,62 +1826,101 @@ CREATE MATERIALIZED VIEW sources.source_contribution_structures AS
             m.structure_id
            FROM (hal_walk w
              JOIN hal_match m ON ((m.hal_structure_id = w.hal_structure_id)))
-          WHERE (m.structure_id IN ( SELECT perimeter.structure_id
-                   FROM perimeter))
+          WHERE (m.structure_id IN ( SELECT candidates.structure_id
+                   FROM candidates))
+        ), recognized AS (
+         SELECT saa.source_contribution_id,
+            ast.structure_id,
+            'address'::public.perimeter_evidence AS evidence
+           FROM ((sources.source_contribution_addresses saa
+             JOIN structures.addresses a ON ((a.id = saa.address_id)))
+             JOIN structures.address_structures ast ON ((ast.address_id = saa.address_id)))
+          WHERE ((ast.is_confirmed IS DISTINCT FROM false) AND (a.is_concatenated IS NOT TRUE) AND (ast.structure_id IN ( SELECT candidates.structure_id
+                   FROM candidates)))
+        UNION
+         SELECT sar.source_contribution_id,
+            s.id,
+            'ror'::public.perimeter_evidence AS perimeter_evidence
+           FROM (sources.source_contribution_rors sar
+             JOIN structures.structures s ON ((s.ror_id = sar.ror_id)))
+          WHERE ((s.id IN ( SELECT candidates.structure_id
+                   FROM candidates)) AND (sar.address_id IS NULL) AND (NOT (EXISTS ( SELECT 1
+                   FROM sources.source_contribution_addresses saa
+                  WHERE (saa.source_contribution_id = sar.source_contribution_id)))))
+        UNION
+         SELECT l.source_contribution_id,
+            r.structure_id,
+            'hal_structure'::public.perimeter_evidence AS perimeter_evidence
+           FROM (hal_lowest l
+             JOIN hal_reach r ON ((r.origin_id = l.hal_structure_id)))
+        UNION
+         SELECT sa.id,
+            s.id,
+            'thesis_institution'::public.perimeter_evidence AS perimeter_evidence
+           FROM ((sources.source_records sp
+             JOIN sources.source_contributions sa ON ((sa.source_record_id = sp.id)))
+             JOIN structures.structures s ON (((s.api_ids -> 'theses'::text) ? (sp.source_extras ->> 'etablissement_ppn'::text))))
+          WHERE ((sp.source = 'theses'::public.source_type) AND (s.id IN ( SELECT candidates.structure_id
+                   FROM candidates)))
+        UNION
+         SELECT sa.id,
+            ist.structure_id,
+            'thesis_partner'::public.perimeter_evidence AS perimeter_evidence
+           FROM (((sources.source_records sp
+             CROSS JOIN LATERAL jsonb_array_elements((sp.source_extras -> 'partenaires'::text)) partner(value))
+             JOIN structures.idref_structures ist ON ((ist.idref_ppn = (partner.value ->> 'ppn'::text))))
+             JOIN sources.source_contributions sa ON (((sa.source_record_id = sp.id) AND (sa.roles && ARRAY['author'::text]))))
+          WHERE ((sp.source = 'theses'::public.source_type) AND (ist.is_confirmed IS DISTINCT FROM false) AND ((ist.matched_form_id IS NOT NULL) OR ist.is_confirmed) AND (ist.structure_id IN ( SELECT candidates.structure_id
+                   FROM candidates)))
+        UNION
+         SELECT sa.id,
+            s.id,
+            'patent_applicant'::public.perimeter_evidence AS perimeter_evidence
+           FROM (((sources.source_records sp
+             CROSS JOIN LATERAL jsonb_array_elements_text((sp.source_extras -> 'patent_applicant_forms'::text)) form(value))
+             JOIN structures.structures s ON (((s.api_ids -> 'ops'::text) ? form.value)))
+             JOIN sources.source_contributions sa ON ((sa.source_record_id = sp.id)))
+          WHERE ((sp.source = 'ops'::public.source_type) AND (s.id IN ( SELECT candidates.structure_id
+                   FROM candidates)))
+        ), resolved AS (
+         SELECT r.source_contribution_id,
+            r.evidence,
+            dated.publication_date,
+            COALESCE(heir.heir_id, r.structure_id) AS structure_id
+           FROM (((recognized r
+             JOIN structures.structures s ON ((s.id = r.structure_id)))
+             CROSS JOIN LATERAL ( SELECT sr.publication_date
+                   FROM (sources.source_contributions sc
+                     JOIN sources.source_records sr ON ((sr.id = sc.source_record_id)))
+                  WHERE (sc.id = r.source_contribution_id)
+                 OFFSET 0) dated)
+             LEFT JOIN LATERAL ( SELECT h.heir_id
+                   FROM heirs h
+                  WHERE ((h.structure_id = r.structure_id) AND (dated.publication_date > s.end_date))
+                  ORDER BY ((h.end_date IS NULL) OR (dated.publication_date <= h.end_date)) DESC,
+                        CASE
+                            WHEN ((h.end_date IS NULL) OR (dated.publication_date <= h.end_date)) THEN h.depth
+                            ELSE (- h.depth)
+                        END
+                 LIMIT 1) heir ON (true))
+          WHERE (NOT (r.structure_id IN ( SELECT timeless.structure_id
+                   FROM timeless)))
         )
- SELECT saa.source_contribution_id,
-    ast.structure_id,
-    'address'::public.perimeter_evidence AS evidence
-   FROM ((sources.source_contribution_addresses saa
-     JOIN structures.addresses a ON ((a.id = saa.address_id)))
-     JOIN structures.address_structures ast ON ((ast.address_id = saa.address_id)))
-  WHERE ((ast.is_confirmed IS DISTINCT FROM false) AND (a.is_concatenated IS NOT TRUE) AND (ast.structure_id IN ( SELECT perimeter.structure_id
-           FROM perimeter)))
-UNION
- SELECT sar.source_contribution_id,
-    s.id AS structure_id,
-    'ror'::public.perimeter_evidence AS evidence
-   FROM (sources.source_contribution_rors sar
-     JOIN structures.structures s ON ((s.ror_id = sar.ror_id)))
-  WHERE ((s.id IN ( SELECT perimeter.structure_id
-           FROM perimeter)) AND (sar.address_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM sources.source_contribution_addresses saa
-          WHERE (saa.source_contribution_id = sar.source_contribution_id)))))
-UNION
- SELECT l.source_contribution_id,
+ SELECT r.source_contribution_id,
     r.structure_id,
-    'hal_structure'::public.perimeter_evidence AS evidence
-   FROM (hal_lowest l
-     JOIN hal_reach r ON ((r.origin_id = l.hal_structure_id)))
+    r.evidence
+   FROM recognized r
+  WHERE (r.structure_id IN ( SELECT timeless.structure_id
+           FROM timeless))
 UNION
- SELECT sa.id AS source_contribution_id,
-    s.id AS structure_id,
-    'thesis_institution'::public.perimeter_evidence AS evidence
-   FROM ((sources.source_records sp
-     JOIN sources.source_contributions sa ON ((sa.source_record_id = sp.id)))
-     JOIN structures.structures s ON (((s.api_ids -> 'theses'::text) ? (sp.source_extras ->> 'etablissement_ppn'::text))))
-  WHERE ((sp.source = 'theses'::public.source_type) AND (s.id IN ( SELECT perimeter.structure_id
-           FROM perimeter)))
-UNION
- SELECT sa.id AS source_contribution_id,
-    ist.structure_id,
-    'thesis_partner'::public.perimeter_evidence AS evidence
-   FROM (((sources.source_records sp
-     CROSS JOIN LATERAL jsonb_array_elements((sp.source_extras -> 'partenaires'::text)) partner(value))
-     JOIN structures.idref_structures ist ON ((ist.idref_ppn = (partner.value ->> 'ppn'::text))))
-     JOIN sources.source_contributions sa ON (((sa.source_record_id = sp.id) AND (sa.roles && ARRAY['author'::text]))))
-  WHERE ((sp.source = 'theses'::public.source_type) AND (ist.is_confirmed IS DISTINCT FROM false) AND ((ist.matched_form_id IS NOT NULL) OR ist.is_confirmed) AND (ist.structure_id IN ( SELECT perimeter.structure_id
-           FROM perimeter)))
-UNION
- SELECT sa.id AS source_contribution_id,
-    s.id AS structure_id,
-    'patent_applicant'::public.perimeter_evidence AS evidence
-   FROM (((sources.source_records sp
-     CROSS JOIN LATERAL jsonb_array_elements_text((sp.source_extras -> 'patent_applicant_forms'::text)) form(value))
-     JOIN structures.structures s ON (((s.api_ids -> 'ops'::text) ? form.value)))
-     JOIN sources.source_contributions sa ON ((sa.source_record_id = sp.id)))
-  WHERE ((sp.source = 'ops'::public.source_type) AND (s.id IN ( SELECT perimeter.structure_id
-           FROM perimeter)))
+ SELECT r.source_contribution_id,
+    r.structure_id,
+    r.evidence
+   FROM (resolved r
+     JOIN structures.structures s ON ((s.id = r.structure_id)))
+  WHERE (EXISTS ( SELECT 1
+           FROM perimeter p
+          WHERE ((p.structure_id = r.structure_id) AND ((r.publication_date IS NULL) OR (p.validity @> LEAST(GREATEST(r.publication_date, s.start_date), s.end_date))))))
   WITH NO DATA;
 
 
@@ -3703,28 +3833,6 @@ ALTER SEQUENCE structures.perimeters_id_seq OWNED BY structures.perimeters.id;
 
 
 --
--- Name: structure_filiations; Type: TABLE; Schema: structures; Owner: -
---
-
-CREATE TABLE structures.structure_filiations (
-    id integer NOT NULL,
-    origin_id integer NOT NULL,
-    successor_id integer NOT NULL,
-    filiation_type public.structure_filiation_type NOT NULL,
-    effective_date date NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT structure_filiations_no_self_reference CHECK ((origin_id <> successor_id))
-);
-
-
---
--- Name: TABLE structure_filiations; Type: COMMENT; Schema: structures; Owner: -
---
-
-COMMENT ON TABLE structures.structure_filiations IS 'Filiation d''une structure d''origine à une structure issue, à une date d''effet : succession, intégration, fusion, essaimage, éclatement. Les types suivent le cadre de référence des structures de la recherche (RNeST).';
-
-
---
 -- Name: structure_filiations_id_seq; Type: SEQUENCE; Schema: structures; Owner: -
 --
 
@@ -4904,7 +5012,7 @@ ALTER TABLE ONLY structures.idref_structures
 --
 
 ALTER TABLE ONLY structures.perimeter_structures
-    ADD CONSTRAINT perimeter_structures_pkey PRIMARY KEY (perimeter_id, structure_id);
+    ADD CONSTRAINT perimeter_structures_pkey PRIMARY KEY (perimeter_id, structure_id, validity);
 
 
 --
@@ -6591,5 +6699,5 @@ ALTER TABLE ONLY structures.structure_relations
 -- PostgreSQL database dump complete
 --
 
-\unrestrict kFvIgrY8I7W3IWFdGRqmhqGv5PCGH22xTGGglPdKhQMff59knadI7ddXkOeC8cb
+\unrestrict YkwLmUvIO6r2H3tI1JQjtxJgHlCjEHwDXWQs2xgyZzRD1g2swNLB3ddFcFp709V
 

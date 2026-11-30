@@ -31,24 +31,37 @@ def check_extraction_perimeter(ctx: PhaseContext) -> None:
 
 
 def refresh_perimeter_structures(conn: Connection) -> None:
-    """Recalcule `perimeter_structures` : pour chaque périmètre, ses structures racines et leurs descendantes par les relations de `PERIMETER_RELATION_TYPES`, directement ou non. Seules comptent les structures existantes. L'appelant commite."""
+    """Recalcule `perimeter_structures` : pour chaque périmètre, ses structures racines et leurs descendantes par les relations de `PERIMETER_RELATION_TYPES`, directement ou non, avec leurs intervalles de validité. Un intervalle est l'intersection des validités des structures et des relations du chemin ; les intervalles d'une structure qui se chevauchent sont réunis. Seules comptent les structures existantes. L'appelant commite."""
     conn.execute(text("DELETE FROM perimeter_structures"))
     conn.execute(
         text(f"""
-            INSERT INTO perimeter_structures (perimeter_id, structure_id)
+            INSERT INTO perimeter_structures (perimeter_id, structure_id, validity)
             WITH RECURSIVE descendants AS (
-                SELECT p.id AS perimeter_id, s.structure_id
+                SELECT p.id AS perimeter_id, s.id AS structure_id,
+                       daterange(s.start_date, s.end_date, '[]') AS validity
                 FROM perimeters p
-                CROSS JOIN LATERAL unnest(p.root_structure_ids) AS s(structure_id)
+                CROSS JOIN LATERAL unnest(p.root_structure_ids) AS root(structure_id)
+                JOIN structures s ON s.id = root.structure_id
                 UNION
-                SELECT d.perimeter_id, sr.child_id
+                SELECT d.perimeter_id, sr.child_id, step.validity
                 FROM descendants d
                 JOIN structure_relations sr ON sr.parent_id = d.structure_id
+                JOIN structures c ON c.id = sr.child_id
+                CROSS JOIN LATERAL (
+                    SELECT d.validity
+                        * daterange(sr.start_date, sr.end_date, '[]')
+                        * daterange(c.start_date, c.end_date, '[]') AS validity
+                ) step
                 WHERE sr.relation_type::text IN {in_clause(PERIMETER_RELATION_TYPES)}
+                  AND NOT isempty(step.validity)
             )
-            SELECT DISTINCT d.perimeter_id, d.structure_id
-            FROM descendants d
-            WHERE EXISTS (SELECT 1 FROM structures st WHERE st.id = d.structure_id)
+            SELECT d.perimeter_id, d.structure_id, merged.validity
+            FROM (
+                SELECT perimeter_id, structure_id, range_agg(validity) AS validities
+                FROM descendants
+                GROUP BY perimeter_id, structure_id
+            ) d
+            CROSS JOIN LATERAL unnest(d.validities) AS merged(validity)
         """)
     )
 

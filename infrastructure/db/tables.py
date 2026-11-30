@@ -32,7 +32,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, ENUM as PgEnum
+from sqlalchemy.dialects.postgresql import ARRAY, DATERANGE, ENUM as PgEnum
 
 from domain.addresses.address_origin import AddressOrigin
 from domain.addresses.country_detection import CountryDetectionMethod
@@ -276,15 +276,26 @@ perimeters = Table(
 )
 
 
-# Structures de chaque périmètre : ses racines et toutes les structures sous leur tutelle, recalculées par `refresh_perimeter_structures`.
+# Structures de chaque périmètre : ses racines et leurs descendantes par les relations qui étendent un périmètre, une ligne par intervalle de validité, recalculées par `refresh_perimeter_structures`.
 perimeter_structures = Table(
     "perimeter_structures",
     metadata,
     Column("perimeter_id", Integer, nullable=False),
     Column("structure_id", Integer, nullable=False),
+    Column(
+        "validity",
+        DATERANGE,
+        nullable=False,
+        server_default=text("'(,)'::daterange"),
+        comment=(
+            "Intervalle de validité de la structure dans le périmètre : intersection des "
+            "validités des structures et des relations du chemin depuis une racine."
+        ),
+    ),
     PrimaryKeyConstraint(
         "perimeter_id",
         "structure_id",
+        "validity",
         name="perimeter_structures_pkey",
     ),
     schema="structures",

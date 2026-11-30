@@ -164,7 +164,7 @@ _STRUCTURE_LIST_COLUMNS = """
     s.id, s.code, s.name, s.acronym, s.structure_type::text AS type,
     s.ror_id, s.hal_collection,
     ARRAY(
-        SELECT ps.perimeter_id FROM perimeter_structures ps
+        SELECT DISTINCT ps.perimeter_id FROM perimeter_structures ps
         WHERE ps.structure_id = s.id ORDER BY ps.perimeter_id
     ) AS perimeter_ids,
     (SELECT json_agg(json_build_object(
@@ -286,7 +286,7 @@ class StructuresQueries:
         perimeter_rows = self._conn.execute(
             text(f"""
                 SELECT pe.id AS value, pe.name AS label,
-                       COUNT(s.id) AS n
+                       COUNT(DISTINCT s.id) AS n
                 FROM perimeters pe
                 LEFT JOIN perimeter_structures ps ON ps.perimeter_id = pe.id
                 LEFT JOIN structures s ON s.id = ps.structure_id AND {where}

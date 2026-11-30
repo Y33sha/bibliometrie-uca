@@ -14,7 +14,13 @@ from domain.persons.tie_break import (
     TIE_BREAK_HAL_STRUCTURE_TYPES,
     ContributionContext,
 )
-from infrastructure.sql_fragments import REJECTED_PAIRS, active_name_form, in_clause
+from infrastructure.sql_fragments import (
+    FINAL_HEIRS_CTE,
+    REJECTED_PAIRS,
+    active_name_form,
+    final_heir,
+    in_clause,
+)
 
 
 def fetch_namesakes(conn: Connection) -> list[Namesake]:
@@ -87,6 +93,7 @@ def fetch_name_form_status_map(conn: Connection) -> dict[tuple[str, int], str]:
 _TIE_BREAK_MODES = in_clause(TIE_BREAK_REASONS)
 
 _CONTEXTS_SQL = f"""
+    WITH {FINAL_HEIRS_CTE}
     SELECT g.id, g.person_id, g.publication_id, p.serial_id, p.publication_year,
            ARRAY(
                SELECT o.person_id FROM contributions o
@@ -94,7 +101,7 @@ _CONTEXTS_SQL = f"""
                  AND o.resolution_mode::text NOT IN {_TIE_BREAK_MODES}
            ) AS persons,
            ARRAY(
-               SELECT DISTINCT scs.structure_id
+               SELECT DISTINCT {final_heir("scs.structure_id")}
                FROM aligned_source_contributions gm
                JOIN source_contribution_structures scs ON scs.source_contribution_id = gm.source_contribution_id
                JOIN structures s ON s.id = scs.structure_id
@@ -111,7 +118,7 @@ _CONTEXTS_SQL = f"""
     JOIN publications p ON p.id = g.publication_id
     WHERE {{where}}
 """
-"""Contexte de chaque contribution retenue par `where` (`ContributionContext`). Les rattachements par départage sont absents des personnes de la publication."""
+"""Contexte de chaque contribution retenue par `where` (`ContributionContext`). Les rattachements par départage sont absents des personnes de la publication. Un laboratoire compte pour sa dernière héritière."""
 
 
 def _context(row: Row[tuple[object, ...]]) -> ContributionContext:
