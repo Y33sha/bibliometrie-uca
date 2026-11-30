@@ -71,7 +71,7 @@ Pour moissonner tous les laboratoires d'une université :
 
 #### Identifiants d'accès aux sources
 
-WoS demande une clé API, ScanR un compte. OpenAlex et Crossref demandent une adresse électronique de contact. Le [tableau des sources](../../sources/01-vue-d-ensemble.md#sources-bibliographiques) dit comment obtenir ces identifiants.
+WoS demande une clé API, ScanR un compte. OpenAlex et Crossref demandent une adresse électronique de contact. Le [tableau des sources](../../sources/01-sources-bibliographiques.md) dit comment obtenir ces identifiants.
 
 Ces identifiants se règlent dans l'environnement du serveur : cf. [documentation d'exploitation](../../exploitation/03-pipeline.md#identifiants-daccès-aux-sources). Une source sans identifiants est sautée au lancement, avec un avertissement.
 
@@ -100,7 +100,7 @@ Il faut **fusionner** les doublons, en particulier après les premiers runs. Une
 - les identifiants ;
 - les publications.
 
-Deux personnes présentes dans l'[extraction RH](../../sources/01-vue-d-ensemble.md#imports) ne fusionnent pas.
+Deux personnes présentes dans l'[extraction RH](../../sources/03-complements-et-imports.md#imports) ne fusionnent pas.
 
 La file des doublons par nom, dans la liste des personnes, présente les paires candidates : doublons probables en tête, homonymes en fin. Pour chaque paire, on fusionne vers la personne à conserver, ou on marque la paire comme distincte, ce qui la retire de la file.
 

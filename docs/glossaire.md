@@ -34,10 +34,10 @@ Contribution à un colloque ou une conférence (*conference paper*). Certaines s
 Participation d'une personne à une publication, avec ses [affiliations](#affiliation). Elle réunit les mentions de cette personne dans les différentes sources, et désigne la personne quand elle est identifiée. Voir le [modèle de données](donnees/02-entites.md#publications-et-contributions).
 
 ## Crossref
-Agence d'enregistrement de DOI, surtout pour les publications d'éditeurs. Voir [détails](sources/01-vue-d-ensemble.md#sources-bibliographiques).
+Agence d'enregistrement de DOI, surtout pour les publications d'éditeurs. Voir [détails](sources/01-sources-bibliographiques.md).
 
 ## DataCite
-Agence d'enregistrement de DOI, surtout pour les jeux de données, logiciels et dépôts d'entrepôts. Voir [détails](sources/01-vue-d-ensemble.md#sources-bibliographiques).
+Agence d'enregistrement de DOI, surtout pour les jeux de données, logiciels et dépôts d'entrepôts. Voir [détails](sources/01-sources-bibliographiques.md).
 
 ## DOAJ
 *Directory of Open Access Journals*. Répertoire des revues en open access : https://doaj.org/
@@ -58,7 +58,7 @@ Lien entre une structure et une structure issue d'elle, à une date d'effet : fu
 *Field-Weighted Citation Impact*. Rapport entre les citations reçues par une publication et la moyenne mondiale des citations des publications de même type, de même année et de même discipline. Le FWCI est calculé par [OpenAlex](#openalex). La moyenne mondiale vaut 1. La couverture du FWCI est celle des [seuils de citation](#seuils-de-citation).
 
 ## HAL
-Archive ouverte nationale française. Voir [détails](sources/01-vue-d-ensemble.md#sources-bibliographiques).
+Archive ouverte nationale française. Voir [détails](sources/01-sources-bibliographiques.md).
 
 ## idHAL
 Identifiant d'auteur dans HAL, créé par le chercheur dans son profil HAL.
@@ -76,10 +76,10 @@ Conditions de réutilisation d'une publication, le plus souvent une licence Crea
 Numéro national de thèse. Identifiant unique d'une thèse soutenue.
 
 ## OpenAlex
-Base bibliographique ouverte (fondation OurResearch) : https://openalex.org/. Voir [détails](sources/01-vue-d-ensemble.md#sources-bibliographiques).
+Base bibliographique ouverte (fondation OurResearch) : https://openalex.org/. Voir [détails](sources/01-sources-bibliographiques.md).
 
 ## OpenAPC
-Jeu de données ouvert des frais de publication payés par les établissements participants. Voir [données APC](sources/01-vue-d-ensemble.md#imports).
+Jeu de données ouvert des frais de publication payés par les établissements participants. Voir [données APC](sources/03-complements-et-imports.md#imports).
 
 ## ORCID
 Identifiant unique d'un chercheur (ex. : `0000-0001-2345-6789`), créé par le chercheur lui-même.
@@ -131,7 +131,7 @@ Publication en série périodique, identifiée par un ou plusieurs [ISSN](#issn)
 *Research Organization Registry*. Registre international des organisations de recherche, qui attribue un identifiant unique à chacune (ex. : [02feahw73](https://ror.org/02feahw73) pour le CNRS).
 
 ## ScanR
-Portail du ministère de l'Enseignement supérieur et de la Recherche sur la recherche française. Voir [détails](sources/01-vue-d-ensemble.md#sources-bibliographiques).
+Portail du ministère de l'Enseignement supérieur et de la Recherche sur la recherche française. Voir [détails](sources/01-sources-bibliographiques.md).
 
 ## Seuils de citation
 Publications parmi les 1 % ou les 10 % les plus citées au monde. La comparaison porte sur les publications de même type, de même année et de même discipline. Les seuils sont calculés par [OpenAlex](#openalex). Le top 10 % comprend le top 1 %. La référence mondiale vaut donc 10 % pour le top 10 % et 1 % pour le top 1 %.
@@ -142,7 +142,7 @@ Les publications absentes d'OpenAlex sont sans seuil, comme la plupart des thès
 Article de synthèse, ou revue de la littérature (*review*). Dans WoS, *book review* désigne un compte rendu d'ouvrage.
 
 ## theses.fr
-Portail de l'ABES des thèses françaises, soutenues et en préparation. Voir [détails](sources/01-vue-d-ensemble.md#sources-bibliographiques).
+Portail de l'ABES des thèses françaises, soutenues et en préparation. Voir [détails](sources/01-sources-bibliographiques.md).
 
 ## Thèses en ligne (TEL)
 Portail de HAL pour les thèses de doctorat et les habilitations à diriger des recherches.
@@ -151,7 +151,7 @@ Portail de HAL pour les thèses de doctorat et les habilitations à diriger des 
 Établissement ou organisme responsable d'une structure de recherche. Parmi les tutelles, seule la tutelle principale fait entrer la structure dans le périmètre de l'établissement.
 
 ## Unpaywall
-Service qui trouve les versions open access d'un document identifié par un DOI. Voir [détails](sources/01-vue-d-ensemble.md#sources-complémentaires).
+Service qui trouve les versions open access d'un document identifié par un DOI. Voir [détails](sources/03-complements-et-imports.md#sources-complémentaires).
 
 ## Voies *open access*
 Les voies d'open access se nomment par des couleurs, selon le régime de diffusion. Les deux principales sont le *green* (dépôt de l'auteur dans une archive ouverte) et le *gold* (revue entièrement open access).
@@ -160,9 +160,9 @@ Les voies d'open access se nomment par des couleurs, selon le régime de diffusi
 |---|---|
 | **Green** | Publication déposée en archive ouverte (HAL, arXiv…), en général par l'auteur, en plus de sa publication dans une revue. La version déposée peut être un *preprint* ou un *postprint*. |
 | **Gold** | Publication en open access dans une revue entièrement open access, souvent contre des APC. |
-| **Diamond** | Sous-catégorie du *gold* : publication dans une revue sans APC ni autres frais. Une revue est diamant quand elle est marquée comme telle dans le référentiel, quand elle figure dans le Diamond Discovery Hub, ou quand le DOAJ la donne sans frais. [Unpaywall](sources/01-vue-d-ensemble.md#sources-complémentaires) ne distingue pas *diamond* de *gold*. |
+| **Diamond** | Sous-catégorie du *gold* : publication dans une revue sans APC ni autres frais. Une revue est diamant quand elle est marquée comme telle dans le référentiel, quand elle figure dans le Diamond Discovery Hub, ou quand le DOAJ la donne sans frais. [Unpaywall](sources/03-complements-et-imports.md#sources-complémentaires) ne distingue pas *diamond* de *gold*. |
 | **Hybrid** | Publication en open access dans une revue sous abonnement, contre des APC. |
 | **Bronze** | Publication lisible gratuitement sur le site de l'éditeur, sans licence open access explicite ni garantie de pérennité. |
 
 ## Web of Science (WoS)
-Base bibliographique commerciale de Clarivate. Voir [détails](sources/01-vue-d-ensemble.md#sources-bibliographiques).
+Base bibliographique commerciale de Clarivate. Voir [détails](sources/01-sources-bibliographiques.md).

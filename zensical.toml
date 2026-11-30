@@ -33,8 +33,9 @@ nav = [
     "donnees/04-donnees-derivees.md",
   ] },
   { "Sources" = [
-    "sources/01-vue-d-ensemble.md",
+    "sources/01-sources-bibliographiques.md",
     "sources/02-exemple-de-publication.md",
+    "sources/03-complements-et-imports.md",
   ] },
   { "Pipeline" = [
     "pipeline/01-vue-d-ensemble.md",

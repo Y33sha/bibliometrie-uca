@@ -1,12 +1,8 @@
-# Sources
+# Sources bibliographiques
 
 *À jour le 2026-12-01.*
 
-Le pipeline moissonne neuf sources bibliographiques. Des sources complémentaires renseignent les DOI, les revues et l'open access. Des imports chargent les données de l'établissement. Le paquet de chaque source (`pipeline/ingestion/<source>/`) documente ses requêtes et la lecture de ses champs.
-
-Un [exemple de publication](02-exemple-de-publication.md) compare les métadonnées de cinq sources.
-
-## Sources bibliographiques
+Le pipeline moissonne neuf sources bibliographiques. Le paquet de chaque source (`pipeline/ingestion/<source>/`) documente ses requêtes et la lecture de ses champs.
 
 | Source | Couverture | Accès |
 |---|---|---|
@@ -19,6 +15,8 @@ Un [exemple de publication](02-exemple-de-publication.md) compare les métadonn�
 | [DataCite](https://support.datacite.org/docs/api) | Agence d'enregistrement des DOI des données de la recherche : jeux de données, logiciels, preprints, dépôts d'entrepôts (Zenodo, recherche-data-gouv, NAKALA…) | adresse électronique de contact |
 | [INSPIRE-HEP](https://github.com/inspirehep/rest-api-doc) | Base de la physique des hautes énergies, tenue par le CERN, DESY, Fermilab, l'IHEP et SLAC | libre |
 | [OPS](https://www.epo.org/en/searching-for-patents/data/web-services/ops) | API de l'Office européen des brevets : brevets de tous les offices | clé et secret d'application, gratuits sur inscription ; quota hebdomadaire |
+
+## Modes d'interrogation
 
 | Source | Moissonnage par affiliation | Moissonnage par personne | Recherche par identifiant de document |
 |---|---|---|---|
@@ -34,7 +32,7 @@ Un [exemple de publication](02-exemple-de-publication.md) compare les métadonn�
 
 Le moissonnage par personne interroge les identifiants des personnes RH, confirmés ou authentifiés.
 
-## Particularités des sources
+## Particularités
 
 - **HAL** donne, pour chaque auteur, des structures de son référentiel, sans texte d'affiliation.
 - **theses.fr** donne le rôle de chaque personne (auteur, direction, rapport, jury, présidence du jury) et son PPN IdRef, identifiant partagé avec d'autres sources. Les thèses récentes ont un DOI de l'ABES.
@@ -45,18 +43,4 @@ Le moissonnage par personne interroge les identifiants des personnes RH, confirm
 - **INSPIRE-HEP** : ses équipes rattachent chaque auteur à ses institutions. Sa liste d'auteurs remplace celle d'OpenAlex pour le même document.
 - **OPS** : un enregistrement source est une famille de brevets, c'est-à-dire les demandes déposées dans plusieurs offices pour une même invention. Le nom d'un déposant s'écrit différemment d'un office à l'autre.
 
-## Sources complémentaires
-
-Leurs clients sont dans `pipeline/ingestion/complements/`.
-
-| Source | Apport | Accès |
-|---|---|---|
-| Unpaywall | Statut open access d'un DOI | adresse électronique de contact ; 100 000 requêtes par jour |
-| doi.org | Agence d'enregistrement d'un préfixe DOI ; existence et URL de résolution d'un DOI, seule source de cette URL hors Crossref et DataCite | libre |
-| Sudoc | Titres des revues et liens entre ISSN : titre précédent, titre suivant, supplément | libre, licence Etalab |
-| ISSN International Centre | ISSN-L de chaque ISSN, sans les ISSN annulés | table publique |
-| DOAJ | Conditions de publication des revues en open access : frais, licence, droits d'auteur | dump public |
-
-## Imports
-
-Les scripts de `interfaces/cli/imports/` chargent l'export RH, les frais de publication, les ORCID authentifiés, le dump ROR, le DOAJ et les exports de Web of Science. Chaque script documente le format qu'il lit.
+Un [exemple de publication](02-exemple-de-publication.md) compare les métadonnées de cinq sources.
