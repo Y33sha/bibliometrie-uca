@@ -126,11 +126,12 @@ Le cadre de référence des structures de la recherche (septembre 2025) fonde le
 
 ### Phase 7 — Lectures
 
-- [ ] Contributions d'une équipe comptées aussi pour la structure qui l'intègre
+- [x] Contributions d'une équipe comptées aussi pour la structure qui l'intègre
 - [x] Pages de structure : dates, prédécesseurs, successeurs
 - [x] Filtres, facettes et statistiques : structures fermées signalées
 - [x] Périodes RH bornées par la fermeture de leur structure, puis lues comme l'héritière : unité actuelle, filtre par laboratoire de l'annuaire, membres d'un laboratoire
-- [ ] « Unité » à la place de « laboratoire » dans l'interface
+- [x] Période RH dans une équipe lue dans la structure qui l'intègre
+- [x] « Unité » à la place de « laboratoire » dans l'interface
 
 ### Phase 8 — Application au contrat
 
