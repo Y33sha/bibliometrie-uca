@@ -6507,7 +6507,7 @@ export interface components {
          * @description Type de structure. Reflet du type PostgreSQL `structure_type`.
          * @enum {string}
          */
-        StructureType: "universite" | "chu" | "ecole" | "labo" | "equipe" | "site" | "onr" | "admin" | "autre";
+        StructureType: "universite" | "chu" | "ecole" | "onr" | "labo" | "equipe" | "plateforme" | "uar" | "federation" | "cir" | "institut" | "service" | "site" | "autre";
         /**
          * StructureUpdate
          * @description Champs modifiables d'une structure. Seuls les champs fournis sont écrits. `null` efface un champ facultatif.

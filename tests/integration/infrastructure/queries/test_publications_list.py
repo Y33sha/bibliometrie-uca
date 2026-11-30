@@ -470,7 +470,7 @@ class TestLaboratoryTypes:
     """La clé `laboratory_types` définit les types de structure traités comme laboratoires : facette, décompte « Sans laboratoire » et colonne de la liste."""
 
     def _seed(self, conn):
-        institute = insert_structure(conn, "INST", structure_type="admin")
+        institute = insert_structure(conn, "INST", structure_type="institut")
         _attach(conn, insert_publication(conn, in_perimeter=True), institute)
         return institute
 
@@ -493,7 +493,7 @@ class TestLaboratoryTypes:
 
     def test_structure_of_a_listed_type_is_a_laboratory(self, sa_sync_conn):
         institute = self._seed(sa_sync_conn)
-        set_config(sa_sync_conn, ConfigKey.LABORATORY_TYPES, ["labo", "admin"])
+        set_config(sa_sync_conn, ConfigKey.LABORATORY_TYPES, ["labo", "institut"])
 
         labs, no_lab_count = self._facet(sa_sync_conn)
         assert [(o.value, o.count) for o in labs] == [(str(institute), 1)]

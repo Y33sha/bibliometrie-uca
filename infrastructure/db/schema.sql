@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 6PvYSKYgrnDcYpR01agAf8grb2g0i5KurhukWuHJLmsQrH76whzkyWxscXIoVdS
+\restrict rmFOZ6PjdPVsvOHf3zkSrA8JXaS65i2W1pYy1gyhHlwQhMGEv7dKZbnl4dv4umE
 
 -- Dumped from database version 18.7 (Ubuntu 18.7-1.pgdg22.04+5)
 -- Dumped by pg_dump version 19.0 (Ubuntu 19.0-2.pgdg22.04+1)
@@ -538,12 +538,17 @@ CREATE TYPE public.structure_type AS ENUM (
     'universite',
     'chu',
     'ecole',
+    'onr',
     'labo',
     'equipe',
+    'plateforme',
+    'uar',
+    'federation',
+    'cir',
+    'institut',
+    'service',
     'site',
-    'autre',
-    'onr',
-    'admin'
+    'autre'
 );
 
 
@@ -6420,5 +6425,5 @@ ALTER TABLE ONLY structures.structure_parents
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 6PvYSKYgrnDcYpR01agAf8grb2g0i5KurhukWuHJLmsQrH76whzkyWxscXIoVdS
+\unrestrict rmFOZ6PjdPVsvOHf3zkSrA8JXaS65i2W1pYy1gyhHlwQhMGEv7dKZbnl4dv4umE
 

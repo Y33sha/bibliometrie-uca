@@ -149,10 +149,9 @@ class TestPaysEtablissement:
 
 class TestTypesDeLaboratoire:
     def test_les_types_sont_dedoublonnes_dans_l_ordre_de_l_enum(self):
-        assert normalize_config_value(ConfigKey.LABORATORY_TYPES, ["admin", "labo", "admin"]) == [
-            "labo",
-            "admin",
-        ]
+        assert normalize_config_value(
+            ConfigKey.LABORATORY_TYPES, ["institut", "labo", "institut"]
+        ) == ["labo", "institut"]
 
     @pytest.mark.parametrize("valeur", [None, [], "labo"])
     def test_une_valeur_autre_qu_une_liste_non_vide_est_refusee(self, valeur):
@@ -161,7 +160,7 @@ class TestTypesDeLaboratoire:
 
     def test_un_type_inconnu_est_refuse(self):
         with pytest.raises(ValidationError, match="inconnus"):
-            normalize_config_value(ConfigKey.LABORATORY_TYPES, ["labo", "institut"])
+            normalize_config_value(ConfigKey.LABORATORY_TYPES, ["labo", "departement"])
 
 
 def test_une_cle_sans_forme_imposee_passe_telle_quelle():
