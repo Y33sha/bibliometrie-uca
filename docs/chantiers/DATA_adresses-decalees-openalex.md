@@ -45,6 +45,7 @@ Enregistrements sources de 4 à 200 auteurs :
 - Auteurs collectifs mal reconnus (`noms_collectifs.py`, `collectifs_effet.sql`). Parmi les enregistrements sources décalés, seul W4407421416 contenait un collectif ignoré de `is_collective_name` (« MacaqueNet »). Mots ajoutés : « scientists », « expedition », « participants », « project », « cohort », sigles d'organismes (INRAE, CIRAD, CNRS, INSERM, OECD), locutions « advisory board » et « panel on », mot à capitale interne terminé par « Net » (MacaqueNet, WellBeNet). Ils rendent collectives 137 contributions sources, 95 d'OpenAlex et 42 de ScanR, dont 16 rattachées à une personne. « portal », « panel » et « board » seuls sont aussi des noms de famille.
 - Revue des enregistrements sources à toutes les adresses pour chacun (`toutes_adresses.py`, détail dans `toutes_adresses.md`). 45 enregistrements sources OpenAlex contiennent 166 contributions sources du périmètre. Six résumés de congrès et un essai du NEJM en rassemblent 88. Chaque adresse est un texte d'une seule affiliation. WoS répartit les adresses de 4 enregistrements sources. Crossref donne plusieurs adresses pour un seul de ces enregistrements sources, et les donne aussi à tous les auteurs.
 - Le compte précédent retient les seules adresses d'origine `raw`. Avec toutes les origines, 38 enregistrements sources s'ajoutent (`toutes_adresses.py --toutes-origines`), dont des équipes d'un seul laboratoire. Chaque auteur y a les mêmes adresses brutes, avec un libellé HAL ou un nom seul du même laboratoire.
+- Toutes sources confondues, la règle marque 50 enregistrements sources, dont 18 à contributions sources du périmètre. Ils se séparent par leur part d'adresses du périmètre. Une liste sans attribution en a une sur 5 à 28, au plus 2 sur 7. Une équipe surtout locale en a 3 à 5 sur 4 à 6 : un laboratoire découpé par tutelle, ou une seule adresse extérieure.
 - Retrait de l'indice `address` aux contributions sources de ces enregistrements sources (`effet_toutes_adresses.py`) : 67 contributions et 3 publications sortent du périmètre. Chacune des 3 publications a un seul auteur du périmètre.
 - Adresses concaténées comme indice lié au document, étude du 2026-11-16 (`doc_evidence.py`, chantier [vérification des affiliations](archived/2026-11-24_DATA_verification-affiliations.md)). 103 publications recevraient l'indice. 93 contributions sans personne se rattacheraient par le nom à une personne existante, souvent une fausse personne du périmètre à une, deux ou trois contributions, ou un homonyme.
 - Revue à l'œil (`revue.py`, une lettre par affiliation). Les 10 enregistrements sources décalés sans enregistrement WoS comparable sont décalés. 6 des 47 sont des faux positifs : des équipes de 5 à 10 auteurs aux affiliations partagées (A, A, BA, BA…), dont les 5 de sens mixte.
@@ -63,7 +64,8 @@ Enregistrements sources de 4 à 200 auteurs :
 - Détection par les chaînons. Sens : auteur manquant sans auteur collectif et avec une affiliation propre au premier et au dernier auteur de la suite, auteur inséré sinon.
 - Dans la suite décalée, chaque auteur garde l'affiliation partagée avec le précédent pour un auteur inséré, avec le suivant pour un auteur manquant.
 - Le défaut est signalé à OpenAlex, avec la méthode de correction.
-- Une adresse concaténée et les adresses d'un enregistrement source qui les donne toutes à tous les auteurs forment l'indice `address_list`, lié au document. L'indice va à la publication seule.
+- Une adresse concaténée et les adresses d'un enregistrement source qui les donne toutes à tous les auteurs forment l'indice `address_list`, lié au document. L'indice va à la publication seule : `publication_structures` reçoit ses structures, les structures des auteurs l'écartent.
+- Les adresses d'un enregistrement source marqué donnent l'indice `address_list` seulement si ses adresses du périmètre sont minoritaires. Majoritaires, elles restent des indices `address`.
 - La colonne `source_records.addresses_given_to_all_authors` marque ces enregistrements sources. La phase `affiliations` la pose pour toutes les sources, après le classement de l'origine des adresses. Seules les adresses d'origine `raw` comptent : au moins 4 contributions sources et 4 adresses, 90 % des adresses en moyenne par contribution source.
 - Une contribution hors du périmètre, dans une publication à indice `address_list`, suit la cascade du rattachement des contributions du périmètre, sans création de personne. Le nom rattache seulement à une personne présente dans le SI RH ou à identifiant confirmé.
 
@@ -90,8 +92,9 @@ Enregistrements sources de 4 à 200 auteurs :
 ### Phase 3 — Adresses données à tous les auteurs
 
 - [x] Revue des 45 enregistrements sources.
-- [ ] Règle du domaine et colonne `source_records.addresses_given_to_all_authors`, posée par la phase `affiliations`.
-- [ ] Valeur `address_list` de l'enum `perimeter_evidence`, indice lié au document : adresses concaténées, adresses des enregistrements sources marqués. Les contributions sources des enregistrements sources marqués perdent l'indice `address`.
+- [x] Règle du domaine et colonne `source_records.addresses_given_to_all_authors`, posée par la phase `affiliations` (5460d1206).
+- [x] Lectures de `source_contribution_structures` réunies en fragments communs (6703ac4bb).
+- [x] Valeur `address_list` de l'enum `perimeter_evidence`, indice lié au document : adresses concaténées, adresses des enregistrements sources marqués à adresses du périmètre minoritaires. Leurs contributions sources perdent l'indice `address` (0847c5b77).
 - [ ] Rattachement des contributions hors du périmètre d'une publication à indice `address_list`.
 - [ ] Effet sur le stock, puis reprise.
 
