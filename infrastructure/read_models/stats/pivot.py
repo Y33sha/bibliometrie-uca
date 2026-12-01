@@ -207,7 +207,7 @@ DIMENSIONS: dict[str, Dimension] = {
         # Forte cardinalité : comparaison paginée. Une publication compte dans chacun des pays de ses affiliations, hors le pays de l'établissement et l'absence de pays.
         Dimension(
             "country",
-            "Pays partenaire",
+            "Pays des coauteurs",
             "high",
             ordinal=False,
             comparable=True,
