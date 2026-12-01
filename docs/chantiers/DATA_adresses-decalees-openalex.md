@@ -43,7 +43,9 @@ Enregistrements sources de 4 à 200 auteurs :
 - 22 des 23 enregistrements sources à auteur inséré contiennent un auteur collectif reconnu. 8 des 9 à auteur manquant n'en contiennent aucun, et 4 de ces 9 ont des affiliations numérotées.
 - Signaux du sens tirés des seules données d'OpenAlex (`sens_interne.py`), sur les 32 enregistrements sources de sens établi : la présence d'un auteur collectif donne le sens de 30 ; une affiliation propre au premier ou au dernier auteur de la suite décalée, celui de 19.
 - Auteurs collectifs mal reconnus (`noms_collectifs.py`, `collectifs_effet.sql`). Parmi les enregistrements sources décalés, seul W4407421416 contenait un collectif ignoré de `is_collective_name` (« MacaqueNet »). Mots ajoutés : « scientists », « expedition », « participants », « project », « cohort », sigles d'organismes (INRAE, CIRAD, CNRS, INSERM, OECD), locutions « advisory board » et « panel on », mot à capitale interne terminé par « Net » (MacaqueNet, WellBeNet). Ils rendent collectives 137 contributions sources, 95 d'OpenAlex et 42 de ScanR, dont 16 rattachées à une personne. « portal », « panel » et « board » seuls sont aussi des noms de famille.
-- Les enregistrements sources à toutes les adresses pour chacun contiennent 165 contributions sources du périmètre, légitimes ou non.
+- Revue des enregistrements sources à toutes les adresses pour chacun (`toutes_adresses.py`, détail dans `toutes_adresses.md`). 45 enregistrements sources OpenAlex contiennent 166 contributions sources du périmètre. Six résumés de congrès et un essai du NEJM en rassemblent 88. Chaque adresse est un texte d'une seule affiliation. WoS répartit les adresses de 4 enregistrements sources. Crossref donne plusieurs adresses pour un seul de ces enregistrements sources, et les donne aussi à tous les auteurs.
+- Retrait de l'indice `address` aux contributions sources de ces enregistrements sources (`effet_toutes_adresses.py`) : 67 contributions et 3 publications sortent du périmètre. Chacune des 3 publications a un seul auteur du périmètre.
+- Adresses concaténées comme indice lié au document, étude du 2026-11-16 (`doc_evidence.py`, chantier [vérification des affiliations](archived/2026-11-24_DATA_verification-affiliations.md)). 103 publications recevraient l'indice. 93 contributions sans personne se rattacheraient par le nom à une personne existante, souvent une fausse personne du périmètre à une, deux ou trois contributions, ou un homonyme.
 - Revue à l'œil (`revue.py`, une lettre par affiliation). Les 10 enregistrements sources décalés sans enregistrement WoS comparable sont décalés. 6 des 47 sont des faux positifs : des équipes de 5 à 10 auteurs aux affiliations partagées (A, A, BA, BA…), dont les 5 de sens mixte.
 - Une même affiliation figure chez deux auteurs voisins sous deux écritures, avec ou sans virgules (W4407421416). Les affiliations se comparent normalisées (`normalize_text`), comme les adresses en base.
 - Critère des chaînons (`chainons.py`, `chainons_base.py`) : un auteur intérieur partage une adresse avec le précédent et une autre, différente, avec le suivant. Avec 40 % de chaînons parmi les auteurs intérieurs, sur 3 chaînons au moins, 78 enregistrements sources OpenAlex sont retenus, contre 1 pour WoS. Ils comprennent les 41 décalés de la revue et 36 autres. 6 de ces 36, tirés au hasard, sont décalés, avec plusieurs affiliations par auteur et souvent un auteur collectif plus loin dans la liste. Les 6 faux positifs restent sous 40 % de chaînons, sauf un à 50 %.
@@ -60,6 +62,9 @@ Enregistrements sources de 4 à 200 auteurs :
 - Détection par les chaînons. Sens : auteur manquant sans auteur collectif et avec une affiliation propre au premier et au dernier auteur de la suite, auteur inséré sinon.
 - Dans la suite décalée, chaque auteur garde l'affiliation partagée avec le précédent pour un auteur inséré, avec le suivant pour un auteur manquant.
 - Le défaut est signalé à OpenAlex, avec la méthode de correction.
+- Une adresse concaténée et les adresses d'un enregistrement source qui les donne toutes à tous les auteurs forment l'indice `address_list`, lié au document. L'indice va à la publication seule.
+- La colonne `source_records.addresses_given_to_all_authors` marque ces enregistrements sources. La normalisation la pose pour toutes les sources : au moins 4 contributions sources et 4 adresses, 90 % des adresses en moyenne par contribution source.
+- Une contribution hors du périmètre, dans une publication à indice `address_list`, suit la cascade du rattachement des contributions du périmètre, sans création de personne. Le nom rattache seulement à une personne présente dans le SI RH ou à identifiant confirmé.
 
 ## Phasage
 
@@ -81,10 +86,13 @@ Enregistrements sources de 4 à 200 auteurs :
 - [x] Sélection par fichier d'identifiants dans `rehydrate_staging_from_raw_store.py` (b81591e2f).
 - [ ] Reprise du stock : réhydratation des 283 enregistrements sources de `data/experiments/decalage-adresses-openalex/reprise.txt` (`--sources openalex,scanr --ids-file … --resync-contributions`), puis normalisation. La liste réunit les 192 œuvres décalées et les enregistrements sources aux contributions sources rendues collectives par `is_collective_name`.
 
-### Phase 3 — Toutes les adresses à chacun
+### Phase 3 — Adresses données à tous les auteurs
 
-- [ ] Revue des 46 enregistrements sources.
-- [ ] Traitement de leurs adresses.
+- [x] Revue des 45 enregistrements sources.
+- [ ] Règle du domaine et colonne `source_records.addresses_given_to_all_authors`, posée à la normalisation.
+- [ ] Valeur `address_list` de l'enum `perimeter_evidence`, indice lié au document : adresses concaténées, adresses des enregistrements sources marqués. Les contributions sources des enregistrements sources marqués perdent l'indice `address`.
+- [ ] Rattachement des contributions hors du périmètre d'une publication à indice `address_list`.
+- [ ] Effet sur le stock, puis reprise.
 
 ### Phase 4 — Signalement à OpenAlex
 
