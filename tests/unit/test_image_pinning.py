@@ -6,7 +6,7 @@ Chaque répertoire contenant une description de construction figure dans la conf
 
 Toutes les déclarations de version de langage du dépôt s'accordent : les descriptions de construction, lues par l'intégration continue, et `.nvmrc`, qui fixe le Node du poste de développement. La version de uv suit la même règle.
 
-Les conteneurs de service des workflows reprennent les images des compositions, suivies par le robot.
+Les conteneurs de service des workflows et de l'intégration continue de GitLab reprennent les images des compositions, suivies par le robot. Le robot ignore `.gitlab-ci.yml` : aucune image de langage n'y figure.
 """
 
 import re
@@ -17,6 +17,9 @@ from infrastructure import PROJECT_ROOT
 
 _DEPENDABOT = PROJECT_ROOT / ".github" / "dependabot.yml"
 _WORKFLOWS = sorted((PROJECT_ROOT / ".github" / "workflows").glob("*.yml"))
+_GITLAB_CI = PROJECT_ROOT / ".gitlab-ci.yml"
+# Clés de `.gitlab-ci.yml` qui ne désignent pas un job.
+_GITLAB_MOTS_RESERVES = {"default", "include", "stages", "variables", "workflow"}
 _COMPOSITIONS = sorted(PROJECT_ROOT.glob("docker-compose*.yml"))
 # Nom de l'image de base, et paramètre par lequel l'intégration continue installe l'outil.
 _LANGAGES = {"python": "python-version", "node": "node-version", "ghcr.io/astral-sh/uv": "version"}
@@ -151,19 +154,56 @@ def test_l_integration_ne_redeclare_aucune_version():
     )
 
 
+def _jobs_gitlab() -> dict[str, dict]:
+    """Renvoie les jobs de `.gitlab-ci.yml` et sa section `default`, par nom."""
+    config = yaml.safe_load(_GITLAB_CI.read_text(encoding="utf-8"))
+    return {
+        nom: contenu
+        for nom, contenu in config.items()
+        if nom == "default" or nom not in _GITLAB_MOTS_RESERVES
+    }
+
+
+def _nom_d_image(image: str | dict) -> str:
+    """Renvoie la référence d'une image de `.gitlab-ci.yml`, écrite seule ou sous la clé `name`."""
+    return image if isinstance(image, str) else image["name"]
+
+
 def _images_des_services() -> list[tuple[str, str]]:
-    """Renvoie les images des conteneurs de service des workflows, avec le nom du workflow."""
-    return [
+    """Renvoie les images des conteneurs de service des workflows et de `.gitlab-ci.yml`, avec le nom du fichier."""
+    workflows = [
         (workflow.name, service["image"])
         for workflow in _WORKFLOWS
         for job in yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"].values()
         for service in (job.get("services") or {}).values()
     ]
+    gitlab = [
+        (_GITLAB_CI.name, _nom_d_image(service))
+        for job in _jobs_gitlab().values()
+        for service in job.get("services") or []
+    ]
+    return workflows + gitlab
 
 
 def test_les_workflows_declarent_des_services():
     """Garde-fou du parcours : un relevé vide rendrait le test suivant vrai sans rien vérifier."""
-    assert _images_des_services()
+    fichiers = {fichier for fichier, _ in _images_des_services()}
+    assert _GITLAB_CI.name in fichiers
+    assert fichiers - {_GITLAB_CI.name}
+
+
+def test_l_integration_gitlab_ne_declare_aucune_image_de_langage():
+    """Les jobs de GitLab installent uv, Python et Node aux versions du Dockerfile."""
+    images = [_nom_d_image(job["image"]) for job in _jobs_gitlab().values() if "image" in job]
+    assert images, "aucune image repérée dans `.gitlab-ci.yml`"
+    images_de_langage = [
+        image for image in images if image.split("@", 1)[0].split(":", 1)[0] in _LANGAGES
+    ]
+    assert not images_de_langage, (
+        f"Images de langage dans `.gitlab-ci.yml` : {images_de_langage}. Le robot de mise à jour "
+        "ne lit pas ce fichier : la version recopiée vieillirait sans alerte. Partir d'une image "
+        "neutre et installer l'outil par `scripts/ci/installer-les-outils.sh`."
+    )
 
 
 def test_les_services_des_workflows_reprennent_les_images_des_compositions():

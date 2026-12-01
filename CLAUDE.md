@@ -95,7 +95,7 @@ Données dérivées
 - Nom de la base: `bibliometrie`
 - Dépendances et contrats d'import: `pyproject.toml`
 - Pre-commit hooks: `.pre-commit-config.yaml`
-- CI: `.github/workflows/ci.yml`
+- CI : `.github/workflows/ci.yml` (GitHub) et `.gitlab-ci.yml` (GitLab de la DSI, master envoyé par la fonction shell `mirror`) ; contrôles communs dans `scripts/ci/`
 - Documentation du projet: `/docs/`
 - Chantiers en cours: `/docs/chantiers/`; chantiers archivés dans `/docs/chantiers/archived`. Structure: Contexte / Décisions / Phasage / Questions ouvertes. Phasage = sous-titres par phase et listes d'items à cocher.
 - Architecture en couches DDD : `domain/` (règles et value objects, zéro I/O), `application/` (services dans `application/services/`), `infrastructure/` (adaptateurs SQL, settings), `interfaces/` (adaptateurs entrants : `interfaces/api/` pour FastAPI, `interfaces/frontend/` pour SvelteKit, `interfaces/cli/` pour les scripts). Le pipeline est un paquet racine, hors des couches : `pipeline/`.
