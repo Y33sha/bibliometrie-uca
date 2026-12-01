@@ -103,34 +103,10 @@ repos:
         always_run: true
         stages: [pre-push]
 
-      # `--omit=dev` : seul `dependencies` part dans le bundle servi au navigateur. Seuil `moderate` : CVSS y classe les XSS.
-      - id: ci-frontend-audit
-        name: npm audit (vulnérabilités du bundle)
-        entry: bash -c 'cd interfaces/frontend && npm audit --omit=dev --audit-level=moderate'
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-
-      - id: ci-frontend-check
-        name: svelte-check (types frontend)
-        entry: bash -c 'cd interfaces/frontend && npm run check'
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-
-      - id: ci-frontend-lint
-        name: eslint (frontend)
-        entry: bash -c 'cd interfaces/frontend && npm run lint'
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-
-      - id: ci-frontend-test
-        name: vitest (tests frontend)
-        entry: bash -c 'cd interfaces/frontend && npm test'
+      # npm audit du bundle, svelte-check, eslint et vitest, comme dans l'intégration continue.
+      - id: ci-frontend-analyse-et-tests
+        name: analyse et tests du frontend
+        entry: ./scripts/ci/frontend-analyse-et-tests.sh
         language: system
         pass_filenames: false
         always_run: true

@@ -9,18 +9,11 @@ cd "$racine/interfaces/frontend"
 
 npm ci
 
-# `--omit=dev` : seul `dependencies` part dans le bundle servi au navigateur. Seuil `moderate` : CVSS y classe les XSS et les pollutions de prototype, menaces propres au code de navigateur.
-npm audit --omit=dev --audit-level=moderate
+"$racine/scripts/ci/frontend-analyse-et-tests.sh"
 
 # L'outillage de construction produit le bundle : ses failles sont signalées sans bloquer, ses auteurs ne les corrigeant pas toujours.
 npm audit --audit-level=moderate || true
 
-npm run check
-
-# `svelte/no-at-html-tags` : un `{@html}` hors des dérogations de `eslint.config.js` fait échouer l'intégration.
-npm run lint
-
-npm test
 npm run build
 
 # `schema.ts` suit le contrat OpenAPI de l'API.
