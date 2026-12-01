@@ -15,7 +15,7 @@ Le [déroulement du pipeline](deroulement.html) montre le circuit des données, 
 
 Les entrées du pipeline persistent d'un run à l'autre : documents moissonnés, [décisions de l'administration](../donnees/03-entrees-et-decisions.md), données importées comme l'extraction RH. Le reste se déduit de ces entrées.
 
-Les corrections des enregistrements sources, l'alignement des auteurs, l'arbitrage des identifiants de personne et les relations entre publications repartent de leurs entrées à chaque traitement. Leur résultat est indépendant de l'ordre d'arrivée des documents. Le rattachement d'une contribution à sa personne persiste d'un run à l'autre, jusqu'à sa [redécision](05-personnes.md#redécision).
+Les corrections des [enregistrements sources](../glossaire/02-application.md#enregistrement-source), l'[alignement des auteurs](../glossaire/02-application.md#alignement-des-auteurs), l'[arbitrage des identifiants](../glossaire/02-application.md#arbitrage-des-identifiants) de personne et les [relations entre publications](../glossaire/02-application.md#relation-entre-publications) repartent de leurs entrées à chaque traitement. Leur résultat est indépendant de l'ordre d'arrivée des documents. Le [rattachement](../glossaire/02-application.md#rattachement) d'une contribution à sa personne persiste d'un run à l'autre, jusqu'à sa [redécision](05-personnes.md#redécision).
 
 ## Traitement incrémental
 

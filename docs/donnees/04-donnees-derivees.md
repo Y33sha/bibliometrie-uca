@@ -5,7 +5,7 @@
 Les données dérivées recopient ou agrègent d'autres tables, pour épargner aux lectures des jointures et des agrégations coûteuses :
 
 - les vues matérialisées, rafraîchies par le pipeline, jamais écrites directement (liste dans la docstring de `infrastructure/db/tables.py`) ;
-- les colonnes recopiées : indices de périmètre, pays, nombres de publications. Chaque tâche du pipeline déclare les colonnes qu'elle écrit (`Task.writes`).
+- les colonnes recopiées : [indices de périmètre](../glossaire/02-application.md#indice-de-périmètre), pays, nombres de publications. Chaque tâche du pipeline déclare les colonnes qu'elle écrit (`Task.writes`).
 
 ## Incrémental ou recalcul complet
 

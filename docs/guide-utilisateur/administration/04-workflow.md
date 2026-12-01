@@ -8,18 +8,18 @@ Les tâches d'administration, avant et après un run du pipeline. Chaque écran 
 
 `structures`, en session d'administration
 
-Le moissonnage nécessite des **structures** :
+Le [moissonnage](../../glossaire/02-application.md#moissonnage) nécessite des **structures** :
 
 * Créer les structures à moissonner.
-* Renseigner leurs relations, comme la tutelle d'une université sur un laboratoire.
+* Renseigner leurs relations, comme la [tutelle](../../glossaire/01-metier.md#tutelle) d'une université sur un laboratoire.
 * Pour le moissonnage, renseigner les identifiants de structure (au moins pour l'établissement de tutelle) :
     * identifiant [OpenAlex](../../glossaire/01-metier.md#openalex), de forme `I198244214` ;
-    * theses.fr : PPN de l'établissement (ex. : `252404955`) ;
-    * numéro SIREN pour [ScanR](../../glossaire/01-metier.md#scanr) (ex. : `130028061`) ;
-    * graphies des déposants de brevets pour OPS (ex. : `UNIV CLERMONT AUVERGNE`) ;
+    * [theses.fr](../../glossaire/01-metier.md#thesesfr) : PPN de l'établissement (ex. : `252404955`) ;
+    * numéro [SIREN](../../glossaire/01-metier.md#siren) pour [ScanR](../../glossaire/01-metier.md#scanr) (ex. : `130028061`) ;
+    * graphies des [déposants](../../glossaire/01-metier.md#déposant) de brevets pour [OPS](../../glossaire/01-metier.md#ops) (ex. : `UNIV CLERMONT AUVERGNE`) ;
     * forme de nom standardisée [WoS](../../glossaire/01-metier.md#web-of-science-wos) (ex. : `Univ Clermont Auvergne`) ;
     * code de [collection HAL](../../glossaire/01-metier.md#collection-hal) (ex. : `PRES_CLERMONT`) ;
-    * mots-clés cherchés dans les affiliations DataCite (ex. : `Clermont, Auvergne`).
+    * mots-clés cherchés dans les affiliations [DataCite](../../glossaire/01-metier.md#datacite) (ex. : `Clermont, Auvergne`).
 
     Chaque champ peut contenir plusieurs identifiants séparés par des virgules.
 
@@ -51,8 +51,8 @@ Au-delà d'un délai réglable en jours, le pipeline interroge de nouveau une so
 
 - un document non revu depuis ce délai est cherché de nouveau dans sa source ;
 - un identifiant introuvable dans une source y est cherché de nouveau ;
-- le statut open access d'une publication est vérifié de nouveau auprès d'Unpaywall ;
-- le fichier du DOAJ est téléchargé de nouveau.
+- le [statut open access](../../glossaire/02-application.md#statut-open-access) d'une publication est vérifié de nouveau auprès d'[Unpaywall](../../glossaire/01-metier.md#unpaywall) ;
+- le fichier du [DOAJ](../../glossaire/01-metier.md#doaj) est téléchargé de nouveau.
 
 #### Périmètres
 
@@ -72,7 +72,7 @@ Les identifiants d'accès aux sources (clé API de WoS, compte ScanR…) se règ
 
 ### Contrôle des affiliations
 
-Après un run, contrôler les rattachements des adresses aux structures sur la page des [affiliations](02-adresses.md), puis ajuster les formes de nom de chaque structure. Un rattachement créé à la main signale une forme de nom manquante, un rattachement rejeté une forme trop permissive.
+Après un run, contrôler les [rattachements](../../glossaire/02-application.md#rattachement) des adresses aux structures sur la page des [affiliations](02-adresses.md), puis ajuster les formes de nom de chaque structure. Un rattachement créé à la main signale une forme de nom manquante, un rattachement rejeté une forme trop permissive.
 
 Les formes de nom ajoutées ou supprimées prennent effet au run suivant, y compris pour les adresses déjà en base. Une décision manuelle l'emporte toujours sur la détection automatique.
 
@@ -98,11 +98,11 @@ Une publication attribuée à la mauvaise personne se détache depuis le volet d
 
 #### Attributions suspectes
 
-L'onglet « Attributions suspectes » de la liste des personnes présente les publications probablement signées par un homonyme, groupées par personne ([détection](../../pipeline/05-personnes.md#attributions-suspectes)). On rejette ou on confirme un groupe entier, ou une publication. Le rejet détache la publication de la personne, et nourrit la détection des publications proches. La confirmation épingle la publication sur la personne, et le groupe sort de la file. La file est recalculée à chaque run.
+L'onglet « [Attributions suspectes](../../glossaire/02-application.md#attribution-suspecte) » de la liste des personnes présente les publications probablement signées par un homonyme, groupées par personne ([détection](../../pipeline/05-personnes.md#attributions-suspectes)). On rejette ou on confirme un groupe entier, ou une publication. Le rejet détache la publication de la personne, et nourrit la détection des publications proches. La confirmation épingle la publication sur la personne, et le groupe sort de la file. La file est recalculée à chaque run.
 
 #### Vérification des identifiants de personne
 
-La [résolution des personnes](../../pipeline/05-personnes.md) rattache aux personnes les identifiants (ORCID, IdRef, idHAL) présents dans les publications.
+La [résolution des personnes](../../pipeline/05-personnes.md) rattache aux personnes les identifiants ([ORCID](../../glossaire/01-metier.md#orcid), [IdRef](../../glossaire/01-metier.md#idref), [idHAL](../../glossaire/01-metier.md#idhal)) présents dans les publications.
 
 Un identifiant attribué à une personne est en attente (*pending*) par défaut. Après vérification, on le confirme ou on le rejette depuis le volet de la personne. On peut aussi ajouter à la main un identifiant trouvé sur https://orcid.org/ ou https://www.idref.fr/.
 
@@ -117,6 +117,6 @@ Le volet de la personne permet de corriger le nom et le prénom venus des source
 La page `admin/orphan-contributions` liste les [contributions](../../glossaire/02-application.md#contribution) de l'établissement sans personne. Deux causes :
 
 - la contribution a été détachée à la main ;
-- le pipeline n'a pas pu décider. Le plus souvent, aucun identifiant ne désigne une personne et le nom en désigne plusieurs, fréquent quand le prénom est réduit à l'initiale. Autres causes : identifiants ou épinglages contradictoires, candidats tous rejetés ([rattachement des personnes](../../pipeline/05-personnes.md#attribuer-une-contribution-à-une-personne)).
+- le pipeline n'a pas pu décider. Le plus souvent, aucun identifiant ne désigne une personne et le nom en désigne plusieurs, fréquent quand le prénom est réduit à l'initiale. Autres causes : identifiants ou [épinglages](../../glossaire/02-application.md#épinglage) contradictoires, candidats tous rejetés ([rattachement des personnes](../../pipeline/05-personnes.md#attribuer-une-contribution-à-une-personne)).
 
 On rattache ces contributions, une par une ou par lot, à une personne existante ou à une personne créée à la main.

@@ -2,7 +2,7 @@
 
 ## Liste `/subjects`
 
-Thématiques attribuées aux publications par les sources. Un sujet réunit les termes de même libellé de tous les vocabulaires : domaines HAL, classement OpenAlex, vedettes RAMEAU, disciplines de thèse.
+Thématiques attribuées aux publications par les sources. Un sujet réunit les termes de même libellé de tous les vocabulaires : [domaines HAL](../../glossaire/01-metier.md#domaine-hal), [classement OpenAlex](../../glossaire/01-metier.md#topics-openalex), vedettes [RAMEAU](../../glossaire/01-metier.md#rameau), [disciplines de thèse](../../glossaire/01-metier.md#discipline-de-thèse).
 
 ![Sujets](../../img/screenshots/subjects.png)
 

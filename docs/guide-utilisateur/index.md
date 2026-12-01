@@ -14,7 +14,7 @@ Le guide décrit l'application page par page.
 
 **Administration**, en session d'administration :
 
-- [Référentiels](administration/01-referentiels.md) : structures, chercheurs, publications, éditeurs et publications en série
+- [Référentiels](administration/01-referentiels.md) : structures, chercheurs, publications, éditeurs et [publications en série](../glossaire/01-metier.md#publication-en-série)
 - [Adresses](administration/02-adresses.md) : affiliations et pays des adresses
 - [Pipeline](administration/03-pipeline.md) : configuration du pipeline, historique des runs
 - [Workflow](administration/04-workflow.md) : les tâches d'administration, avant et après un run du pipeline

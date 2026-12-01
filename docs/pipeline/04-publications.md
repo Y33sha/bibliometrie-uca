@@ -2,18 +2,18 @@
 
 *À jour le 2026-12-01.*
 
-Une [publication](../donnees/02-entites.md#publications-et-contributions) réunit les enregistrements sources qui décrivent le même document, toutes sources confondues. La phase `publications` rattache chaque enregistrement source à sa publication, puis calcule les métadonnées de chaque publication.
+Une [publication](../donnees/02-entites.md#publications-et-contributions) réunit les [enregistrements sources](../glossaire/02-application.md#enregistrement-source) qui décrivent le même document, toutes sources confondues. La phase `publications` rattache chaque enregistrement source à sa publication, puis calcule les métadonnées de chaque publication.
 
 ## Reconnaître le même document
 
 Deux enregistrements sources décrivent le même document quand ils partagent une **clé de confirmation** :
 
-- un identifiant : DOI, NNT, hal-id, PMID, numéro de fiche du CERN Document Server ;
-- le triplet type de document, titre normalisé et année, pour un titre assez long.
+- un identifiant : [DOI](../glossaire/01-metier.md#doi), [NNT](../glossaire/01-metier.md#nnt), [hal-id](../glossaire/01-metier.md#hal-id), [PMID](../glossaire/01-metier.md#pmid), numéro de fiche du [CERN Document Server](../glossaire/01-metier.md#cern-document-server) ;
+- le triplet [type de document](../glossaire/02-application.md#type-de-document), titre normalisé et année, pour un titre assez long.
 
 Les enregistrements sources reliés de proche en proche par des clés partagées forment une **composante**.
 
-Une règle prime sur les clés de confirmation : deux **clés de partition** distinctes désignent deux documents distincts. Les clés de partition sont des DOI, hors DOI de dépôt (serveur de preprints, archive de copies), et les œuvres des sources à œuvres distinctes, comme une famille de brevets (`domain/source_records/keys.py`). Une composante à plusieurs clés de partition se découpe en **partitions**, une par clé de partition. Un preprint rejoint ainsi la publication de sa version publiée.
+Une règle prime sur les clés de confirmation : deux **clés de partition** distinctes désignent deux documents distincts. Les clés de partition sont des DOI, hors DOI de dépôt ([serveur de preprints](../glossaire/01-metier.md#serveur-de-preprints), archive de copies), et les œuvres des sources à œuvres distinctes, comme une [famille de brevets](../glossaire/01-metier.md#famille-de-brevets) (`domain/source_records/keys.py`). Une composante à plusieurs clés de partition se découpe en **partitions**, une par clé de partition. Un preprint rejoint ainsi la publication de sa version publiée.
 
 Chaque partition aboutit à une seule publication :
 

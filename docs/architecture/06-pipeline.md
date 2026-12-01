@@ -13,7 +13,7 @@ Le pipeline est le traitement par lots qui moissonne les sources et en déduit l
 | `graph.py` | Types `Task` et `Phase`, et dépendances entre tâches d'après leurs lectures et écritures |
 | `task_runner.py` | Exécution d'une phase et de ses tâches |
 | `runtime/` | Contexte du run : modes, verrou d'exécution, transactions, parallélisme, observabilité |
-| `ingestion/` | Un paquet par source : moissonnage, recherche par identifiant, normalisation. `common/` contient le code partagé par les sources, `complements/` les clients du DOAJ, de doi.org, du ROR, du Sudoc et d'Unpaywall |
+| `ingestion/` | Un paquet par source : [moissonnage](../glossaire/02-application.md#moissonnage), recherche par identifiant, [normalisation](../glossaire/02-application.md#normalisation). `common/` contient le code partagé par les sources, `complements/` les clients du [DOAJ](../glossaire/01-metier.md#doaj), de [doi.org](../glossaire/01-metier.md#doiorg), du [ROR](../glossaire/01-metier.md#ror), du [Sudoc](../glossaire/01-metier.md#sudoc) et d'[Unpaywall](../glossaire/01-metier.md#unpaywall) |
 | `transformation/` | Un paquet par domaine : structures, édition, publications, personnes, pays |
 | `http/` | Clients HTTP : débit par source, nouvelles tentatives, circuit-breaker |
 | `public.py` | Seul module importé par l'API : ordre des phases et recalculs ciblés |
