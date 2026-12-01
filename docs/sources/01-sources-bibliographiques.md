@@ -35,7 +35,7 @@ Le moissonnage par personne interroge les identifiants des personnes présentes 
 ## Particularités
 
 - **HAL** donne, pour chaque auteur, des structures de son référentiel, sans texte d'affiliation.
-- **theses.fr** donne le rôle de chaque personne (auteur, direction, rapport, jury, présidence du jury) et son PPN IdRef, identifiant partagé avec d'autres sources. Les thèses récentes ont un DOI de l'ABES.
+- **theses.fr** donne le [rôle](../glossaire/02-application.md#rôle-de-contributeur) de chaque personne (auteur, direction, rapport, jury, présidence du jury) et son PPN IdRef, identifiant partagé avec d'autres sources. Les thèses récentes ont un DOI de l'ABES.
 - **ScanR** et **Web of Science** attribuent les ORCID des auteurs par algorithme : le pipeline les écarte.
 - **OpenAlex** rattache chaque auteur à une entité construite par algorithme, souvent fautive. Le pipeline lit le nom et l'ORCID donnés par la source amont d'OpenAlex. Les réponses paginées s'arrêtent à 100 auteurs par publication.
 - **Crossref** fait autorité, après theses.fr, sur les métadonnées de ses DOI. Ses affiliations sont rares : Crossref est interrogé par DOI et par ORCID, sans moissonnage par affiliation.

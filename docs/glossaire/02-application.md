@@ -110,6 +110,9 @@ Terme générique pour l'opération qui rattache chaque enregistrement à une en
 ## Résolution des publications
 Rattachement de chaque enregistrement source à la publication du même document, avec création de la publication qui manque. La résolution fusionne aussi deux publications qui désignent le même document, ou scinde une publication qui en réunissait deux. Le code l'appelle réconciliation (`domain/publications/reconciliation.py`). Voir [Publications](../pipeline/04-publications.md).
 
+## Rôle de contributeur
+Fonction d'une personne nommée dans un enregistrement source : auteur, traducteur, éditeur, orateur… Une [contribution source](#contribution-source) peut avoir plusieurs rôles. Une thèse nomme aussi son jury, avec ses rôles propres : direction de thèse, rapporteur (qui examine la thèse avant la soutenance), membre du jury, présidence du jury. Les personnes nommées dans un brevet ont le rôle d'inventeur, qui compte comme un rôle d'auteur (`domain/contributions/contribution_roles.py`).
+
 ## SI RH
 Système d'information des ressources humaines de l'établissement. Une personne présente dans le SI RH y a une fiche RH : matricule, catégorie, [corps](01-metier.md#corps), grade, [périodes de présence](#période-de-présence). L'application importe des extractions du SI RH (`interfaces/cli/imports/import_persons.py`).
 

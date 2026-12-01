@@ -7,7 +7,7 @@ Le modèle sépare les données des sources et le référentiel déduit par le p
 | Niveau | Notion | Table | Définition |
 |---|---|---|---|
 | source | enregistrement source | `source_records` | Description d'un document par une source ([HAL](../glossaire/01-metier.md#hal), [OpenAlex](../glossaire/01-metier.md#openalex), [Crossref](../glossaire/01-metier.md#crossref)…) |
-| source | contribution source | `source_contributions` | Personne nommée par la source dans un enregistrement source, avec son rôle (auteur, direction de thèse, jury…) |
+| source | contribution source | `source_contributions` | Personne nommée par la source dans un enregistrement source, avec son [rôle](../glossaire/02-application.md#rôle-de-contributeur) (auteur, direction de thèse, jury…) |
 | référentiel | publication | `publications` | Document unique, qui réunit les enregistrements sources qui le décrivent |
 | référentiel | contribution | `contributions` | Participation d'une personne à une publication, qui réunit ses contributions sources |
 | référentiel | personne | `persons` | Personne réelle, identifiée à travers les sources |

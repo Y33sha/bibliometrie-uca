@@ -54,9 +54,6 @@ Ensemble des demandes de brevet déposées dans plusieurs [offices](#office) pou
 ### Grande collaboration
 Publication signée par des centaines, voire des milliers d'auteurs, comme en physique des particules.
 
-### Inventeur
-Personne nommée dans un brevet comme auteur de l'invention.
-
 ### Métadonnées
 Description d'un document : titre, auteurs, date, revue, identifiants…
 
@@ -370,9 +367,6 @@ Travail de fin d'études d'un étudiant (master…). Les mémoires restent hors 
 
 ### Organisme national de recherche
 Organisme de recherche à l'échelle nationale : CNRS, Inserm, INRAE…
-
-### Rôles de thèse
-Fonctions des personnes nommées dans une thèse : auteur (le doctorant), direction de thèse, rapporteur (qui examine la thèse avant la soutenance), membre du jury, présidence du jury.
 
 ### Service
 Service d'un établissement : bibliothèque universitaire, direction des systèmes d'information…
