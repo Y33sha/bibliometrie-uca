@@ -70,20 +70,6 @@ _CONSOLIDATION_READS = (
 )
 """Lectures de la consolidation des publications (`lifecycle.refresh`)."""
 
-_CONSOLIDATION_WRITES = (
-    "publications",
-    "contributions.id",
-    "aligned_source_contributions",
-    "contribution_resolution_queue",
-    # Contributions d'une publication dont le DOI change : l'enregistrement OpenAlex éditeur peut changer.
-    "contribution_attributes_queue",
-    "publication_relations",
-    "publication_subjects",
-    "publications_detail",
-    "apc_payments.publication_id",
-)
-"""Écritures de la consolidation des publications. La suppression d'une publication emporte ses contributions, leurs alignements, ses relations, ses sujets et son détail. Elle détache ses paiements APC."""
-
 _CONSOLIDATION_PREVIOUS_RUN = (
     "publications.id",
     "publications.oa_status",
@@ -106,7 +92,7 @@ _CHILDREN = (
             "manual_merge_source_records",
         ),
         writes=(
-            *_CONSOLIDATION_WRITES,
+            *lifecycle.REFRESH_WRITES,
             "source_records.publication_id",
             # DOI d'une autre partition, retirés par la réconciliation.
             "source_record_identifiers.removed_by",
@@ -120,7 +106,7 @@ _CHILDREN = (
         "consolidate_publications",
         summary="Calcule les métadonnées de chaque publication à partir de ses enregistrements sources.",
         reads=(*_CONSOLIDATION_READS, "publications_queue"),
-        writes=(*_CONSOLIDATION_WRITES, "publications_queue"),
+        writes=(*lifecycle.REFRESH_WRITES, "publications_queue"),
         previous_runs=_CONSOLIDATION_PREVIOUS_RUN,
         run=_consolidate,
         section="Recalcul des publications dont un pays ou une réponse sur le DOI a changé",

@@ -10,6 +10,7 @@ from infrastructure.sql_fragments import (
     NO_PERIMETER_EVIDENCE,
     has_author_role,
 )
+from pipeline.graph import Writes
 
 
 def _refresh_sql(scope: str) -> str:
@@ -68,6 +69,8 @@ def refresh_publications_perimeter_evidence(
 
 class PublicationPerimeterRecompute:
     """Recalcul ciblé de `publications.perimeter_evidence`, exposé à l'API par `pipeline/public.py`."""
+
+    WRITES = Writes(("publications.perimeter_evidence",))
 
     def __init__(self, conn: Connection) -> None:
         self._conn = conn

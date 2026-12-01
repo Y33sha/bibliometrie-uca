@@ -14,6 +14,20 @@ from infrastructure.sql_fragments import has_document_evidence
 from pipeline.transformation.publications.consolidation import RefreshVerdict, consolidate
 from pipeline.transformation.publications.store import PublicationStore
 
+REFRESH_WRITES = (
+    "publications",
+    "contributions.id",
+    "aligned_source_contributions",
+    "contribution_resolution_queue",
+    # Contributions d'une publication dont le DOI change : l'enregistrement OpenAlex éditeur peut changer.
+    "contribution_attributes_queue",
+    "publication_relations",
+    "publication_subjects",
+    "publications_detail",
+    "apc_payments.publication_id",
+)
+"""Écritures de la consolidation des publications (`refresh`). La suppression d'une publication emporte ses contributions, leurs alignements, ses relations, ses sujets et son détail. Elle détache ses paiements APC."""
+
 _DELETION_VERDICTS = frozenset({RefreshVerdict.NO_SOURCE, RefreshVerdict.INADMISSIBLE_TYPE})
 
 _REFRESH_BATCH_SIZE = 500

@@ -4,6 +4,7 @@
 """
 
 import logging
+import time
 from collections.abc import Callable, Iterator
 from typing import Annotated
 
@@ -55,6 +56,8 @@ from infrastructure.repositories import (
     user_repository,
 )
 from infrastructure.repositories.config_repository import PgConfigRepository
+from infrastructure.repositories.person_repository import MERGE_WRITES as PERSON_MERGE_DATA
+from infrastructure.repositories.publisher_merge import MERGE_WRITES as PUBLISHER_MERGE_DATA
 from infrastructure.settings import settings
 from interfaces.api.disconnect_cancellation import request_cancellation
 from interfaces.api.entity_detail import EntityDetail
@@ -67,6 +70,8 @@ from pipeline.public import (
     PublicationRecompute,
     SerialRecompute,
     SourceContributionPerimeterRecompute,
+    Writes,
+    hold_hindered_tasks,
 )
 
 logger = logging.getLogger(__name__)
@@ -325,25 +330,46 @@ def structure_service(conn: DbConn) -> StructureService:
     )
 
 
+# ----- Écritures des fusions, pour la garde des écritures concurrentes d'un run -----
+
+PERSON_MERGE_WRITES = Writes(PERSON_MERGE_DATA)
+PUBLISHER_MERGE_WRITES = Writes(PUBLISHER_MERGE_DATA)
+
+
 # ----- Tâches de fond (BackgroundTasks) -----
 
+BACKGROUND_RETRY_S = 30.0
+"""Délai entre deux tentatives d'une tâche de fond gênée par une tâche du pipeline en cours."""
 
-def _run_detached(label: str, work: Callable[[Connection], None]) -> None:
+
+class _Hindered(Exception):
+    """Levée pour annuler la transaction d'une tâche de fond gênée par une tâche du pipeline en cours."""
+
+
+def _run_detached(label: str, writes: Writes, work: Callable[[Connection], None]) -> None:
     """Exécute `work` dans sa propre transaction, hors du cycle de requête, et journalise son exception éventuelle.
 
-    Partager la connexion de la requête laisserait une transaction ouverte (idle in transaction). `work` voit les écritures de la requête, commitées avant l'envoi de la réponse.
+    Tant qu'une tâche du pipeline qui écrit les données de `writes` s'exécute, la tâche de fond attend et réessaie (`hold_hindered_tasks`). Partager la connexion de la requête laisserait une transaction ouverte (idle in transaction). `work` voit les écritures de la requête, commitées avant l'envoi de la réponse.
     """
-    try:
-        with get_sync_engine().begin() as conn:
-            work(conn)
-    except Exception:
-        logger.exception("Tâche de fond en échec : %s", label)
+    while True:
+        try:
+            with get_sync_engine().begin() as conn:
+                if hold_hindered_tasks(conn, writes):
+                    raise _Hindered
+                work(conn)
+        except _Hindered:
+            time.sleep(BACKGROUND_RETRY_S)
+            continue
+        except Exception:
+            logger.exception("Tâche de fond en échec : %s", label)
+        return
 
 
 def bg_propagate_countries(address_ids: list[int]) -> None:
     """Propage en tâche de fond les pays des adresses vers les publications."""
     _run_detached(
         "propagation des pays",
+        CountryRecompute.REFRESH_WRITES,
         lambda conn: address_service(conn).propagate_countries_to_publications(address_ids),
     )
 
@@ -352,5 +378,6 @@ def bg_propagate_in_perimeter(address_ids: list[int]) -> None:
     """Propage en tâche de fond `in_perimeter` après une décision sur le lien d'une adresse à une structure. Le recalcul peut toucher des dizaines de milliers de contributions sources."""
     _run_detached(
         "propagation d'in_perimeter",
+        SourceContributionPerimeterRecompute.WRITES,
         lambda conn: address_service(conn).propagate_in_perimeter_for_addresses(address_ids),
     )

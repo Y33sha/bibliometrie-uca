@@ -19,7 +19,7 @@ from pipeline.runtime.context import (
     RequestBudget,
     RunOptions,
 )
-from pipeline.runtime.lock import no_task_lock
+from pipeline.runtime.task_locks import no_task_lock
 
 if TYPE_CHECKING:
     from sqlalchemy import Connection

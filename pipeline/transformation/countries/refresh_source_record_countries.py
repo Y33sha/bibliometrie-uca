@@ -22,6 +22,7 @@ from typing import NamedTuple
 from sqlalchemy import Connection, text
 
 from infrastructure.db.queues import Queue, delete_processed, enqueue_sql, snapshot
+from pipeline.graph import Writes
 from pipeline.runtime.observability.log_format import BRANCH, LAST_BRANCH, quantity
 from pipeline.runtime.observability.progress import track_progress, waiting
 from pipeline.transformation.countries.resolution import resolve_address_countries
@@ -242,6 +243,13 @@ def refresh(conn: Connection, logger: logging.Logger) -> int:
 
 class CountryRecompute:
     """Résolution des pays d'un lot d'adresses et recalcul ciblé de leurs caches (port injecté par l'API)."""
+
+    RESOLVE_WRITES = Writes(tasks=("countries.resolve_countries",))
+    """Écritures de `resolve_address_countries`."""
+    REFRESH_WRITES = Writes(
+        lifecycle.REFRESH_WRITES, tasks=("countries.refresh_source_record_countries",)
+    )
+    """Écritures de `refresh_source_records_countries_for_addresses` et de `refresh_publications_for_addresses`."""
 
     def __init__(self, conn: Connection) -> None:
         self._conn = conn

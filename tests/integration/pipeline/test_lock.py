@@ -11,14 +11,12 @@ from sqlalchemy import create_engine, text
 
 from pipeline.runtime.lock import (
     PIPELINE_LOCK_KEY,
-    TASK_LOCK_CLASS,
     PipelineAlreadyRunningError,
     _holder,
     _identity,
-    hold_tasks_shared,
     pipeline_lock,
-    task_lock_key,
 )
+from pipeline.runtime.task_locks import TASK_LOCK_CLASS, hold_tasks_shared, task_lock_key
 from tests.integration.helpers.db import database_url
 
 

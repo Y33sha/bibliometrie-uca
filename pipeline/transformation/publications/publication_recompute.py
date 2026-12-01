@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from sqlalchemy import Connection, text
 
 from infrastructure.sql_fragments import propagate_contribution_attributes_sql
+from pipeline.graph import Writes
 from pipeline.transformation.publications.author_grouping.author_grouping import realign
 from pipeline.transformation.publications.author_grouping.store import AuthorGroupingStore
 from pipeline.transformation.publications.reconciliation import reconcile_source_records
@@ -12,6 +13,14 @@ from pipeline.transformation.publications.reconciliation import reconcile_source
 
 class PublicationRecompute:
     """Réconciliation, alignement des auteurs et attributs des contributions de quelques publications."""
+
+    RECONCILE_WRITES = Writes(tasks=("publications.reconcile",))
+    REALIGN_WRITES = Writes(
+        tasks=(
+            "author_grouping.align_source_contributions",
+            "author_grouping.recompute_contribution_attributes",
+        )
+    )
 
     def __init__(self, conn: Connection) -> None:
         self._conn = conn

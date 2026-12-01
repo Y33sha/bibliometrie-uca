@@ -6,7 +6,7 @@ Le verrou tient à une session : la fermeture de sa connexion le libère, y comp
 
 `application_name` contient le nom de machine et l'identifiant de processus : une exécution refusée nomme l'exécution détentrice du verrou.
 
-Chaque tâche tient en plus son propre verrou exclusif pendant son exécution (`RunLock.hold_task`). Une écriture de l'administration prend, dans sa transaction, le verrou partagé des tâches dont elle écrit les données (`hold_tasks_shared`). Elle échoue si l'une de ces tâches s'exécute. Une tâche attend, pour démarrer, la fin des transactions de l'administration qui tiennent son verrou partagé.
+La même connexion tient le verrou de chaque tâche pendant son exécution (`RunLock.hold_task`, `pipeline.runtime.task_locks`).
 """
 
 from __future__ import annotations
@@ -16,21 +16,18 @@ import os
 import socket
 import threading
 import time
-import zlib
-from collections.abc import Generator, Sequence
+from collections.abc import Generator
 from contextlib import contextmanager
 
 from sqlalchemy import Connection, TextClause, text
 
 from infrastructure.db.engine import get_sync_engine
+from pipeline.runtime.task_locks import TASK_LOCK_CLASS, task_lock_key
 
 log = logging.getLogger(__name__)
 
 PIPELINE_LOCK_KEY = 8_014_552_301_774_233_001
 """Clé du verrou, tirée au hasard, propre à ce verrou parmi les verrous consultatifs du projet."""
-
-TASK_LOCK_CLASS = 1_473_920_581
-"""Premier entier de la clé du verrou d'une tâche, tiré au hasard. Le second est l'empreinte du nom de la tâche (`task_lock_key`)."""
 
 _TASK_LOCK_POLL_S = 0.2
 """Délai entre deux tentatives de prise du verrou d'une tâche."""
@@ -38,12 +35,6 @@ _TASK_LOCK_POLL_S = 0.2
 _TRY_TASK_LOCK = text("SELECT pg_try_advisory_lock(:cls, :key)")
 
 _TASK_UNLOCK = text("SELECT pg_advisory_unlock(:cls, :key)")
-
-_HOLD_TASKS_SHARED = text("""
-    SELECT t.name
-    FROM unnest(CAST(:names AS text[]), CAST(:keys AS integer[])) AS t(name, key)
-    WHERE NOT pg_try_advisory_xact_lock_shared(:cls, t.key)
-""")
 
 _HOLDER_SQL = text("""
     SELECT a.application_name AS holder,
@@ -84,11 +75,6 @@ def _holder(conn: Connection) -> str:
     return f"{row.holder}, démarrée le {row.started_at}"
 
 
-def task_lock_key(task: str) -> int:
-    """Renvoie l'empreinte du nom qualifié d'une tâche (`publishing.attach_serials`), second entier de la clé de son verrou. Deux noms de même empreinte font seulement attendre l'une des tâches pour l'autre."""
-    return int.from_bytes(zlib.crc32(task.encode()).to_bytes(4, "big"), "big", signed=True)
-
-
 class RunLock:
     """Verrous des tâches de l'exécution en cours, tenus par la connexion du verrou du pipeline. Les tâches exécutées en parallèle partagent la connexion, un mutex à l'appui."""
 
@@ -112,26 +98,6 @@ class RunLock:
             yield
         finally:
             self._execute(_TASK_UNLOCK, key)
-
-
-@contextmanager
-def no_task_lock(task: str) -> Generator[None]:  # noqa: ARG001
-    """Exécute la tâche sans verrou : exécution hors de `pipeline_lock`, tests."""
-    yield
-
-
-def hold_tasks_shared(conn: Connection, tasks: Sequence[str]) -> list[str]:
-    """Prend, pour la transaction de `conn`, le verrou partagé de chaque tâche de `tasks`, sans attendre. Renvoie les tâches en cours d'exécution, dont le verrou reste à prendre.
-
-    Tant que la transaction tient ces verrous, aucune de ces tâches ne démarre. Les verrous se libèrent à la fin de la transaction.
-    """
-    if not tasks:
-        return []
-    rows = conn.execute(
-        _HOLD_TASKS_SHARED,
-        {"names": list(tasks), "keys": [task_lock_key(t) for t in tasks], "cls": TASK_LOCK_CLASS},
-    )
-    return list(rows.scalars())
 
 
 @contextmanager

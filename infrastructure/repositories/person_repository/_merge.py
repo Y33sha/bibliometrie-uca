@@ -9,6 +9,7 @@ from domain.persons.person import PersonExclusion
 from infrastructure.repositories.contribution_repository import detach_rejected_contributions
 from infrastructure.repositories.merge_steps import (
     MergeStep,
+    merge_writes,
     record_redirect,
     transfer,
     transfer_unique,
@@ -132,6 +133,9 @@ MERGE_STEPS: dict[str, MergeStep] = {
     "exclusion": MergeStep((("persons", "exclusion"),), _merge_exclusion, decision=True),
 }
 """Ordre d'exécution : les rejets et les confirmations sont transférés avant que le rejet l'emporte (`merge_into`)."""
+
+MERGE_WRITES = merge_writes("persons", MERGE_STEPS)
+"""Données écrites par la fusion de deux personnes. Le détachement des contributions rejetées écrit des tables des étapes : contributions, confirmations."""
 
 
 def merge_into(conn: Connection, target_id: int, source_id: int) -> None:

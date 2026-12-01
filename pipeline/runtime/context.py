@@ -14,8 +14,8 @@ from sqlalchemy import Connection
 
 from domain.sources.registry import DEFAULT_SOURCES
 from pipeline.runtime.config import YearRange
-from pipeline.runtime.lock import no_task_lock
 from pipeline.runtime.modes import MODES, ModePolicy
+from pipeline.runtime.task_locks import no_task_lock
 
 # Fabrique de transaction gérée en context-manager : commit en sortie de bloc si succès, rollback sur exception. Une phase ouvre une transaction par tâche.
 OpenTransaction = Callable[[], AbstractContextManager[Connection]]

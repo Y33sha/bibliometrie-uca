@@ -30,6 +30,11 @@ class MergeStep:
         """Renvoie la même étape, pour une donnée de décision humaine."""
         return replace(self, decision=True)
 
+    @property
+    def writes(self) -> bool:
+        """L'étape écrit sa donnée : toute étape hors `untouched`."""
+        return self.apply is not _noop
+
 
 def _noop(conn: Connection, target_id: int, source_id: int) -> None:
     return None
@@ -109,6 +114,14 @@ def fill_empty_unique(table: str, column: str) -> MergeStep:
         )
 
     return MergeStep(((table, column),), apply)
+
+
+def merge_writes(table: str, steps: Mapping[str, MergeStep]) -> tuple[str, ...]:
+    """Renvoie les données écrites par la fusion de deux lignes de `table` : les lignes de `table`, l'absorbée étant supprimée, et les tables des étapes qui écrivent leur donnée. Une étape peut supprimer ou réécrire des lignes de sa table : la table entière compte."""
+    return (
+        f"{table}.id",
+        *dict.fromkeys(t for step in steps.values() if step.writes for t, _ in step.columns),
+    )
 
 
 def without_decision_sql(table: str, alias: str, steps: dict[str, MergeStep]) -> str:
