@@ -1417,7 +1417,7 @@ hr_records = Table(
     UniqueConstraint("person_id", name="hr_records_person_id_key"),
     UniqueConstraint("siham_id", name="hr_records_siham_id_key"),
     comment=(
-        "Fiche du référentiel RH d'une personne. La fiche empêche la suppression de la personne."
+        "Fiche d'une personne présente dans le SI RH. La fiche empêche la suppression de la personne."
     ),
     schema="persons",
 )

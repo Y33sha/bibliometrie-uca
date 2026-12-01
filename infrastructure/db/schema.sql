@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict YHG4fMVFYlAuMSdS3zwzgxoSo2U6Lt2nzrBcBEC8UQuGXI291upYpCjGKioj1b1
+\restrict wpzggXffseDz4NjDgWfYVu7BbUBw7nkbFmSGpQFcLmI3kXTME8QZHEzi8KmzLlb
 
 -- Dumped from database version 18.7 (Ubuntu 18.7-1.pgdg22.04+5)
 -- Dumped by pg_dump version 19.0 (Ubuntu 19.0-2.pgdg22.04+1)
@@ -1015,7 +1015,7 @@ CREATE TABLE persons.hr_records (
 -- Name: TABLE hr_records; Type: COMMENT; Schema: persons; Owner: -
 --
 
-COMMENT ON TABLE persons.hr_records IS 'Fiche du référentiel RH d''une personne. La fiche empêche la suppression de la personne.';
+COMMENT ON TABLE persons.hr_records IS 'Fiche d''une personne présente dans le SI RH. La fiche empêche la suppression de la personne.';
 
 
 --
@@ -7075,5 +7075,5 @@ ALTER TABLE ONLY structures.structure_relations
 -- PostgreSQL database dump complete
 --
 
-\unrestrict YHG4fMVFYlAuMSdS3zwzgxoSo2U6Lt2nzrBcBEC8UQuGXI291upYpCjGKioj1b1
+\unrestrict wpzggXffseDz4NjDgWfYVu7BbUBw7nkbFmSGpQFcLmI3kXTME8QZHEzi8KmzLlb
 
