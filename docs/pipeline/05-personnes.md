@@ -19,7 +19,7 @@ La phase `persons` interroge des critères, du plus fiable au moins fiable (`dom
 
 Le premier critère qui propose des candidats décide. Une contradiction entre contributions sources laisse la contribution sans personne.
 
-Seule une contribution du périmètre est attribuée par le nom. Une contribution du périmètre au nom inconnu crée une personne.
+Une contribution du périmètre au nom inconnu crée une personne.
 
 ## Arbitrage des identifiants
 
