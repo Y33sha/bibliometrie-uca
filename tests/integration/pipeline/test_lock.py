@@ -13,6 +13,7 @@ from pipeline.runtime.lock import (
     PIPELINE_LOCK_KEY,
     PipelineAlreadyRunningError,
     _holder,
+    _identity,
     pipeline_lock,
 )
 from tests.integration.helpers.db import database_url
@@ -33,8 +34,16 @@ def test_le_refus_nomme_l_execution_qui_occupe_la_place(sa_engine_pipeline) -> N
                 pass
 
     message = str(refus.value)
-    assert socket.gethostname() in message
+    assert _identity() in message
     assert str(os.getpid()) in message
+
+
+def test_un_nom_de_machine_long_garde_l_identifiant_de_processus(monkeypatch) -> None:
+    """PostgreSQL tronque `application_name` : la valeur tient en 63 octets et garde l'identifiant de processus."""
+    monkeypatch.setattr(socket, "gethostname", lambda: "runner-" + "x" * 80)
+    identite = _identity()
+    assert str(os.getpid()) in identite
+    assert len(identite.encode()) <= 63
 
 
 def test_la_sortie_du_bloc_rend_le_verrou(sa_engine_pipeline) -> None:  # noqa: ARG001

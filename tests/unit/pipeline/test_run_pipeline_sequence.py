@@ -430,7 +430,7 @@ class TestMain:
 
         def _verrou_pris():
             raise run_pipeline.PipelineAlreadyRunningError(
-                "Pipeline déjà en cours : run_pipeline@poste (processus 4242)."
+                "Pipeline déjà en cours : run_pipeline[4242]@poste."
             )
 
         monkeypatch.setattr(run_pipeline, "pipeline_lock", _verrou_pris)
