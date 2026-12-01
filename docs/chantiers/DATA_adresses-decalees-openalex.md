@@ -98,7 +98,7 @@ Enregistrements sources de 4 à 200 auteurs :
 - [x] Valeur `address_list` de l'enum `perimeter_evidence`, indice lié au document : adresses concaténées, adresses des enregistrements sources marqués à adresses du périmètre minoritaires. Leurs contributions sources perdent l'indice `address` (0847c5b77).
 - [x] Rattachement des contributions hors du périmètre d'une publication à indice `address_list` (079dc4a7d).
 - [x] Effet sur le stock.
-- [ ] Reprise : `run_pipeline --from affiliations`, puis mesure des rattachements des contributions hors du périmètre.
+- [x] Reprise : `run_pipeline --from affiliations`. 52 publications ont l'indice `address_list`, dont 3 par ce seul indice. Dans ces publications, 4 contributions hors du périmètre sont rattachées par le nom à une personne ancrée, 29 par un identifiant à attribution en attente.
 
 ### Phase 4 — Documentation
 
