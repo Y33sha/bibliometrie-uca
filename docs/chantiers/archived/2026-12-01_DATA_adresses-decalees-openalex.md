@@ -48,7 +48,7 @@ Enregistrements sources de 4 à 200 auteurs :
 - Toutes sources confondues, la règle marque 50 enregistrements sources, dont 18 à contributions sources du périmètre. Ils se séparent par leur part d'adresses du périmètre. Une liste sans attribution en a une sur 5 à 28, au plus 2 sur 7. Une équipe surtout locale en a 3 à 5 sur 4 à 6 : un laboratoire découpé par tutelle, ou une seule adresse extérieure.
 - Effet de l'indice `address_list` sur le stock, avant la synchronisation des indices (`effet_address_list.py`). 43 enregistrements sources marqués ont des adresses du périmètre minoritaires. 114 contributions sources perdent l'indice `address`. 1 047 gagnent l'indice `address_list`, dont 933 par une adresse concaténée. 60 contributions sortent du périmètre, aucune publication. 3 publications restent dans le périmètre par le seul indice `address_list`.
 - Retrait de l'indice `address` aux contributions sources de ces enregistrements sources (`effet_toutes_adresses.py`) : 67 contributions et 3 publications sortent du périmètre. Chacune des 3 publications a un seul auteur du périmètre.
-- Adresses concaténées comme indice lié au document, étude du 2026-11-16 (`doc_evidence.py`, chantier [vérification des affiliations](archived/2026-11-24_DATA_verification-affiliations.md)). 103 publications recevraient l'indice. 93 contributions sans personne se rattacheraient par le nom à une personne existante, souvent une fausse personne du périmètre à une, deux ou trois contributions, ou un homonyme.
+- Adresses concaténées comme indice lié au document, étude du 2026-11-16 (`doc_evidence.py`, chantier [vérification des affiliations](2026-11-24_DATA_verification-affiliations.md)). 103 publications recevraient l'indice. 93 contributions sans personne se rattacheraient par le nom à une personne existante, souvent une fausse personne du périmètre à une, deux ou trois contributions, ou un homonyme.
 - Revue à l'œil (`revue.py`, une lettre par affiliation). Les 10 enregistrements sources décalés sans enregistrement WoS comparable sont décalés. 6 des 47 sont des faux positifs : des équipes de 5 à 10 auteurs aux affiliations partagées (A, A, BA, BA…), dont les 5 de sens mixte.
 - Une même affiliation figure chez deux auteurs voisins sous deux écritures, avec ou sans virgules (W4407421416). Les affiliations se comparent normalisées (`normalize_text`), comme les adresses en base.
 - Critère des chaînons (`chainons.py`, `chainons_base.py`) : un auteur intérieur partage une adresse avec le précédent et une autre, différente, avec le suivant. Avec 40 % de chaînons parmi les auteurs intérieurs, sur 3 chaînons au moins, 78 enregistrements sources OpenAlex sont retenus, contre 1 pour WoS. Ils comprennent les 41 décalés de la revue et 36 autres. 6 de ces 36, tirés au hasard, sont décalés, avec plusieurs affiliations par auteur et souvent un auteur collectif plus loin dans la liste. Les 6 faux positifs restent sous 40 % de chaînons, sauf un à 50 %.
@@ -99,10 +99,6 @@ Enregistrements sources de 4 à 200 auteurs :
 - [x] Rattachement des contributions hors du périmètre d'une publication à indice `address_list` (079dc4a7d).
 - [x] Effet sur le stock.
 - [x] Reprise : `run_pipeline --from affiliations`. 52 publications ont l'indice `address_list`, dont 3 par ce seul indice. Dans ces publications, 4 contributions hors du périmètre sont rattachées par le nom à une personne ancrée, 29 par un identifiant à attribution en attente.
-
-### Phase 4 — Documentation
-
-- [ ] Mise à jour de la documentation : normalisation d'OpenAlex.
 
 ## Questions ouvertes
 
