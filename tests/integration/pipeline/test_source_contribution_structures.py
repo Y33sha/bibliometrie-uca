@@ -1,4 +1,4 @@
-"""Branches adresse, `ror`, `hal_structure`, thèse et brevet de la vue `source_contribution_structures`, appartenance au périmètre à la date de publication et héritières."""
+"""Branches adresse, liste d'adresses, `ror`, `hal_structure`, thèse et brevet de la vue `source_contribution_structures`, appartenance au périmètre à la date de publication et héritières."""
 
 import itertools
 import json
@@ -133,8 +133,8 @@ def test_ror_sans_adresse_seulement(sa_sync_conn):
     }
 
 
-def test_adresse_concatenee_ecartee(sa_sync_conn):
-    """Une adresse concaténée, même résolue vers une structure du périmètre, est sans indice ; une adresse non examinée reste un indice."""
+def test_adresse_concatenee_indice_address_list(sa_sync_conn):
+    """Une adresse concaténée résolue vers une structure du périmètre donne l'indice `address_list` à toutes les contributions sources de l'enregistrement source. Une adresse non examinée reste un indice `address`."""
     univ, _ = _perimeter(sa_sync_conn)
     record = insert_source_record(sa_sync_conn)
     reached_by = {}
@@ -152,7 +152,43 @@ def test_adresse_concatenee_ecartee(sa_sync_conn):
     assert _reached(sa_sync_conn) == {
         (reached_by[False], univ, "address"),
         (reached_by[None], univ, "address"),
+        *(
+            (source_contribution, univ, "address_list")
+            for source_contribution in reached_by.values()
+        ),
     }
+
+
+def test_adresses_donnees_a_tous_les_auteurs(sa_sync_conn):
+    """Dans un enregistrement source marqué `addresses_given_to_all_authors`, des adresses du périmètre minoritaires donnent l'indice `address_list` à toutes ses contributions sources, à la place de l'indice `address`. Majoritaires, elles restent des indices `address`."""
+    univ, _ = _perimeter(sa_sync_conn)
+
+    def marked_record(source_id: str, perimeter_addresses: int) -> list[int]:
+        record = insert_source_record(sa_sync_conn, source_id=source_id)
+        sa_sync_conn.execute(
+            text("UPDATE source_records SET addresses_given_to_all_authors = true WHERE id = :id"),
+            {"id": record},
+        )
+        addresses = [insert_address(sa_sync_conn, f"{source_id} adresse {n}") for n in range(4)]
+        for address_id in addresses[:perimeter_addresses]:
+            insert_address_structure(sa_sync_conn, address_id, structure_id=univ)
+        source_contributions = []
+        for position in range(4):
+            source_contribution = _source_contribution(sa_sync_conn, record, position)
+            for address_id in addresses:
+                insert_source_contribution_address(
+                    sa_sync_conn, source_contribution, address_id=address_id
+                )
+            source_contributions.append(source_contribution)
+        return source_contributions
+
+    minority = marked_record("h1", 1)
+    majority = marked_record("h2", 3)
+
+    reached = _reached(sa_sync_conn)
+
+    assert {r for r in reached if r[0] in minority} == {(s, univ, "address_list") for s in minority}
+    assert {r for r in reached if r[0] in majority} == {(s, univ, "address") for s in majority}
 
 
 def test_ror_sans_adresse_ecarte_pour_une_contribution_source_a_adresse(sa_sync_conn):

@@ -181,6 +181,9 @@ _DECIDE_SOURCE_CONTRIBUTION_PERIMETER = Task(
     reads=(
         "address_structures",
         "addresses.is_concatenated",
+        # Branche `address_list` de `source_contribution_structures`.
+        "addresses.origin",
+        "source_records.addresses_given_to_all_authors",
         "perimeter_structures",
         "config",
         "source_contribution_addresses",

@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict Mheb4ThfZtzG7Q0Ptmir4BoHZw9nnrwNXznAx7IpKhPr0p5gxwLUZPxjBUxwKcH
+\restrict cbMbV2wsbcJATrFkJbSV7OSS8SxXiSadQrDVTRcb6LbJJl1fJdjsnNADH3oAY5O
 
 -- Dumped from database version 18.7 (Ubuntu 18.7-1.pgdg22.04+5)
 -- Dumped by pg_dump version 19.0 (Ubuntu 19.0-2.pgdg22.04+1)
@@ -357,7 +357,8 @@ CREATE TYPE public.perimeter_evidence AS ENUM (
     'ror',
     'thesis_institution',
     'thesis_partner',
-    'patent_applicant'
+    'patent_applicant',
+    'address_list'
 );
 
 
@@ -2064,6 +2065,35 @@ CREATE MATERIALIZED VIEW sources.source_contribution_structures AS
           WHERE ((s.start_date IS NULL) AND (s.end_date IS NULL))
           GROUP BY p.structure_id
          HAVING bool_and((p.validity = '(,)'::daterange))
+        ), address_list_records AS (
+         SELECT ra.source_record_id
+           FROM ( SELECT DISTINCT sc.source_record_id,
+                    saa.address_id,
+                    (EXISTS ( SELECT 1
+                           FROM structures.address_structures ast
+                          WHERE ((ast.address_id = saa.address_id) AND (ast.is_confirmed IS DISTINCT FROM false) AND (ast.structure_id IN ( SELECT candidates.structure_id
+                                   FROM candidates))))) AS in_perimeter
+                   FROM (((sources.source_records sr
+                     JOIN sources.source_contributions sc ON ((sc.source_record_id = sr.id)))
+                     JOIN sources.source_contribution_addresses saa ON ((saa.source_contribution_id = sc.id)))
+                     JOIN structures.addresses a ON (((a.id = saa.address_id) AND (a.origin = 'raw'::public.address_origin))))
+                  WHERE sr.addresses_given_to_all_authors) ra
+          GROUP BY ra.source_record_id
+         HAVING ((2 * count(*) FILTER (WHERE ra.in_perimeter)) < count(*))
+        ), address_list_addresses AS (
+         SELECT sc.source_record_id,
+            saa.address_id
+           FROM ((structures.addresses a
+             JOIN sources.source_contribution_addresses saa ON ((saa.address_id = a.id)))
+             JOIN sources.source_contributions sc ON ((sc.id = saa.source_contribution_id)))
+          WHERE a.is_concatenated
+        UNION
+         SELECT sc.source_record_id,
+            saa.address_id
+           FROM (((address_list_records r
+             JOIN sources.source_contributions sc ON ((sc.source_record_id = r.source_record_id)))
+             JOIN sources.source_contribution_addresses saa ON ((saa.source_contribution_id = sc.id)))
+             JOIN structures.addresses a ON (((a.id = saa.address_id) AND (a.origin = 'raw'::public.address_origin))))
         ), hal_match AS (
          SELECT hs.hal_structure_id,
             s.id AS structure_id
@@ -2129,6 +2159,18 @@ CREATE MATERIALIZED VIEW sources.source_contribution_structures AS
              JOIN structures.addresses a ON ((a.id = saa.address_id)))
              JOIN structures.address_structures ast ON ((ast.address_id = saa.address_id)))
           WHERE ((ast.is_confirmed IS DISTINCT FROM false) AND (a.is_concatenated IS NOT TRUE) AND (ast.structure_id IN ( SELECT candidates.structure_id
+                   FROM candidates)) AND (NOT (saa.source_contribution_id IN ( SELECT sc.id
+                   FROM sources.source_contributions sc
+                  WHERE (sc.source_record_id IN ( SELECT address_list_records.source_record_id
+                           FROM address_list_records))))))
+        UNION
+         SELECT sa.id,
+            ast.structure_id,
+            'address_list'::public.perimeter_evidence AS perimeter_evidence
+           FROM ((address_list_addresses l
+             JOIN structures.address_structures ast ON ((ast.address_id = l.address_id)))
+             JOIN sources.source_contributions sa ON ((sa.source_record_id = l.source_record_id)))
+          WHERE ((ast.is_confirmed IS DISTINCT FROM false) AND (ast.structure_id IN ( SELECT candidates.structure_id
                    FROM candidates)))
         UNION
          SELECT sar.source_contribution_id,
@@ -2268,7 +2310,7 @@ CREATE MATERIALIZED VIEW publications.contribution_structures AS
              JOIN publications.aligned_source_contributions m ON ((m.source_contribution_id = scs.source_contribution_id)))
              JOIN publications.contributions g ON ((g.id = m.contribution_id)))
              JOIN persons.persons pe ON ((pe.id = g.person_id)))
-          WHERE (pe.exclusion IS NULL)
+          WHERE ((pe.exclusion IS NULL) AND (scs.evidence <> 'address_list'::public.perimeter_evidence))
         )
  SELECT direct.contribution_id,
     direct.structure_id
@@ -2431,11 +2473,36 @@ ALTER TABLE publications.publication_relations ALTER COLUMN id ADD GENERATED ALW
 --
 
 CREATE MATERIALIZED VIEW publications.publication_structures AS
+ WITH address_lists AS (
+         SELECT DISTINCT sr.publication_id,
+            scs.structure_id
+           FROM ((sources.source_contribution_structures scs
+             JOIN sources.source_contributions sc ON ((sc.id = scs.source_contribution_id)))
+             JOIN sources.source_records sr ON ((sr.id = sc.source_record_id)))
+          WHERE ((scs.evidence = 'address_list'::public.perimeter_evidence) AND (sr.publication_id IS NOT NULL))
+        )
  SELECT DISTINCT g.publication_id,
     gs.structure_id
    FROM (publications.contributions g
      JOIN publications.contribution_structures gs ON ((gs.contribution_id = g.id)))
   WHERE public.is_author_role(g.roles)
+UNION
+ SELECT address_lists.publication_id,
+    address_lists.structure_id
+   FROM address_lists
+UNION
+ SELECT d.publication_id,
+    r.parent_id AS structure_id
+   FROM ((address_lists d
+     JOIN structures.structure_relations r ON (((r.child_id = d.structure_id) AND (r.relation_type = 'integrated'::public.structure_relation_type))))
+     JOIN publications.publications p ON ((p.id = d.publication_id)))
+  WHERE ((daterange(r.start_date, r.end_date, '[]'::text) @> p.publication_date) AND (r.parent_id IN ( SELECT ps.structure_id
+           FROM structures.perimeter_structures ps
+          WHERE (ps.perimeter_id = ( SELECT perimeters.id
+                   FROM structures.perimeters
+                  WHERE (perimeters.code = ( SELECT (config.value #>> '{}'::text[])
+                           FROM ops.config
+                          WHERE (config.key = 'perimeter_extraction'::text))))))))
   WITH NO DATA;
 
 
@@ -7083,5 +7150,5 @@ ALTER TABLE ONLY structures.structure_relations
 -- PostgreSQL database dump complete
 --
 
-\unrestrict Mheb4ThfZtzG7Q0Ptmir4BoHZw9nnrwNXznAx7IpKhPr0p5gxwLUZPxjBUxwKcH
+\unrestrict cbMbV2wsbcJATrFkJbSV7OSS8SxXiSadQrDVTRcb6LbJJl1fJdjsnNADH3oAY5O
 

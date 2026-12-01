@@ -32,6 +32,7 @@ from domain.sources.registry import RANKING_SOURCES, Source
 from domain.structures.perimeter_evidence import (
     AFFILIATION_EVIDENCE,
     DOCUMENT_EVIDENCE,
+    PUBLICATION_ONLY_EVIDENCE,
     PerimeterEvidence,
 )
 from infrastructure.db.queues import Queue, enqueue_sql
@@ -118,7 +119,7 @@ def final_heir(structure_id: str) -> str:
 
 
 def source_contribution_structure_ids(source_contribution_id: str) -> str:
-    """Renvoie la sous-requête (`structure_id`) des structures atteintes par la contribution source `source_contribution_id`, chacune une fois.
+    """Renvoie la sous-requête (`structure_id`) des structures atteintes par la contribution source `source_contribution_id`, chacune une fois, hors indices de la publication seule (`PUBLICATION_ONLY_EVIDENCE`).
 
     La vue matérialisée `source_contribution_structures` contient une ligne par indice (adresse, ROR, structure HAL) : une structure atteinte par deux indices y figure deux fois.
 
@@ -128,16 +129,18 @@ def source_contribution_structure_ids(source_contribution_id: str) -> str:
     return (
         "SELECT DISTINCT scs.structure_id FROM source_contribution_structures scs"
         f" WHERE scs.source_contribution_id = {source_contribution_id}"
+        f" AND scs.evidence <> ALL({PUBLICATION_ONLY_EVIDENCE_SQL})"
     )
 
 
 def contribution_structure_ids(contribution_id: str) -> str:
-    """Renvoie la sous-requête (`structure_id`) des structures atteintes par les contributions sources alignées de la contribution `contribution_id` (expression SQL)."""
+    """Renvoie la sous-requête (`structure_id`) des structures atteintes par les contributions sources alignées de la contribution `contribution_id` (expression SQL), hors indices de la publication seule (`PUBLICATION_ONLY_EVIDENCE`)."""
     return (
         "SELECT scs.structure_id FROM aligned_source_contributions gm_scs"
         " JOIN source_contribution_structures scs"
         " ON scs.source_contribution_id = gm_scs.source_contribution_id"
         f" WHERE gm_scs.contribution_id = {contribution_id}"
+        f" AND scs.evidence <> ALL({PUBLICATION_ONLY_EVIDENCE_SQL})"
     )
 
 
@@ -335,6 +338,13 @@ AFFILIATION_EVIDENCE_SQL = (
 )
 """Indices tirés de l'affiliation (`AFFILIATION_EVIDENCE`), en tableau SQL."""
 
+PUBLICATION_ONLY_EVIDENCE_SQL = (
+    "ARRAY["
+    + ", ".join(f"'{e}'" for e in sorted(PUBLICATION_ONLY_EVIDENCE))
+    + "]::perimeter_evidence[]"
+)
+"""Indices de la publication seule (`PUBLICATION_ONLY_EVIDENCE`), en tableau SQL."""
+
 
 def has_document_evidence(publication: str) -> str:
     """Renvoie la condition vraie quand la publication `publication` (expression SQL de son id) a un indice d'appartenance au périmètre lié au document (`DOCUMENT_EVIDENCE`)."""
@@ -474,7 +484,7 @@ _DOC_TYPE_ROLES = ", ".join(
 def propagate_contribution_attributes_sql(contribution_ids: str) -> str:
     """Renvoie l'instruction recomposant les attributs des contributions de la requête `contribution_ids` depuis leurs contributions sources.
 
-    Ses rôles et ses indices de périmètre sont l'union de ceux de ses contributions sources. Le type de sa publication peut imposer un rôle unique (`ROLE_BY_DOC_TYPE`). Quand une de ses contributions sources est dans l'enregistrement OpenAlex éditeur, au DOI de la publication, les indices d'affiliation des autres enregistrements OpenAlex sont écartés (`AFFILIATION_EVIDENCE`). Ses positions d'auteur (`AuthorPosition`) :
+    Ses rôles et ses indices de périmètre sont l'union de ceux de ses contributions sources, hors indices de la publication seule (`PUBLICATION_ONLY_EVIDENCE`). Le type de sa publication peut imposer un rôle unique (`ROLE_BY_DOC_TYPE`). Quand une de ses contributions sources est dans l'enregistrement OpenAlex éditeur, au DOI de la publication, les indices d'affiliation des autres enregistrements OpenAlex sont écartés (`AFFILIATION_EVIDENCE`). Ses positions d'auteur (`AuthorPosition`) :
 
     - `corresponding` : une de ses contributions sources est correspondante ;
     - `first` : la contribution reçoit la majorité des votes des listes d'auteurs pour le premier rang ;
@@ -516,6 +526,7 @@ def propagate_contribution_attributes_sql(contribution_ids: str) -> str:
             LATERAL unnest(m.perimeter_evidence) AS e
             WHERE NOT (s.has_openalex_publisher AND m.openalex AND NOT m.openalex_publisher
                        AND e = ANY({AFFILIATION_EVIDENCE_SQL}))
+              AND e <> ALL({PUBLICATION_ONLY_EVIDENCE_SQL})
             GROUP BY m.contribution_id
         ),
         source_roles AS (

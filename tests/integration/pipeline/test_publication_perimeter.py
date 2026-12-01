@@ -43,6 +43,7 @@ def test_seuls_les_auteurs_font_entrer_une_publication(sa_sync_conn):
     [
         ("theses", "thesis", "jury_member", "thesis_institution"),
         ("ops", "patent", "inventor", "patent_applicant"),
+        ("openalex", "article", "author", "address_list"),
     ],
 )
 def test_indice_lie_au_document(sa_sync_conn, source, doc_type, role, evidence):
