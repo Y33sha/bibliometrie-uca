@@ -1,4 +1,4 @@
-"""Organisations partenaires d'une structure, et filtre des publications par organisation partenaire."""
+"""Organisations des coauteurs d'une structure, et filtre des publications par organisation des coauteurs."""
 
 from sqlalchemy import text
 

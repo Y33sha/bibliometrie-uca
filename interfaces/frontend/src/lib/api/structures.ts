@@ -11,7 +11,7 @@ type DeletedResponse = components['schemas']['DeletedResponse'];
 /**
  * Structures dont la détection d'adresses s'évalue, hors sites, triées par libellé.
  *
- * Un site sert seulement de contexte au matching des formes de nom.
+ * Un site sert seulement de contexte à la reconnaissance des formes de nom.
  */
 export async function listDetectable(): Promise<StructureListItem[]> {
 	const all = await api<StructureListItem[]>('/api/structures/all');

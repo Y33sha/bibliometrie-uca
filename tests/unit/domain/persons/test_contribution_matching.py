@@ -31,15 +31,25 @@ def _member(raw, source="hal", identifiers=None, pinned=None):
     )
 
 
-def _decide(members, index, rejected_person_ids=frozenset(), *, in_perimeter=True, roles=()):
+def _decide(
+    members,
+    index,
+    rejected_person_ids=frozenset(),
+    *,
+    in_perimeter=True,
+    roles=(),
+    publication_only_evidence=False,
+):
     """Décide la contribution formée de `members`, du périmètre par défaut."""
     return decide_contribution(
-        AlignedContribution(tuple(members), in_perimeter, roles), index, rejected_person_ids
+        AlignedContribution(tuple(members), in_perimeter, roles, publication_only_evidence),
+        index,
+        rejected_person_ids,
     )
 
 
-def _index(persons=(), orcid=None, idref=None, pending=frozenset()):
-    """Construit l'index des personnes `(person_id, nom, prénom)`, avec des attributions d'identifiants `{valeur: person_id}`, confirmées sauf les valeurs de `pending`."""
+def _index(persons=(), orcid=None, idref=None, pending=frozenset(), anchored=frozenset()):
+    """Construit l'index des personnes `(person_id, nom, prénom)`, avec des attributions d'identifiants `{valeur: person_id}`, confirmées sauf les valeurs de `pending`. `anchored` désigne les personnes ancrées."""
     by_id = {p[0]: p for p in persons}
     name_forms: dict[str, list[int]] = {}
     namesakes: dict[str, list[Namesake]] = {}
@@ -64,6 +74,7 @@ def _index(persons=(), orcid=None, idref=None, pending=frozenset()):
         name_forms=name_forms,
         name_form_status={},
         namesakes=namesakes,
+        anchored=frozenset(anchored),
     )
 
 
@@ -201,6 +212,41 @@ def test_un_nom_seul_ne_rattache_pas_hors_perimetre():
         _decide(members, index, in_perimeter=False).reason
         == ContributionSkipReason.OUT_OF_PERIMETER
     )
+
+
+def test_liste_d_adresses_le_nom_rattache_a_une_personne_ancree():
+    """Hors du périmètre, dans une publication à indice de la publication seule, le nom rattache à une personne ancrée."""
+    index = _index([(1, "Martin", "Jean")], anchored={1})
+
+    decision = _decide(
+        [_member("Jean Martin")], index, in_perimeter=False, publication_only_evidence=True
+    )
+
+    assert (decision.person_id, decision.reason) == (1, ContributionMatchReason.NAME)
+
+
+def test_liste_d_adresses_le_nom_ignore_une_personne_non_ancree():
+    """Le nom ignore une personne sans fiche RH ni identifiant d'attribution humaine, et la contribution reste sans personne, sans création."""
+    index = _index([(1, "Martin", "Jean"), (2, "Durand", "Claire")], anchored={2})
+
+    for name in ("Jean Martin", "Paul Inconnu"):
+        decision = _decide(
+            [_member(name)], index, in_perimeter=False, publication_only_evidence=True
+        )
+        assert (decision.outcome, decision.reason) == (
+            ContributionOutcome.SKIP,
+            ContributionSkipReason.OUT_OF_PERIMETER,
+        )
+
+
+def test_liste_d_adresses_un_identifiant_en_attente_rattache():
+    """Dans une publication à indice de la publication seule, un identifiant en attente rattache comme dans le périmètre."""
+    index = _index([(1, "Martin", "Jean")], idref={_IDREF: 1}, pending={_IDREF})
+    members = [_member("Jean Martin", "hal", {"idref": _IDREF})]
+
+    decision = _decide(members, index, in_perimeter=False, publication_only_evidence=True)
+
+    assert (decision.person_id, decision.reason) == (1, ContributionMatchReason.IDREF)
 
 
 def test_un_prenom_plein_tranche_l_ambiguite_d_une_initiale():

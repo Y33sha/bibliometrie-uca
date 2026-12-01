@@ -272,7 +272,7 @@ def _parse_tei(label_xml: str) -> Element:
 
     L'analyseur refuse les déclarations de type de document et d'entités. L'analyseur de la bibliothèque standard les développe : quelques centaines d'octets suffisent alors à produire des milliards d'octets. Lève `ParseError` sur un document mal formé, une sous-classe de `DefusedXmlException` sur un document avec de telles déclarations.
     """
-    return cast("Element", ET.fromstring(label_xml))
+    return ET.fromstring(label_xml)
 
 
 def active_embargo_until(label_xml: str | None, today: date) -> date | None:

@@ -4,13 +4,13 @@
 
 La recherche interroge le titre et les sujets.
 
-La même liste sert d'onglet aux fiches d'une structure, d'une personne, d'une revue, d'un éditeur, d'une monographie et d'un sujet, restreinte à cette entité.
+La même liste sert d'onglet aux fiches d'une structure, d'une personne, d'une revue, d'un éditeur, d'une [monographie](../../glossaire/01-metier.md#monographie) et d'un sujet, restreinte à cette entité.
 
 ![Publications](../../img/screenshots/publications.png)
 
 ## Détails `/publications/{id}`
 
-Le bouton « Accéder » mène au texte intégral, à défaut au DOI. Une copie de preprint passe après les autres copies ouvertes.
+Le bouton « Accéder » mène au [texte intégral](../../glossaire/01-metier.md#texte-intégral), à défaut au [DOI](../../glossaire/01-metier.md#doi). Une copie de [preprint](../../glossaire/01-metier.md#preprint) passe après les autres copies ouvertes.
 
 ## Thèses `/theses`
 

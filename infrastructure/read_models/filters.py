@@ -128,16 +128,16 @@ def own_rors_sql(structure_ids_param: str, *, descendants: bool = False) -> str:
 
 
 OWN_RORS_SQL = own_rors_sql("own_structure_ids")
-"""ROR propres aux structures `:own_structure_ids`. Les organisations partenaires les excluent."""
+"""ROR propres aux structures `:own_structure_ids`. Les organisations des coauteurs les excluent."""
 
 
 def own_structure_ids(lab_ids: list[int], perimeter_structure_ids: list[int]) -> list[int]:
-    """Renvoie les structures à ROR exclus des organisations partenaires : les laboratoires sélectionnés, sinon tout le périmètre."""
+    """Renvoie les structures à ROR exclus des organisations des coauteurs : les laboratoires sélectionnés, sinon tout le périmètre."""
     return lab_ids or perimeter_structure_ids
 
 
 def partner_clause(ror_ids: list[str]) -> WhereClause | None:
-    """Renvoie le filtre par organisation partenaire : un ROR des auteurs de la publication, ancêtres compris (`publication_rors`). Les valeurs se combinent en OR."""
+    """Renvoie le filtre par organisation des coauteurs : un ROR des auteurs de la publication, ancêtres compris (`publication_rors`). Les valeurs se combinent en OR."""
     if not ror_ids:
         return None
     return WhereClause(
@@ -588,7 +588,7 @@ def person_laboratory_clause(structure_ids: list[int]) -> WhereClause | None:
 
 
 def person_has_rh_clause(value: bool | None) -> WhereClause | None:
-    """Renvoie le filtre : la personne a (ou n'a pas) une fiche dans la base RH."""
+    """Renvoie le filtre : la personne est (ou n'est pas) présente dans le SI RH."""
     if value is None:
         return None
     return WhereClause("prh.id IS NOT NULL" if value else "prh.id IS NULL", {})

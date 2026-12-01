@@ -93,6 +93,7 @@ L'héritière d'une structure fermée est la structure issue d'une succession, d
 - Les périodes RH restent celles de l'export, sans réécriture.
 - La lecture borne une période par la fin de validité de sa structure. Au-delà, la période désigne l'héritière : unité actuelle, filtre par laboratoire de l'annuaire, membres d'un laboratoire.
 - Entre une fusion et l'export qui la reflète, les membres des anciens laboratoires sont donc lus comme membres de l'héritière.
+- Une période dans une structure intégrée désigne la structure qui l'intègre.
 - L'import résout toujours les libellés des structures fermées : leurs formes de nom restent en place.
 
 ## Historique des attributs

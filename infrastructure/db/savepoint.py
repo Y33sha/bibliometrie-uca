@@ -1,6 +1,6 @@
 """Context manager `savepoint` : encadre un traitement unitaire dans un SAVEPOINT. Une erreur annule ce traitement sans abandonner la transaction du lot."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager, suppress
 
 from sqlalchemy import Connection, NestedTransaction
@@ -11,7 +11,7 @@ def savepoint(
     conn: Connection,
     *,
     on_rollback_failure: Callable[[], None] | None = None,
-) -> Iterator[None]:
+) -> Generator[None]:
     """Encadre un traitement dans un SAVEPOINT (`Connection.begin_nested()`).
 
     L'exception d'origine remonte toujours, même si la seconde annulation échoue aussi (connexion perdue).

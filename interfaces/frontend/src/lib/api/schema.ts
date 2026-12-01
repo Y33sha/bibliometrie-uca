@@ -457,7 +457,7 @@ export interface paths {
         };
         /**
          * Resolve Entity Label
-         * @description Renvoie le libellé d'une entité de facette par son identifiant : un entier, ou un ROR pour une organisation partenaire.
+         * @description Renvoie le libellé d'une entité de facette par son identifiant : un entier, ou un ROR pour une organisation des coauteurs.
          *
          *     Sert à réafficher une pastille de facette restaurée depuis l'URL, qui contient seulement l'identifiant. Le libellé est le même sous tous les filtres : une seule lecture sert tous les contextes.
          */
@@ -1019,7 +1019,7 @@ export interface paths {
         };
         /**
          * Get Structure Partners
-         * @description Liste les organisations partenaires de la structure, classées par nombre de copublications.
+         * @description Liste les organisations des coauteurs de la structure, classées par nombre de copublications.
          *
          *     Ce sont les ROR des auteurs de ses publications, ancêtres compris, hors ceux de la structure et de ses tutelles.
          */
@@ -1041,7 +1041,7 @@ export interface paths {
         };
         /**
          * Get Structure Partners Facets
-         * @description Renvoie les facettes des organisations partenaires de la structure : années, pays et types d'organisation.
+         * @description Renvoie les facettes des organisations des coauteurs de la structure : années, pays et types d'organisation.
          */
         get: operations["get_structure_partners_facets_api_structures__structure_id__partners_facets_get"];
         put?: never;
@@ -3773,7 +3773,7 @@ export interface components {
         EntityFacetItem: {
             /**
              * Id
-             * @description Identifiant de l'entité : un entier, un ROR pour une organisation partenaire, un libellé normalisé pour un sujet.
+             * @description Identifiant de l'entité : un entier, un ROR pour une organisation des coauteurs, un libellé normalisé pour un sujet.
              */
             id: number | string;
             /** Label */
@@ -4839,7 +4839,7 @@ export interface components {
         };
         /**
          * PersonExclusion
-         * @description Motif d'exclusion d'une personne, décidé à la main. Une personne exclue est absente de l'interface publique et du périmètre. Ses formes de nom servent au matching. Une personne qui a une fiche RH est valide.
+         * @description Motif d'exclusion d'une personne, décidé à la main. Une personne exclue est absente de l'interface publique et du périmètre. Ses formes de nom servent au rattachement des contributions. Une personne qui a une fiche RH est valide.
          * @enum {string}
          */
         PersonExclusion: "not_a_person" | "out_of_perimeter";
@@ -6468,7 +6468,7 @@ export interface components {
             members_count: number;
             /**
              * Has Partners
-             * @description La structure a au moins une organisation partenaire (`get_structure_partners`).
+             * @description La structure a au moins une organisation des coauteurs (`get_structure_partners`).
              */
             has_partners: boolean;
             /**
@@ -6590,7 +6590,7 @@ export interface components {
         };
         /**
          * StructurePartner
-         * @description Organisation partenaire d'une structure : un ROR des auteurs de ses publications.
+         * @description Organisation des coauteurs d'une structure : un ROR des auteurs de ses publications.
          */
         StructurePartner: {
             /** Ror Id */
@@ -6614,7 +6614,7 @@ export interface components {
         };
         /**
          * StructurePartnersFacetsResponse
-         * @description Facettes des organisations partenaires d'une structure. Chaque décompte écarte le filtre de sa propre facette.
+         * @description Facettes des organisations des coauteurs d'une structure. Chaque décompte écarte le filtre de sa propre facette.
          */
         StructurePartnersFacetsResponse: {
             /**
@@ -6635,7 +6635,7 @@ export interface components {
         };
         /**
          * StructurePartnersResponse
-         * @description Organisations partenaires d'une structure, les plus fréquentes en tête.
+         * @description Organisations des coauteurs d'une structure, les plus fréquentes en tête.
          */
         StructurePartnersResponse: {
             /** Total */

@@ -8,7 +8,7 @@ Le middleware d'authentification pose l'utilisatrice de la requête dans un Cont
 """
 
 import contextvars
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
@@ -73,7 +73,7 @@ def emit_event(
 
 
 @contextmanager
-def discarded_events() -> Iterator[None]:
+def discarded_events() -> Generator[None]:
     """Écarte les événements émis dans le bloc, pour un aperçu dans un `SAVEPOINT` annulé."""
     session = _session.get()
     mark = len(session.events) if session is not None else 0

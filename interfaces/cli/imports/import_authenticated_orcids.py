@@ -50,7 +50,7 @@ def _load_rows(path: str | Path) -> list[tuple[str, str]]:
 class AuthenticationPlan:
     """Lignes du fichier, confrontées aux personnes connues.
 
-    Les lignes écartées sont décrites pour le journal. Une ligne écartée n'est jamais une erreur du fichier seul : un email inconnu peut signaler un export RH en retard, et un email partagé, un doublon à fusionner.
+    Les lignes écartées sont décrites pour le journal. Une ligne écartée n'est jamais une erreur du fichier seul : un email inconnu peut signaler une extraction RH en retard, et un email partagé, un doublon à fusionner.
     """
 
     entries: list[tuple[int, str]]
@@ -210,7 +210,9 @@ def main() -> int:
         for m in plan.malformed:
             log.warning("  malformé : %s", m)
     if plan.unmatched:
-        log.warning("Emails sans personne RH (ignorés) : %d", len(plan.unmatched))
+        log.warning(
+            "Emails sans personne présente dans le SI RH (ignorés) : %d", len(plan.unmatched)
+        )
         for e in plan.unmatched:
             log.warning("  inconnu : %s", e)
     if plan.ambiguous:

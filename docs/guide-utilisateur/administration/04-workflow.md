@@ -1,29 +1,29 @@
 # Workflow admin
 
+Les tâches d'administration, avant et après un run du pipeline. Chaque écran est décrit dans sa page : [référentiels](01-referentiels.md), [adresses](02-adresses.md), [pipeline](03-pipeline.md).
+
 ## En amont du pipeline
 
 ### Définition des structures
 
 `structures`, en session d'administration
 
-Le moissonnage nécessite des **structures** :
+Le [moissonnage](../../glossaire/02-application.md#moissonnage) nécessite des **structures** :
 
 * Créer les structures à moissonner.
-* Renseigner les relations de tutelle entre structures.
+* Renseigner leurs relations, comme la [tutelle](../../glossaire/01-metier.md#tutelle) d'une université sur un laboratoire.
 * Pour le moissonnage, renseigner les identifiants de structure (au moins pour l'établissement de tutelle) :
-    * identifiant [OpenAlex](../../glossaire.md#openalex), de forme `I198244214` ;
-    * theses.fr : PPN de l'établissement (ex. : `252404955`) ;
-    * numéro SIREN pour [ScanR](../../glossaire.md#scanr) (ex. : `130028061`) ;
-    * graphies des déposants de brevets pour OPS (ex. : `UNIV CLERMONT AUVERGNE`) ;
-    * forme de nom standardisée [WoS](../../glossaire.md#web-of-science-wos) (ex. : `Univ Clermont Auvergne`) ;
-    * code de [collection HAL](../../glossaire.md#collection-hal) (ex. : `PRES_CLERMONT`) ;
-    * mots-clés cherchés dans les affiliations DataCite (ex. : `Clermont, Auvergne`).
+    * identifiant [OpenAlex](../../glossaire/01-metier.md#openalex), de forme `I198244214` ;
+    * [theses.fr](../../glossaire/01-metier.md#thesesfr) : PPN de l'établissement (ex. : `252404955`) ;
+    * numéro [SIREN](../../glossaire/01-metier.md#siren) pour [ScanR](../../glossaire/01-metier.md#scanr) (ex. : `130028061`) ;
+    * graphies des [déposants](../../glossaire/01-metier.md#déposant) de brevets pour [OPS](../../glossaire/01-metier.md#ops) (ex. : `UNIV CLERMONT AUVERGNE`) ;
+    * forme de nom standardisée [WoS](../../glossaire/01-metier.md#web-of-science-wos) (ex. : `Univ Clermont Auvergne`) ;
+    * code de [collection HAL](../../glossaire/01-metier.md#collection-hal) (ex. : `PRES_CLERMONT`) ;
+    * mots-clés cherchés dans les affiliations [DataCite](../../glossaire/01-metier.md#datacite) (ex. : `Clermont, Auvergne`).
 
     Chaque champ peut contenir plusieurs identifiants séparés par des virgules.
 
-![Gestion d'une structure](../../img/screenshots/admin_structure_management.png)
-
-* Pour chaque structure à identifier dans les publications, renseigner les **formes de nom** à détecter dans les adresses. On peut commencer par les plus évidentes (nom complet, acronyme, numéro d'UMR). Les contrôles ultérieurs permettent d'affiner d'après les adresses des publications.
+* Pour chaque structure à identifier dans les publications, renseigner les **formes de nom** à détecter dans les adresses. On peut commencer par les plus évidentes (nom complet, acronyme, numéro d'UMR). Le [contrôle des affiliations](#contrôle-des-affiliations) permet ensuite de les affiner.
 
 > Une forme **ambiguë** (acronyme, numéro d'UMR partagé) peut recevoir une contrainte de contexte : elle identifie la structure seulement si une autre structure, prise dans une liste, est détectée dans la même adresse.
 >
@@ -43,25 +43,20 @@ Les années, les périmètres et les délais de réinterrogation des sources se 
 
 #### Années
 
-Le pipeline a [deux modes](../../pipeline/01-vue-d-ensemble.md) :
-
-- le mode *full* interroge les sources depuis l'année de début configurée jusqu'à l'année courante ;
-- le mode *daily* interroge seulement les dépôts HAL parus depuis le dernier lancement.
-
-Une année de début vide fait commencer le moissonnage cinq ans avant l'année courante.
+L'année de début fixe la première année moissonnée par le [mode complet](../../exploitation/03-pipeline.md#lancement).
 
 #### Délais de réinterrogation
 
 Au-delà d'un délai réglable en jours, le pipeline interroge de nouveau une source :
 
-- un document non revu depuis ce délai est réinterrogé à sa source (90 jours par défaut) ;
-- un identifiant introuvable dans une source y est cherché de nouveau (30 jours par défaut) ;
-- le statut open access d'une publication est vérifié de nouveau auprès d'Unpaywall (15 jours par défaut) ;
-- le fichier du DOAJ est téléchargé de nouveau (30 jours par défaut).
+- un document non revu depuis ce délai est cherché de nouveau dans sa source ;
+- un identifiant introuvable dans une source y est cherché de nouveau ;
+- le [statut open access](../../glossaire/02-application.md#statut-open-access) d'une publication est vérifié de nouveau auprès d'[Unpaywall](../../glossaire/01-metier.md#unpaywall) ;
+- le fichier du [DOAJ](../../glossaire/01-metier.md#doaj) est téléchargé de nouveau.
 
 #### Périmètres
 
-Un périmètre se définit par une ou plusieurs structures racines, et inclut tous leurs descendants par les tutelles.
+Un [périmètre](../../glossaire/02-application.md#périmètre) se définit par une ou plusieurs structures racines. Il comprend aussi les structures qui en dépendent : les laboratoires dont une racine est tutelle principale, leurs équipes…
 
 Pour moissonner tous les laboratoires d'une université :
 
@@ -71,20 +66,13 @@ Pour moissonner tous les laboratoires d'une université :
 
 #### Identifiants d'accès aux sources
 
-[WoS](../../sources/04-wos.md) demande une clé API, [ScanR](../../sources/05-scanr.md) un compte. [OpenAlex](../../sources/03-openalex.md) et [Crossref](../../sources/06-crossref.md) demandent une adresse électronique de contact. La documentation de chaque source explique comment obtenir ses identifiants.
-
-Ces identifiants se règlent dans l'environnement du serveur : cf. [documentation d'exploitation](../../exploitation/03-pipeline.md#identifiants-daccès-aux-sources). Une source sans identifiants est sautée au lancement, avec un avertissement.
+Les identifiants d'accès aux sources (clé API de WoS, compte ScanR…) se règlent dans l'environnement du serveur : voir la [documentation d'exploitation](../../exploitation/03-pipeline.md#identifiants-daccès-aux-sources). Une source sans identifiants est sautée au lancement, avec un avertissement.
 
 ## En aval du pipeline
 
 ### Contrôle des affiliations
 
-Le contrôle des affiliations affine les formes de nom de chaque structure :
-
-- confirmer ou rejeter les liens adresse-structure détectés par le pipeline, un par un ou par lot ;
-- comparer la détection automatique et les décisions manuelles (bouton « Qualité de la détection ») : un lien créé à la main signale une forme de nom manquante, un lien rejeté une forme trop permissive.
-
-![Affiliations des adresses](../../img/screenshots/admin_addresses.png)
+Après un run, contrôler les [rattachements](../../glossaire/02-application.md#rattachement) des adresses aux structures sur la page des [affiliations](02-adresses.md), puis ajuster les formes de nom de chaque structure. Un rattachement créé à la main signale une forme de nom manquante, un rattachement rejeté une forme trop permissive.
 
 Les formes de nom ajoutées ou supprimées prennent effet au run suivant, y compris pour les adresses déjà en base. Une décision manuelle l'emporte toujours sur la détection automatique.
 
@@ -92,7 +80,7 @@ Les formes de nom ajoutées ou supprimées prennent effet au run suivant, y comp
 
 #### Fusion des doublons
 
-Quand l'auteur d'une publication n'a pas d'identifiant ([PID](../../glossaire.md#pid)), la [résolution des personnes](../../pipeline/05-personnes.md) l'identifie par la forme de son nom. Plusieurs formes de nom pour une même personne créent donc des doublons.
+Quand l'auteur d'une publication n'a pas d'identifiant ([PID](../../glossaire/01-metier.md#pid)), la [résolution des personnes](../../pipeline/05-personnes.md) l'identifie par la forme de son nom. Plusieurs formes de nom pour une même personne créent donc des doublons.
 
 Il faut **fusionner** les doublons, en particulier après les premiers runs. Une fusion transfère à la personne conservée :
 
@@ -100,7 +88,7 @@ Il faut **fusionner** les doublons, en particulier après les premiers runs. Une
 - les identifiants ;
 - les publications.
 
-Deux personnes présentes dans l'[extraction RH](../../sources/10-imports-manuels.md) ne fusionnent pas.
+Deux personnes présentes dans le [SI RH](../../glossaire/02-application.md#si-rh) ne fusionnent pas.
 
 La file des doublons par nom, dans la liste des personnes, présente les paires candidates : doublons probables en tête, homonymes en fin. Pour chaque paire, on fusionne vers la personne à conserver, ou on marque la paire comme distincte, ce qui la retire de la file.
 
@@ -110,11 +98,11 @@ Une publication attribuée à la mauvaise personne se détache depuis le volet d
 
 #### Attributions suspectes
 
-L'onglet « Attributions suspectes » de la liste des personnes présente les publications probablement signées par un homonyme, groupées par personne ([détection](../../pipeline/05-personnes.md#attributions-suspectes)). On rejette ou on confirme un groupe entier, ou une publication. Le rejet détache la publication de la personne, et nourrit la détection des publications proches. La confirmation épingle la publication sur la personne, et le groupe sort de la file. La file est recalculée à chaque run.
+L'onglet « [Attributions suspectes](../../glossaire/02-application.md#attribution-suspecte) » de la liste des personnes présente les publications probablement signées par un homonyme, groupées par personne ([détection](../../pipeline/05-personnes.md#attributions-suspectes)). On rejette ou on confirme un groupe entier, ou une publication. Le rejet détache la publication de la personne, et nourrit la détection des publications proches. La confirmation épingle la publication sur la personne, et le groupe sort de la file. La file est recalculée à chaque run.
 
 #### Vérification des identifiants de personne
 
-La [résolution des personnes](../../pipeline/05-personnes.md) rattache aux personnes les identifiants (ORCID, IdRef, idHAL) présents dans les publications.
+La [résolution des personnes](../../pipeline/05-personnes.md) rattache aux personnes les identifiants ([ORCID](../../glossaire/01-metier.md#orcid), [IdRef](../../glossaire/01-metier.md#idref), [idHAL](../../glossaire/01-metier.md#idhal)) présents dans les publications.
 
 Un identifiant attribué à une personne est en attente (*pending*) par défaut. Après vérification, on le confirme ou on le rejette depuis le volet de la personne. On peut aussi ajouter à la main un identifiant trouvé sur https://orcid.org/ ou https://www.idref.fr/.
 
@@ -126,9 +114,9 @@ Le volet de la personne permet de corriger le nom et le prénom venus des source
 
 #### Contributions orphelines
 
-La page `admin/orphan-contributions` liste les [contributions](../../glossaire.md#contribution) de l'établissement sans personne. Deux causes :
+La page `admin/orphan-contributions` liste les [contributions](../../glossaire/02-application.md#contribution) de l'établissement sans personne. Deux causes :
 
 - la contribution a été détachée à la main ;
-- le pipeline n'a pas pu décider. Le plus souvent, aucun identifiant ne désigne une personne et le nom en désigne plusieurs, fréquent quand le prénom est réduit à l'initiale. Autres causes : identifiants ou épinglages contradictoires, candidats tous rejetés ([rattachement des personnes](../../pipeline/05-personnes.md#attribuer-une-contribution-à-une-personne)).
+- le pipeline n'a pas pu décider. Le plus souvent, aucun identifiant ne désigne une personne et le nom en désigne plusieurs, fréquent quand le prénom est réduit à l'initiale. Autres causes : identifiants ou [épinglages](../../glossaire/02-application.md#épinglage) contradictoires, candidats tous rejetés ([rattachement des personnes](../../pipeline/05-personnes.md#attribuer-une-contribution-à-une-personne)).
 
 On rattache ces contributions, une par une ou par lot, à une personne existante ou à une personne créée à la main.

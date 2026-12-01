@@ -86,7 +86,7 @@ def partner_filters(
     country: str = Query(""),
     type: str = Query(""),  # noqa: A002 — nom du paramètre de requête
 ) -> StructurePartnerFilters:
-    """Lit les filtres communs aux organisations partenaires d'une structure et à leurs facettes : année de publication, pays et type d'organisation ROR, valeurs séparées par des virgules."""
+    """Lit les filtres communs aux organisations des coauteurs d'une structure et à leurs facettes : année de publication, pays et type d'organisation ROR, valeurs séparées par des virgules."""
     return StructurePartnerFilters(
         years=parse_int_csv(year, param="year"),
         countries=[c.lower() for c in parse_str_csv(country)],
@@ -305,7 +305,7 @@ def get_structure_partners(
     filters: StructurePartnerFilters = Depends(partner_filters),
     queries: StructuresQueries = Depends(structures_queries),
 ) -> StructurePartnersResponse:
-    """Liste les organisations partenaires de la structure, classées par nombre de copublications.
+    """Liste les organisations des coauteurs de la structure, classées par nombre de copublications.
 
     Ce sont les ROR des auteurs de ses publications, ancêtres compris, hors ceux de la structure et de ses tutelles.
     """
@@ -320,7 +320,7 @@ def get_structure_partners_facets(
     filters: StructurePartnerFilters = Depends(partner_filters),
     queries: StructuresQueries = Depends(structures_queries),
 ) -> StructurePartnersFacetsResponse:
-    """Renvoie les facettes des organisations partenaires de la structure : années, pays et types d'organisation."""
+    """Renvoie les facettes des organisations des coauteurs de la structure : années, pays et types d'organisation."""
     return queries.get_structure_partners_facets(structure_id, filters=filters)
 
 

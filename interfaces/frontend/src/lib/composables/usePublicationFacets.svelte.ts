@@ -18,7 +18,7 @@ export function usePublicationFacets(config: {
 		facets: facetDefs(config.filters),
 		afterLoad(data, options) {
 			options.labs = [
-				{ value: 'none', text: '— Aucun labo —', count: (data.no_lab_count as number) ?? 0 },
+				{ value: 'none', text: '— Aucune unité —', count: (data.no_lab_count as number) ?? 0 },
 				...options.labs,
 			];
 		},

@@ -62,7 +62,7 @@ class AuthorRecord:
     name: ContributorName
     is_corresponding: bool = False
     collective: bool = False
-    """Vrai si la source déclare la contribution source collective. Un nom de collectif la rend aussi collective (`is_collective_name`)."""
+    """Vrai si la source déclare la contribution source collective."""
     roles: list[ContributionRole] | None = None
     """`None` reste `NULL` en base. Une source pose elle-même le rôle `author`."""
     identifiers: dict[str, JsonValue] | None = None
@@ -71,6 +71,11 @@ class AuthorRecord:
     """ROR attribués par la source à la contribution source sans texte d'affiliation. Ceux d'une affiliation à texte sont sur son `AddressRecord`."""
     hal_structure_ids: frozenset[int] = frozenset()
     """Structures HAL directes de la contribution source (`structId`)."""
+
+    @property
+    def is_collective(self) -> bool:
+        """Vrai pour une contribution source déclarée collective par la source, ou au nom de collectif (`is_collective_name`)."""
+        return self.collective or is_collective_name(self.name.display())
 
 
 AuthorBlock = Mapping[str, JsonValue]
@@ -118,7 +123,7 @@ def write_source_contributions(
     neutralizations = shared_identifier_neutralizations([rec.identifiers for rec in records])
     items: list[SourceContributionItem] = []
     for rec, neutralized in zip(records, neutralizations, strict=True):
-        collective = rec.collective or is_collective_name(rec.name.display())
+        collective = rec.is_collective
         items.append(
             {
                 "source": source,

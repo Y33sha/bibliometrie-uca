@@ -32,6 +32,7 @@ from domain.sources.registry import RANKING_SOURCES, Source
 from domain.structures.perimeter_evidence import (
     AFFILIATION_EVIDENCE,
     DOCUMENT_EVIDENCE,
+    PUBLICATION_ONLY_EVIDENCE,
     PerimeterEvidence,
 )
 from infrastructure.db.queues import Queue, enqueue_sql
@@ -68,7 +69,7 @@ def pinned(source_contribution_id: str) -> str:
 
 
 def active_name_form(form: str) -> str:
-    """Renvoie la condition vraie quand la forme de nom `form` (ligne de `person_name_forms`, ou son alias) désigne sa personne au matching : une forme dérivée du nom de la personne, ou une forme non rejetée."""
+    """Renvoie la condition vraie quand la forme de nom `form` (ligne de `person_name_forms`, ou son alias) désigne sa personne au rattachement des contributions : une forme dérivée du nom de la personne, ou une forme non rejetée."""
     return (
         f"({form}.status <> '{AttributionStatus.REJECTED.value}'"
         f" OR '{CANONICAL_NAME_FORM_SOURCE}' = ANY({form}.sources))"
@@ -115,6 +116,54 @@ def final_heir(structure_id: str) -> str:
         f"COALESCE((SELECT fh.heir_id FROM final_heirs fh WHERE fh.structure_id = {structure_id}),"
         f" {structure_id})"
     )
+
+
+def source_contribution_structure_ids(source_contribution_id: str) -> str:
+    """Renvoie la sous-requête (`structure_id`) des structures atteintes par la contribution source `source_contribution_id`, chacune une fois, hors indices de la publication seule (`PUBLICATION_ONLY_EVIDENCE`).
+
+    La vue matérialisée `source_contribution_structures` contient une ligne par indice (adresse, ROR, structure HAL) : une structure atteinte par deux indices y figure deux fois.
+
+    Args:
+        source_contribution_id: expression SQL de l'identifiant, ou `ANY(…)` d'un tableau d'identifiants.
+    """
+    return (
+        "SELECT DISTINCT scs.structure_id FROM source_contribution_structures scs"
+        f" WHERE scs.source_contribution_id = {source_contribution_id}"
+        f" AND scs.evidence <> ALL({PUBLICATION_ONLY_EVIDENCE_SQL})"
+    )
+
+
+def contribution_structure_ids(contribution_id: str) -> str:
+    """Renvoie la sous-requête (`structure_id`) des structures atteintes par les contributions sources alignées de la contribution `contribution_id` (expression SQL), hors indices de la publication seule (`PUBLICATION_ONLY_EVIDENCE`)."""
+    return (
+        "SELECT scs.structure_id FROM aligned_source_contributions gm_scs"
+        " JOIN source_contribution_structures scs"
+        " ON scs.source_contribution_id = gm_scs.source_contribution_id"
+        f" WHERE gm_scs.contribution_id = {contribution_id}"
+        f" AND scs.evidence <> ALL({PUBLICATION_ONLY_EVIDENCE_SQL})"
+    )
+
+
+def contribution_structure_heirs(contribution_id: str, types: Iterable[str]) -> str:
+    """Renvoie le tableau des structures des types `types` atteintes par la contribution `contribution_id`, chacune ramenée à sa dernière héritière. La requête définit `FINAL_HEIRS_CTE`."""
+    return f"""ARRAY(
+        SELECT DISTINCT {final_heir("cs.structure_id")}
+        FROM ({contribution_structure_ids(contribution_id)}) cs
+        JOIN structures s ON s.id = cs.structure_id
+        WHERE s.structure_type::text IN {in_clause(types)}
+    )"""
+
+
+def contribution_hal_structures(contribution_id: str, types: Iterable[str]) -> str:
+    """Renvoie le tableau des structures HAL des types `types` données aux contributions sources alignées de la contribution `contribution_id`."""
+    return f"""ARRAY(
+        SELECT DISTINCT sch.hal_structure_id
+        FROM aligned_source_contributions gm_sch
+        JOIN source_contribution_hal_structures sch
+          ON sch.source_contribution_id = gm_sch.source_contribution_id
+        JOIN hal_structures h ON h.hal_structure_id = sch.hal_structure_id
+        WHERE gm_sch.contribution_id = {contribution_id} AND h.structure_type IN {in_clause(types)}
+    )"""
 
 
 def is_raw_address(address: str = "a") -> str:
@@ -233,7 +282,7 @@ _RH_IDENTIFIERS = f"""(
     JOIN {_HR_PRESENCE} r ON r.person_id = pi.person_id
     WHERE pi.status::text IN {in_clause(HUMAN_ATTRIBUTION_STATUSES)}
 )"""
-"""Identifiants des personnes RH, aux statuts interrogés, avec les années de présence de chaque intervalle : de l'année qui suit le début à l'année de fin. Sans date : 0, 9999."""
+"""Identifiants des personnes présentes dans le SI RH, aux statuts interrogés, avec les années de présence de chaque intervalle : de l'année qui suit le début à l'année de fin. Sans date : 0, 9999."""
 
 
 def hr_record_source_contributions(source_contribution_filter: str = "") -> str:
@@ -288,6 +337,13 @@ AFFILIATION_EVIDENCE_SQL = (
     "ARRAY[" + ", ".join(f"'{e}'" for e in sorted(AFFILIATION_EVIDENCE)) + "]::perimeter_evidence[]"
 )
 """Indices tirés de l'affiliation (`AFFILIATION_EVIDENCE`), en tableau SQL."""
+
+PUBLICATION_ONLY_EVIDENCE_SQL = (
+    "ARRAY["
+    + ", ".join(f"'{e}'" for e in sorted(PUBLICATION_ONLY_EVIDENCE))
+    + "]::perimeter_evidence[]"
+)
+"""Indices de la publication seule (`PUBLICATION_ONLY_EVIDENCE`), en tableau SQL."""
 
 
 def has_document_evidence(publication: str) -> str:
@@ -428,7 +484,7 @@ _DOC_TYPE_ROLES = ", ".join(
 def propagate_contribution_attributes_sql(contribution_ids: str) -> str:
     """Renvoie l'instruction recomposant les attributs des contributions de la requête `contribution_ids` depuis leurs contributions sources.
 
-    Ses rôles et ses indices de périmètre sont l'union de ceux de ses contributions sources. Le type de sa publication peut imposer un rôle unique (`ROLE_BY_DOC_TYPE`). Quand une de ses contributions sources est dans l'enregistrement OpenAlex éditeur, au DOI de la publication, les indices d'affiliation des autres enregistrements OpenAlex sont écartés (`AFFILIATION_EVIDENCE`). Ses positions d'auteur (`AuthorPosition`) :
+    Ses rôles et ses indices de périmètre sont l'union de ceux de ses contributions sources, hors indices de la publication seule (`PUBLICATION_ONLY_EVIDENCE`). Le type de sa publication peut imposer un rôle unique (`ROLE_BY_DOC_TYPE`). Quand une de ses contributions sources est dans l'enregistrement OpenAlex éditeur, au DOI de la publication, les indices d'affiliation des autres enregistrements OpenAlex sont écartés (`AFFILIATION_EVIDENCE`). Ses positions d'auteur (`AuthorPosition`) :
 
     - `corresponding` : une de ses contributions sources est correspondante ;
     - `first` : la contribution reçoit la majorité des votes des listes d'auteurs pour le premier rang ;
@@ -470,6 +526,7 @@ def propagate_contribution_attributes_sql(contribution_ids: str) -> str:
             LATERAL unnest(m.perimeter_evidence) AS e
             WHERE NOT (s.has_openalex_publisher AND m.openalex AND NOT m.openalex_publisher
                        AND e = ANY({AFFILIATION_EVIDENCE_SQL}))
+              AND e <> ALL({PUBLICATION_ONLY_EVIDENCE_SQL})
             GROUP BY m.contribution_id
         ),
         source_roles AS (

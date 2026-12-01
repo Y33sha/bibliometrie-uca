@@ -13,7 +13,7 @@
 	type StructureListResponse = components['schemas']['StructureListResponse'];
 
 	// Recherche transverse : labos, chercheurs, revues, éditeurs, sujets et publications. Pendant la frappe, chaque type est cherché à part, et ses premiers résultats s'affichent dès leur arrivée. Les flèches parcourent les résultats, Entrée ouvre le résultat choisi, Échap vide le champ.
-	let { placeholder = 'Rechercher un labo, un chercheur, une revue, un sujet, une publication…' }: { placeholder?: string } = $props();
+	let { placeholder = 'Rechercher une unité, un chercheur, une revue, un sujet, une publication…' }: { placeholder?: string } = $props();
 
 	/** Résultats affichés par type. */
 	const PER_GROUP = 3;

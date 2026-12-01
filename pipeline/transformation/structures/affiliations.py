@@ -4,9 +4,10 @@ La phase s'arrête en échec si le périmètre d'extraction ne contient aucune s
 
 1. **Origine des adresses** (`affiliations.classify_addresses`) : classe le texte des adresses sans origine en adresse brute, libellé HAL ou nom seul.
 2. **Adresses concaténées** (`affiliations.detect_concatenated_addresses`) : repère parmi les adresses non examinées celles qui réunissent plusieurs affiliations, chacune suivie des initiales de ses auteurs. Une adresse concaténée est sans indice de périmètre.
-3. **Résolution des adresses** (`affiliations.resolve_addresses`) : rattache les adresses aux structures connues.
-4. **Partenaires de thèse** (`affiliations.resolve_thesis_partners`) : rattache aux structures les PPN des laboratoires partenaires de thèse.
-5. **Contributions sources du périmètre** (`affiliations.decide_source_contribution_perimeter`) : pose sur chaque contribution source les indices de son entrée dans le périmètre, d'après les structures atteintes et les identifiants des personnes à fiche RH.
+3. **Adresses données à tous les auteurs** (`affiliations.mark_addresses_given_to_all_authors`) : marque les enregistrements sources qui donnent leurs adresses brutes à tous leurs auteurs.
+4. **Résolution des adresses** (`affiliations.resolve_addresses`) : rattache les adresses aux structures connues.
+5. **Partenaires de thèse** (`affiliations.resolve_thesis_partners`) : rattache aux structures les PPN des laboratoires partenaires de thèse.
+6. **Contributions sources du périmètre** (`affiliations.decide_source_contribution_perimeter`) : pose sur chaque contribution source les indices de son entrée dans le périmètre, d'après les structures atteintes et les identifiants des personnes à fiche RH.
 """
 
 from __future__ import annotations
@@ -25,6 +26,9 @@ from pipeline.runtime.context import PhaseContext
 from pipeline.runtime.observability.log_format import BRANCH, inflect, quantity
 from pipeline.runtime.observability.metrics import PhaseMetrics
 from pipeline.runtime.observability.progress import waiting
+from pipeline.transformation.structures.address_attribution import (
+    mark_addresses_given_to_all_authors,
+)
 from pipeline.transformation.structures.address_concatenation import detect_concatenated_addresses
 from pipeline.transformation.structures.address_origin import classify_addresses
 from pipeline.transformation.structures.address_resolution import (
@@ -120,6 +124,23 @@ _DETECT_CONCATENATED_ADDRESSES = Task(
 )
 
 
+_MARK_ADDRESSES_GIVEN_TO_ALL_AUTHORS = Task(
+    "mark_addresses_given_to_all_authors",
+    summary="Marque les enregistrements sources qui donnent leurs adresses brutes à tous leurs auteurs.",
+    reads=(
+        "source_contribution_addresses",
+        "source_contributions.source_record_id",
+        "addresses.origin",
+        "source_records.addresses_given_to_all_authors",
+    ),
+    writes=("source_records.addresses_given_to_all_authors",),
+    previous_runs=("source_records.addresses_given_to_all_authors",),
+    run=in_transaction(mark_addresses_given_to_all_authors),
+    section="Adresses données à tous les auteurs",
+    silent_when_empty=True,
+)
+
+
 _RESOLVE_ADDRESSES = Task(
     "resolve_addresses",
     summary="Cherche les noms de structures dans le texte des adresses.",
@@ -160,6 +181,9 @@ _DECIDE_SOURCE_CONTRIBUTION_PERIMETER = Task(
     reads=(
         "address_structures",
         "addresses.is_concatenated",
+        # Branche `address_list` de `source_contribution_structures`.
+        "addresses.origin",
+        "source_records.addresses_given_to_all_authors",
         "perimeter_structures",
         "config",
         "source_contribution_addresses",
@@ -212,6 +236,7 @@ _CHILDREN = (
         (
             _CLASSIFY_ADDRESSES,
             _DETECT_CONCATENATED_ADDRESSES,
+            _MARK_ADDRESSES_GIVEN_TO_ALL_AUTHORS,
             _RESOLVE_ADDRESSES,
             _RESOLVE_THESIS_PARTNERS,
         ),

@@ -1,5 +1,7 @@
 [project]
 site_name = "Bibliométrie UCA"
+# Le thème prévisualise au survol seulement les pages du sitemap, que site_url fait générer.
+site_url = "https://y33sha.github.io/bibliometrie-uca/"
 docs_dir = "docs"
 site_dir = "site"
 exclude_docs = """
@@ -28,35 +30,19 @@ nav = [
   ] },
   { "Modèle de données" = [
     "donnees/01-vue-d-ensemble.md",
-    "donnees/02-sources.md",
-    "donnees/03-publications.md",
-    "donnees/04-contributions.md",
-    "donnees/05-persons.md",
-    "donnees/06-structures.md",
-    "donnees/07-publishing.md",
-    "donnees/08-ref-et-ops.md",
-    "donnees/09-donnees-derivees.md",
-    "donnees/10-index-des-tables.md",
+    "donnees/02-entites.md",
+    "donnees/03-entrees-et-decisions.md",
+    "donnees/04-donnees-derivees.md",
   ] },
   { "Sources" = [
-    "sources/01-vue-d-ensemble.md",
-    "sources/02-hal.md",
-    "sources/03-openalex.md",
-    "sources/04-wos.md",
-    "sources/05-scanr.md",
-    "sources/06-crossref.md",
-    "sources/07-datacite.md",
-    "sources/12-inspire.md",
-    "sources/13-ops.md",
-    "sources/08-theses.md",
-    "sources/09-sources-supplementaires.md",
-    "sources/10-imports-manuels.md",
-    "sources/11-exemple-de-publication.md",
+    "sources/01-sources-bibliographiques.md",
+    "sources/02-exemple-de-publication.md",
+    "sources/03-complements-et-imports.md",
   ] },
   { "Pipeline" = [
     "pipeline/01-vue-d-ensemble.md",
     "pipeline/02-moissonnage.md",
-    "pipeline/03-perimetre.md",
+    "pipeline/03-affiliations.md",
     "pipeline/04-publications.md",
     "pipeline/05-personnes.md",
   ] },
@@ -67,15 +53,17 @@ nav = [
     "architecture/04-infrastructure.md",
     "architecture/05-interfaces.md",
     "architecture/06-pipeline.md",
-    "architecture/07-composition-roots.md",
-    "architecture/08-tests.md",
+    "architecture/07-tests.md",
   ] },
   { "Exploitation" = [
     "exploitation/01-developpement-local.md",
     "exploitation/02-production.md",
     "exploitation/03-pipeline.md",
   ] },
-  "glossaire.md",
+  { "Glossaire" = [
+    "glossaire/01-metier.md",
+    "glossaire/02-application.md",
+  ] },
 ]
 
 [project.theme]
@@ -84,6 +72,7 @@ features = [
   "navigation.sections",
   "navigation.indexes",
   "search.highlight",
+  "navigation.instant.preview",
 ]
 
 [project.markdown_extensions]

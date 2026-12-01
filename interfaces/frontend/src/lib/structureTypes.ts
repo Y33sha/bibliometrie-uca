@@ -2,7 +2,7 @@
  * Source unique des types de structure (valeur enum + libellé). Aligné sur l'enum Postgres `structure_type` / `StructureType` (domaine).
  */
 export const STRUCTURE_TYPES: readonly { value: string; label: string }[] = [
-  { value: "labo", label: "Laboratoire" },
+  { value: "labo", label: "Unité de recherche" },
   { value: "equipe", label: "Équipe" },
   { value: "plateforme", label: "Plateforme" },
   { value: "uar", label: "Unité d'appui et de recherche" },
@@ -24,7 +24,7 @@ export const STRUCTURE_GROUP_LABELS: Readonly<Record<string, string>> = {
   onr: "Organismes de recherche",
   chu: "CHU",
   ecole: "Écoles",
-  labo: "Laboratoires",
+  labo: "Unités de recherche",
   equipe: "Équipes",
   plateforme: "Plateformes",
   uar: "Unités d'appui et de recherche",

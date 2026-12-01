@@ -19,7 +19,7 @@
 
 	type Partner = components['schemas']['StructurePartner'];
 
-	// Organisations partenaires d'une structure : ROR des auteurs de ses publications, les plus fréquents en tête.
+	// Organisations des coauteurs d'une structure : ROR des auteurs de ses publications, les plus fréquents en tête.
 	let { labId }: { labId: number } = $props();
 
 	// svelte-ignore state_referenced_locally
@@ -48,7 +48,7 @@
 	onMount(list.restore);
 </script>
 
-<ListToolbar list={list.listing} one="organisation partenaire" many="organisations partenaires" countBelow>
+<ListToolbar list={list.listing} one="organisation de coauteur" many="organisations de coauteurs" countBelow>
 	{#snippet leading()}
 		<FilterPanelToggle bind:open={list.panel.open} active={list.activeCount} />
 	{/snippet}
@@ -84,7 +84,7 @@
 					</tr>
 				{/each}
 				{#if list.listing.items.length === 0}
-					<TableStatusRow loading={list.listing.loading} error={list.listing.error} colspan={4} emptyText="Aucune organisation partenaire ne correspond aux filtres." />
+					<TableStatusRow loading={list.listing.loading} error={list.listing.error} colspan={4} emptyText="Aucune organisation de coauteur ne correspond aux filtres." />
 				{/if}
 			</tbody>
 		</table>

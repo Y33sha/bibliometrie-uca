@@ -7,7 +7,7 @@ Le pipeline moissonne dans des sources en ligne les métadonnées de publication
 ## Stack technique
 
 - **Frontend** : SvelteKit (Svelte 5) — `interfaces/frontend/`
-- **Backend** : FastAPI + PostgreSQL 18 (SQLAlchemy) — `interfaces/api/`
+- **Backend** : FastAPI + PostgreSQL (SQLAlchemy) — `interfaces/api/`
 - **Pipeline** : Python — paquet `pipeline/` (orchestrateur `pipeline/run.py`, commande `run_pipeline`)
 - **Architecture** : DDD en 4 couches (`domain/`, `application/`, `infrastructure/`, `interfaces/`), pipeline hors des couches
 
@@ -59,10 +59,10 @@ bibliometrie-uca/
 
 - [Guide d'exploitation](docs/exploitation/) — développement local, production, pipeline
 - [Architecture](docs/architecture/) — couches DDD, ports/adaptateurs, règles d'import
-- [Modèle de données](docs/donnees/) — une page par entité, index des tables
-- [Pipeline](docs/pipeline/) — les phases de traitement
-- [Sources de données](docs/sources/) — API, imports manuels, particularités par source
+- [Modèle de données](docs/donnees/) — entités, entrées et décisions humaines, données dérivées
+- [Pipeline](docs/pipeline/) — moissonnage, périmètre, publications, personnes
+- [Sources de données](docs/sources/) — couverture, accès et particularités de chaque source
 - [Guide utilisateur](docs/guide-utilisateur/) — pages publiques, pages admin, workflows
-- [Glossaire](docs/glossaire.md) — définitions des termes métier
+- [Glossaire](docs/glossaire/) — vocabulaire métier et notions de l'application
 
 La documentation se lit aussi comme un site, avec la référence du code générée depuis les docstrings : `uv run zensical serve`.

@@ -67,7 +67,7 @@
 			key: 'orphans-facets',
 		});
 		labOptions = [
-			{ value: 'none', text: '— Aucun labo —', count: data.no_lab_count },
+			{ value: 'none', text: '— Aucune unité —', count: data.no_lab_count },
 			...data.labs.map((l) => ({ value: l.value, text: l.label ?? l.value, count: l.count })),
 		];
 	}

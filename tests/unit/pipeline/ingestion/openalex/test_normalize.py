@@ -729,6 +729,31 @@ class TestBuildOpenalexAuthorRecords:
         }
         assert build_openalex_author_records(work)[0].addresses[0].countries is None
 
+    def test_shifted_affiliations_keep_one_address_each(self):
+        """Dans un enregistrement source aux affiliations décalées par un auteur collectif inséré, chaque contribution source garde l'adresse partagée avec la précédente. Le ROR d'une adresse retirée quitte la contribution source."""
+        names = ["French Study Group", "Ann Martin", "Bob Durand", "Carl Petit", "Dan Moreau"]
+        affiliations = [["Lab A"], ["Lab A", "Lab B"], ["Lab B", "Lab C"], ["Lab C", "Lab D"]]
+        authorships = [
+            {"raw_author_name": name, "raw_affiliation_strings": strings}
+            for name, strings in zip(names, [*affiliations, ["Lab D"]], strict=True)
+        ]
+        authorships[1]["affiliations"] = [
+            {"raw_affiliation_string": "Lab B", "institution_ids": ["https://openalex.org/I1"]}
+        ]
+        authorships[1]["institutions"] = [
+            {"id": "https://openalex.org/I1", "ror": "https://ror.org/03vgfxd91"}
+        ]
+        records = build_openalex_author_records({"authorships": authorships})
+        assert [[a.text for a in r.addresses] for r in records] == [
+            [],
+            ["Lab A"],
+            ["Lab B"],
+            ["Lab C"],
+            ["Lab D"],
+        ]
+        assert [a.ror_ids for a in records[1].addresses] == [frozenset()]
+        assert records[1].ror_ids == frozenset()
+
 
 # ── OpenalexNormalizer (classe) ──────────────────────────────────
 

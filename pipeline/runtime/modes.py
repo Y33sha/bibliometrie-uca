@@ -18,7 +18,7 @@ class ModePolicy:
     fetch_stale: bool
     """La phase `fetch_stale` réinterroge un à un les enregistrements sources non revus par le moissonnage."""
     harvest_by_person: bool
-    """La phase `harvest_by_person` moissonne les sources par l'identifiant des personnes RH."""
+    """La phase `harvest_by_person` moissonne les sources par l'identifiant des personnes présentes dans le SI RH."""
     hal_theses_by_nnt: bool
     """La phase `fetch_missing` cherche dans HAL, par NNT, les thèses de theses.fr sans document HAL."""
     refresh_hal_structures: bool

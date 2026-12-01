@@ -21,6 +21,7 @@ from domain.errors import ValidationError
 from domain.normalize import normalize_text
 from domain.persons.contribution_matching import (
     IDENTIFIER_ORDER,
+    NAME_MATCH_REASONS,
     AlignedContribution,
     AlignedSourceContribution,
     ContributionDecision,
@@ -43,6 +44,7 @@ from infrastructure.repositories.person_repository import PgPersonRepository
 from infrastructure.sql_fragments import (
     CONTRIBUTIONS_AND_SOURCES,
     DETACHED_CONTRIBUTION,
+    PUBLICATION_ONLY_EVIDENCE_SQL,
     in_clause,
     pinned_contributions_sql,
     strong_identifier_source_contributions,
@@ -64,6 +66,7 @@ from pipeline.transformation.persons.populate_person_name_forms import (
     populate as populate_person_name_forms,
 )
 from pipeline.transformation.persons.store import (
+    fetch_anchored_persons,
     fetch_contribution_contexts,
     fetch_identifier_to_person_map,
     fetch_name_form_map,
@@ -91,11 +94,28 @@ _SEARCHED_IDENTIFIERS = f"""(
 )"""
 """Attributions confirmées ou authentifiées qui font décider une contribution sans personne, hors périmètre compris. Une personne marquée hors périmètre garde les contributions où elle est déjà rattachée, sans en gagner par la recherche de ses identifiants."""
 
+_PUBLICATION_ONLY_EVIDENCE = f"""g.publication_id IN (
+    SELECT sr_doc.publication_id
+    FROM source_contribution_structures scs_doc
+    JOIN source_contributions sc_doc ON sc_doc.id = scs_doc.source_contribution_id
+    JOIN source_records sr_doc ON sr_doc.id = sc_doc.source_record_id
+    WHERE scs_doc.evidence = ANY({PUBLICATION_ONLY_EVIDENCE_SQL})
+      AND sc_doc.perimeter_evidence && {PUBLICATION_ONLY_EVIDENCE_SQL}
+)"""
+"""Condition vraie quand la publication de la contribution `g` a un indice de la publication seule (`PUBLICATION_ONLY_EVIDENCE`), porté par une contribution source. La vue `source_contribution_structures` restreint la recherche aux contributions sources atteintes par ces indices."""
+
 _CANDIDATES_SQL = " UNION ".join(
     [
         """
         SELECT id AS contribution_id FROM contributions
         WHERE person_id IS NULL AND in_perimeter
+        """,
+        f"""
+        SELECT g.id AS contribution_id FROM contributions g
+        WHERE NOT g.in_perimeter
+          AND g.resolution_mode IS DISTINCT FROM '{ContributionMatchReason.MANUAL}'
+          AND ({_PUBLICATION_ONLY_EVIDENCE}
+               OR g.resolution_mode::text IN {in_clause(NAME_MATCH_REASONS)})
         """,
         """
         SELECT gm.contribution_id
@@ -125,7 +145,7 @@ _CANDIDATES_SQL = " UNION ".join(
         ),
     ]
 )
-"""`contributions.in_perimeter` réunit les indices de périmètre de ses contributions sources (`propagate_contribution_attributes_sql`)."""
+"""`contributions.in_perimeter` réunit les indices de périmètre de ses contributions sources (`propagate_contribution_attributes_sql`). Une contribution hors du périmètre est décidée de nouveau à chaque exécution dans une publication à indice de la publication seule, ou si elle est rattachée par le nom."""
 
 _IDENTIFIERS_OBJECT = ", ".join(
     f"'{t.value}', {usable_identifier(repr(t.value), source_contribution='sc')}"
@@ -137,6 +157,7 @@ def _members_sql(restriction: str) -> str:
     """Renvoie la requête des contributions sources des contributions retenues par `restriction` (jointures et clause `WHERE` sur `g`)."""
     return f"""
         SELECT g.id AS contribution_id, g.publication_id, g.in_perimeter, g.roles,
+               {_PUBLICATION_ONLY_EVIDENCE} AS publication_only_evidence,
                sc.source::text AS source, sc.raw_author_name, sc.raw_last_name, sc.raw_first_name,
                jsonb_strip_nulls(jsonb_build_object({_IDENTIFIERS_OBJECT})) AS identifiers,
                (SELECT ca.person_id FROM confirmed_source_contributions ca
@@ -202,6 +223,7 @@ def load_index(conn: Connection, conflicting: frozenset[int] = frozenset()) -> P
         name_forms=fetch_name_form_map(conn),
         name_form_status=fetch_name_form_status_map(conn),
         namesakes=namesakes,
+        anchored=fetch_anchored_persons(conn),
     )
 
 
@@ -264,9 +286,13 @@ def _aligned_contributions(rows: Iterable[Row[tuple[object, ...]]]) -> Candidate
     members: dict[int, dict[int, list[AlignedSourceContribution]]] = defaultdict(
         lambda: defaultdict(list)
     )
-    attributes: dict[int, tuple[bool, tuple[str, ...]]] = {}
+    attributes: dict[int, tuple[bool, tuple[str, ...], bool]] = {}
     for r in rows:
-        attributes[r.contribution_id] = (r.in_perimeter, tuple(r.roles or ()))
+        attributes[r.contribution_id] = (
+            r.in_perimeter,
+            tuple(r.roles or ()),
+            r.publication_only_evidence,
+        )
         members[r.publication_id][r.contribution_id].append(
             AlignedSourceContribution(
                 source=r.source,

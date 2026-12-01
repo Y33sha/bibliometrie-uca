@@ -81,12 +81,12 @@
 </script>
 
 <PageHeader title="Publications absentes des collections HAL">
-	Publications présentes dans OpenAlex ou WoS avec signature d'un labo {institution.name}, et présentes dans HAL mais absentes de la collection HAL de ce labo.
+	Publications présentes dans OpenAlex ou WoS avec signature d'une unité {institution.name}, et présentes dans HAL mais absentes de la collection HAL de cette unité.
 </PageHeader>
 
-<ListToolbar {list} one="publication" many="publications" filtersLabel="Laboratoire" exportUrl={selectedLabId ? withBase(`/api/hal-problems/missing-collections/export.csv?lab_id=${selectedLabId}`) : undefined}>
+<ListToolbar {list} one="publication" many="publications" filtersLabel="Unité" exportUrl={selectedLabId ? withBase(`/api/hal-problems/missing-collections/export.csv?lab_id=${selectedLabId}`) : undefined}>
 	{#snippet filters()}
-		<select class="lab-select" aria-label="Laboratoire" bind:value={selectedLabId} onchange={onLabChange}>
+		<select class="lab-select" aria-label="Unité" bind:value={selectedLabId} onchange={onLabChange}>
 			{#each labs as lab}
 				<option value={lab.id}>{lab.acronym} — {lab.name} ({lab.hal_collection})</option>
 			{/each}

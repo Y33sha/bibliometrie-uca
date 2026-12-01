@@ -16,7 +16,7 @@ describe('personFilters', () => {
 		expect(filterGroups(filters, PERSON_FILTER_GROUPS).flatMap((g) => g.filters)).toHaveLength(filters.length);
 	});
 
-	it('hors session admin, retient les personnes non exclues présentes dans la base RH, sans filtre de curation', () => {
+	it('hors session admin, retient les personnes non exclues présentes dans le SI RH, sans filtre de curation', () => {
 		const filters = personFilters();
 		const params = new URLSearchParams();
 		appendFilterParams(filters, initialValues(filters), params);
@@ -46,7 +46,7 @@ describe('personFilters', () => {
 		expect(initialValues(personFilters(12)).checkbox.labs).toEqual(['12']);
 	});
 
-	it("ne présélectionne ni la base RH ni le laboratoire d'un laboratoire sans personne présente", () => {
+	it("ne présélectionne ni le filtre SI RH ni le laboratoire d'un laboratoire sans personne présente", () => {
 		const values = initialValues(personFilters(12, false));
 		expect(values.checkbox.labs).toEqual([]);
 		expect(values.checkbox.rh).toEqual([]);

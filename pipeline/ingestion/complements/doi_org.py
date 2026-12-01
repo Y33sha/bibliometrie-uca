@@ -2,7 +2,7 @@
 
 `doi.org/ra/<p1>,<p2>,…` renvoie l'agence d'enregistrement de chaque préfixe (`Crossref`, `DataCite`, `mEDRA`…), ou le statut `DOI does not exist` pour un préfixe inconnu. Une agence vaut pour tous les DOI d'un préfixe. Interrogé par la tâche `dois.resolve_prefixes`.
 
-`doi.org/api/handles/<doi>` répond 404 pour un DOI inconnu du registre. Interrogé par la phase `fetch_missing` pour un DOI absent de son agence d'enregistrement. Sa valeur de type `URL` est l'URL de résolution du DOI, lue par la phase `oa_status`. Les requêtes s'identifient par l'adresse polite pool, dans le `User-Agent`.
+`doi.org/api/handles/<doi>` répond 404 pour un DOI inconnu du registre. Sa valeur de type `URL` est l'URL de résolution du DOI. Interrogé par la tâche `dois.resolve_dois`. Les requêtes s'identifient par l'adresse polite pool, dans le `User-Agent`.
 """
 
 from __future__ import annotations

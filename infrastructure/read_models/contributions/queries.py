@@ -21,6 +21,7 @@ from infrastructure.read_models.sql_fragments import (
 from infrastructure.sql_fragments import (
     allows_person_creation,
     case_priority,
+    contribution_structure_ids,
     has_author_role,
     is_laboratory,
 )
@@ -55,13 +56,7 @@ _DISPLAYED_MEMBER = f"CROSS JOIN LATERAL ({_displayed_member('sc_m.*')}) sc"
 
 _CONTRIBUTION_LABS = f"""
     structures s
-    WHERE {is_laboratory("s")}
-      AND s.id IN (
-          SELECT scs.structure_id FROM source_contribution_structures scs
-          JOIN aligned_source_contributions gm_s
-            ON gm_s.source_contribution_id = scs.source_contribution_id
-          WHERE gm_s.contribution_id = g.id
-      )
+    WHERE {is_laboratory("s")} AND s.id IN ({contribution_structure_ids("g.id")})
 """
 """Laboratoires atteints par les contributions sources de la contribution `g`, chacun une fois : clause `FROM … WHERE` sur `structures s`."""
 

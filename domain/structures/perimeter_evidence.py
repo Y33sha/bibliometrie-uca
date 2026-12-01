@@ -20,12 +20,23 @@ class PerimeterEvidence(StrEnum):
     """Un laboratoire partenaire de la thèse, reconnu par son PPN IdRef, est une structure du périmètre. Rattache la contribution source du doctorant."""
     PATENT_APPLICANT = "patent_applicant"
     """Un déposant de la famille de brevets, reconnu par la forme de comparaison de son nom parmi les graphies de `api_ids.ops`, est une structure du périmètre. Rattache toutes les contributions sources de la famille."""
+    ADDRESS_LIST = "address_list"
+    """Une adresse de l'enregistrement source, sans attribution à un auteur, est rattachée à une structure du périmètre : adresse concaténée, ou adresse brute d'un enregistrement source qui donne ses adresses à tous ses auteurs (`addresses_given_to_all_authors`), quand ses adresses du périmètre sont minoritaires."""
 
 
 DOCUMENT_EVIDENCE: frozenset[PerimeterEvidence] = frozenset(
-    {PerimeterEvidence.THESIS_INSTITUTION, PerimeterEvidence.PATENT_APPLICANT}
+    {
+        PerimeterEvidence.THESIS_INSTITUTION,
+        PerimeterEvidence.PATENT_APPLICANT,
+        PerimeterEvidence.ADDRESS_LIST,
+    }
 )
-"""Indices d'appartenance au périmètre liés au document : thèse soutenue ou brevet déposé par une structure du périmètre. Les autres indices sont liés à une contribution. Un indice lié au document va à toutes les contributions sources de l'enregistrement source, quel que soit leur rôle. La publication entre dans le périmètre, même sans contribution rattachée à une personne."""
+"""Indices d'appartenance au périmètre liés au document : thèse soutenue ou brevet déposé par une structure du périmètre, adresse sans attribution à un auteur. Les autres indices sont liés à une contribution. Un indice lié au document va à toutes les contributions sources de l'enregistrement source, quel que soit leur rôle. La publication entre dans le périmètre, même sans contribution rattachée à une personne."""
+
+PUBLICATION_ONLY_EVIDENCE: frozenset[PerimeterEvidence] = frozenset(
+    {PerimeterEvidence.ADDRESS_LIST}
+)
+"""Indices liés au document qui vont à la publication seule. Les contributions et les structures des auteurs les écartent."""
 
 AFFILIATION_EVIDENCE: frozenset[PerimeterEvidence] = frozenset(
     {PerimeterEvidence.ADDRESS, PerimeterEvidence.ROR}

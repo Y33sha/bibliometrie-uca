@@ -272,7 +272,7 @@ class TestParseApiAuthors:
         assert authors[0]["full_name"] == "Doe, J."
 
     def test_orcid_not_harvested_from_data_item_ids(self):
-        """L'ORCID WoS (`PreferredORCID`), attribué par le matching interne de Web of Science, reste hors du moissonnage."""
+        """L'ORCID WoS (`PreferredORCID`), attribué par algorithme, reste hors du moissonnage."""
         static = {
             "summary": {"names": {"name": [_make_author_name(orcid="0000-0001-2345-6789")]}},
             "fullrecord_metadata": {"addresses": {}},

@@ -23,6 +23,7 @@ from domain.source_records.identifiers import (
 )
 from domain.source_records.impact import Impact
 from domain.source_records.inspire_author_lists import DocumentKey, document_keys
+from domain.source_records.shifted_affiliations import unshifted_affiliations
 from domain.structures.identifiers import RorId, parse_ror_ids
 from domain.subjects.subject import Subject, SubjectLink, SubjectVocabulary
 from domain.types import (
@@ -364,7 +365,7 @@ def build_openalex_author_records(work: Mapping[str, JsonValue]) -> list[AuthorR
 
     - nom brut : `raw_author_name`, le nom imprimé ; `author.display_name` est le nom de l'auteur désambiguïsé ;
     - ORCID déposé (`raw_orcid`) sur `identifiers` ;
-    - adresses : les `raw_affiliation_strings` ;
+    - adresses : les `raw_affiliation_strings`, moins celles d'un voisin dans un enregistrement source aux affiliations décalées (`unshifted_affiliations`) ;
     - pays d'une adresse : `country_code` des institutions reliées à son texte par `affiliations` ;
     - ROR des institutions : sur l'adresse désignant l'institution par son texte, sur la contribution source pour les autres ;
     - rôle toujours `author` : OpenAlex ne distingue pas les rôles.
@@ -423,7 +424,19 @@ def build_openalex_author_records(work: Mapping[str, JsonValue]) -> list[AuthorR
                 ror_ids=_rors(institutions[i] for i in institutions.keys() - with_text),
             )
         )
+    _unshift_affiliations(records)
     return records
+
+
+def _unshift_affiliations(records: list[AuthorRecord]) -> None:
+    """Retire à chaque contribution source les adresses d'un voisin, dans un enregistrement source aux affiliations décalées. Les pays et les ROR d'une adresse suivent son texte."""
+    kept = unshifted_affiliations(
+        [[a.text for a in r.addresses] for r in records], [r.is_collective for r in records]
+    )
+    if kept is None:
+        return
+    for record, texts in zip(records, kept, strict=True):
+        record.addresses = [a for a in record.addresses if a.text in texts]
 
 
 def extract_openalex_author_block(work: Mapping[str, JsonValue]) -> AuthorBlock:

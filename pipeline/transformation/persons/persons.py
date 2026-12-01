@@ -72,6 +72,12 @@ _TIE_BREAK_READS = (
 )
 """Données lues par le départage d'une forme de nom ambiguë (`decide_with_tie_break`)."""
 
+_PUBLICATION_ONLY_EVIDENCE_READS = (
+    "source_contribution_structures",
+    "source_contributions.perimeter_evidence",
+)
+"""Données lues pour les contributions d'une publication à indice de la publication seule (`PUBLICATION_ONLY_EVIDENCE`)."""
+
 _TIE_BREAK_PREVIOUS_RUN = ("publications.serial_id", "publications.publication_year")
 """Données du départage écrites au run précédent : publications supprimées par `finalize.purge_publications`."""
 
@@ -100,6 +106,7 @@ _CHILDREN = (
             "hr_records",
             "contribution_resolution_queue",
             *_TIE_BREAK_READS,
+            *_PUBLICATION_ONLY_EVIDENCE_READS,
         ),
         writes=(
             "contributions.person_id",
@@ -171,6 +178,7 @@ _CHILDREN = (
             "rejected_contributions",
             "distinct_persons",
             *_TIE_BREAK_READS,
+            *_PUBLICATION_ONLY_EVIDENCE_READS,
         ),
         # La suppression d'une personne emporte ses formes de nom et vide ses contributions ; une contribution rattachée par le nom dont la décision change est marquée pour la redécision de sa personne.
         writes=(

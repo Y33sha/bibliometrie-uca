@@ -160,7 +160,7 @@ DIMENSIONS: dict[str, Dimension] = {
         # Forte cardinalité : comparaison paginée, sans groupement primaire. Une publication compte dans chacun des laboratoires de ses auteurs. Alias dédiés (`lps`/`ls`), distincts de la sous-requête de `lab_clause`.
         Dimension(
             "lab",
-            "Laboratoire",
+            "Unité",
             "high",
             ordinal=False,
             comparable=True,
@@ -190,10 +190,10 @@ DIMENSIONS: dict[str, Dimension] = {
             group_sql="jt.title",
             join_sql="JOIN serials jt ON jt.id = p.serial_id",
         ),
-        # Forte cardinalité : comparaison et facette (filtre par organisation partenaire, recherche serveur). Une publication compte dans chaque ROR de ses auteurs, ancêtres compris, hors les ROR propres aux laboratoires sélectionnés, ou à tout le périmètre sans sélection.
+        # Forte cardinalité : comparaison et facette (filtre par organisation des coauteurs, recherche serveur). Une publication compte dans chaque ROR de ses auteurs, ancêtres compris, hors les ROR propres aux laboratoires sélectionnés, ou à tout le périmètre sans sélection.
         Dimension(
             "partner",
-            "Organisation partenaire",
+            "Organisation des coauteurs",
             "high",
             ordinal=False,
             comparable=True,
@@ -207,7 +207,7 @@ DIMENSIONS: dict[str, Dimension] = {
         # Forte cardinalité : comparaison paginée. Une publication compte dans chacun des pays de ses affiliations, hors le pays de l'établissement et l'absence de pays.
         Dimension(
             "country",
-            "Pays partenaire",
+            "Pays des coauteurs",
             "high",
             ordinal=False,
             comparable=True,

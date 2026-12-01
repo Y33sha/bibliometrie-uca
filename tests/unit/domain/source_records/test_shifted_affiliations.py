@@ -78,6 +78,27 @@ def test_auteur_manquant_sans_collectif():
     assert kept[5:] == [[f"{n} Hôpital {n}"] for n in range(7, 13)]
 
 
+def test_auteur_insere_sans_collectif():
+    """W3108936441 : chaque auteur reçoit la sienne et celle du suivant, sans auteur collectif. Le premier auteur de la suite a une affiliation propre, le dernier aucune."""
+    affiliations = [
+        ["ELTE Department of Anatomy"],
+        ["ELTE Department of Genetics", "Kanazawa Medical University"],
+        ["Kanazawa Medical University", "Fukuoka University"],
+        ["Fukuoka University", "University of Freiburg"],
+        ["University of Freiburg", "Hong Kong Baptist University"],
+        ["Hong Kong Baptist University"],
+    ]
+
+    assert unshifted_affiliations(affiliations, [False] * 6) == [
+        ["ELTE Department of Anatomy"],
+        ["ELTE Department of Genetics"],
+        ["Kanazawa Medical University"],
+        ["Fukuoka University"],
+        ["University of Freiburg"],
+        ["Hong Kong Baptist University"],
+    ]
+
+
 def test_decalage_avant_le_collectif():
     """W3197636785 : le décalage précède le collectif, sans affiliation, placé en fin de liste."""
     affiliations = [

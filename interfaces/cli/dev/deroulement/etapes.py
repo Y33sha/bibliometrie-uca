@@ -1,6 +1,6 @@
 """Blocs du déroulement du pipeline, leurs étapes, leurs affluents et sorties, et les tâches du code rangées dans chacun.
 
-Un bloc du circuit principal se découpe en étapes. Un affluent alimente une étape ; une sortie dérive d'une étape. Un affluent se découpe aussi en étapes, et une étape en sous-étapes. Chaque groupe de tâches a un libellé facultatif, nom de phase ou d'étape du code. Le texte d'un bloc, d'une étape ou d'un affluent dit ce que fait le pipeline. Le lien `doc` d'un bloc désigne un chapitre de `docs/pipeline`, avec une ancre facultative.
+Un bloc du circuit principal se découpe en étapes. Un affluent alimente une étape ; une sortie dérive d'une étape. Un affluent se découpe aussi en étapes, et une étape en sous-étapes. Chaque groupe de tâches a un libellé facultatif, nom de phase ou d'étape du code. Le texte d'un bloc, d'une étape ou d'un affluent dit ce que fait le pipeline. Le lien `doc` facultatif d'un bloc désigne un chapitre de `docs/pipeline`, avec une ancre facultative.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ class Node(TypedDict):
     num: str | None
     title: str
     role: str
-    doc: str
+    doc: NotRequired[str]
     steps: list[Step]
     technical: NotRequired[bool]
 
@@ -131,7 +131,7 @@ NODES: list[Node] = [
             step(
                 "s1-2",
                 "Recherche par personne",
-                "Interroge les sources sur les identifiants ORCID, idHAL et IdRef des personnes du référentiel RH.",
+                "Interroge les sources sur les identifiants ORCID, idHAL et IdRef des personnes présentes dans le SI RH.",
                 [group(phase("harvest_by_person"), "harvest_by_person")],
             ),
             step(
@@ -176,7 +176,7 @@ NODES: list[Node] = [
         "num": "3",
         "title": "Affiliations",
         "role": "Relie les contributions sources aux structures, et décide lesquelles entrent dans le périmètre.",
-        "doc": "03-perimetre.md",
+        "doc": "03-affiliations.md",
         "steps": [
             step(
                 "s3-1",
@@ -187,7 +187,7 @@ NODES: list[Node] = [
             step(
                 "s3-2",
                 "Décision du périmètre",
-                "Fait entrer une contribution source dans le périmètre quand elle atteint une structure du périmètre, ou porte l'identifiant d'une personne du référentiel RH.",
+                "Fait entrer une contribution source dans le périmètre quand elle atteint une structure du périmètre, ou porte l'identifiant d'une personne présente dans le SI RH.",
                 [group(phase("affiliations", only=("decide_source_contribution_perimeter",)))],
             ),
         ],
@@ -196,8 +196,8 @@ NODES: list[Node] = [
         "id": "n4",
         "num": "4",
         "title": "Métadonnées",
-        "role": "Corrige les métadonnées des enregistrements sources avant la réconciliation et la consolidation.",
-        "doc": "04-publications.md#corriger-avant-de-regrouper",
+        "role": "Corrige les métadonnées des enregistrements sources avant la résolution des publications et la consolidation.",
+        "doc": "04-publications.md#corriger-avant-de-rattacher",
         "steps": [
             step(
                 "s4-1",
@@ -213,8 +213,8 @@ NODES: list[Node] = [
             ),
             step(
                 "s4-3",
-                "Admission à la réconciliation",
-                "Écarte de la réconciliation les paratextes, les doublons retirés par l'éditeur, les formes secondaires et les enregistrements OpenAlex ou ScanR sans identifiant ni URL de copie.",
+                "Admission à la résolution",
+                "Écarte de la résolution des publications les paratextes, les doublons retirés par l'éditeur, les formes secondaires et les enregistrements OpenAlex ou ScanR sans identifiant ni URL de copie.",
                 [group(phase("metadata_correction", only=("decide_matchability",)))],
             ),
         ],
@@ -223,13 +223,13 @@ NODES: list[Node] = [
         "id": "n5",
         "num": "5",
         "title": "Publications",
-        "role": "Regroupe les enregistrements sources d'un même document en une publication, et calcule ses métadonnées.",
+        "role": "Rattache chaque enregistrement source à la publication de son document, et calcule les métadonnées de chaque publication.",
         "doc": "04-publications.md",
         "steps": [
             step(
                 "s5-1",
-                "Réconciliation",
-                "Regroupe les enregistrements sources d'un même document, reconnu par DOI, NNT, hal-id, ou type, titre et année.",
+                "Résolution des publications",
+                "Rattache chaque enregistrement source à la publication du même document, reconnu par DOI, NNT, hal-id, ou type, titre et année, et crée la publication qui manque.",
                 [group(phase("publications", only=("reconcile",)))],
             ),
             step(
@@ -272,7 +272,6 @@ NODES: list[Node] = [
         "num": None,
         "title": "Finalisation",
         "role": "Purge les publications et les référentiels vides, puis recalcule les données dérivées et les compteurs.",
-        "doc": "03-perimetre.md#créations-et-suppressions",
         "technical": True,
         "steps": [
             step(
@@ -538,8 +537,8 @@ def placed_tasks() -> list[str]:
 
 
 def doc_links() -> dict[str, str]:
-    """Renvoie le lien `doc` de chaque bloc, par identifiant."""
-    return {n["id"]: n["doc"] for n in NODES}
+    """Renvoie le lien `doc` de chaque bloc qui en a un, par identifiant."""
+    return {n["id"]: n["doc"] for n in NODES if "doc" in n}
 
 
 def placement_problems() -> list[str]:

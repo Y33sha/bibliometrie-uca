@@ -21,7 +21,7 @@ describe("groupStructuresByType", () => {
 
 describe("structureGroupLabel", () => {
   it("renvoie le libellé d'un type connu, le code d'un type inconnu", () => {
-    expect(structureGroupLabel("labo")).toBe("Laboratoires");
+    expect(structureGroupLabel("labo")).toBe("Unités de recherche");
     expect(structureGroupLabel("inconnu")).toBe("inconnu");
   });
 });

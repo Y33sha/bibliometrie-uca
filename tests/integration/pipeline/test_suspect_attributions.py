@@ -90,7 +90,7 @@ def test_un_orcid_donne_par_hal_seulement_est_signalable(sa_sync_conn):
     assert _suspects(sa_sync_conn) == [(c, person, "cluster", 1) for _, c in isolated]
 
 
-def test_un_orcid_donne_aussi_par_une_autre_source_est_un_rattachement_sur(sa_sync_conn):
+def test_un_orcid_present_hors_de_hal_exempte_le_cluster(sa_sync_conn):
     person, isolated = _isolated_cluster(sa_sync_conn, mode="orcid")
     _orcid_given_by(sa_sync_conn, person, isolated, ["hal", "openalex"])
 

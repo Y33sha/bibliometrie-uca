@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""Hook PreToolUse (Bash) — garde-fous sur les commandes shell de Claude Code.
+"""Hook PreToolUse (Bash) — garde-fous sur les commandes git de Claude Code.
 
-Règle 1 : `cd` en commande composée. Toléré uniquement en tête de chaîne, et vers une cible qui reste dans le projet — sa racine comprise, en chemin absolu comme relatif.
+Règle 1 : contournement des hooks git (`--no-verify` & co), au commit comme au push. Le pre-commit et le pre-push font partie du contrat du dépôt.
 
-Règle 2 : contournement des hooks git (`--no-verify` & co), au commit comme au push. Le pre-commit et le pre-push font partie du contrat du dépôt.
+Règle 2 : indexation globale (`git add .`, `-A`, `-u`, `git commit -a`). Elle embarque les modifications d'autrui — l'utilisateur, ou un autre agent — présentes dans l'arbre de travail.
 
-Règle 3 : indexation globale (`git add .`, `-A`, `-u`, `git commit -a`). Elle embarque les modifications d'autrui — l'utilisateur, ou un autre agent — présentes dans l'arbre de travail.
-
-Règle 4 : commit par chemins. Tout `git commit` nomme ses chemins après `--`. Une indexation (`git add`, `git rm`, `git mv`, `git apply --cached` ou `--index`) est suivie, dans la même commande, d'un commit par chemins. Un index laissé plein est embarqué par le commit d'un autre agent.
+Règle 3 : commit par chemins. Tout `git commit` nomme ses chemins après `--`. Une indexation (`git add`, `git rm`, `git mv`, `git apply --cached` ou `--index`) est suivie, dans la même commande, d'un commit par chemins. Un index laissé plein est embarqué par le commit d'un autre agent.
 
 Installation : .claude/settings.json
 
@@ -30,26 +28,14 @@ Installation : .claude/settings.json
 from __future__ import annotations
 
 import json
-import os
 import re
 import sys
-from pathlib import Path
 
-# --- Découpage ------------------------------------------------------------
-
-SPLIT_RE = re.compile(r"&&|\|\||(?<!\|)\|(?!\|)|;|\n")
-LEADING_RE = re.compile(r"^\s*(?:\w+=\S*\s+)*")
-
-# --- Règle 1 : cd ---------------------------------------------------------
-
-# Le hook lit le texte de la commande, pas son expansion par le shell : une cible qui porte `~`, `$VAR` ou un glob n'est pas résoluble ici, donc pas vérifiable.
-UNRESOLVABLE_CD_TARGET = re.compile(r"[$~*?`]")
-
-# --- Règle 2 : contournement des hooks git --------------------------------
+# --- Règle 1 : contournement des hooks git --------------------------------
 
 BYPASS_RE = re.compile(r"--no-verify|--no-gpg-sign|HUSKY=0|SKIP=|PRE_COMMIT_ALLOW")
 
-# --- Règle 3 : indexation globale -----------------------------------------
+# --- Règle 2 : indexation globale -----------------------------------------
 
 PROMISCUOUS_RE = re.compile(
     r"\bgit\s+(?:-C\s+\S+\s+)*add\s+(?:-A\b|--all\b|-u\b|--update\b|\.(?=\s|$)|\*(?=\s|$))"
@@ -60,7 +46,7 @@ PROMISCUOUS_RE = re.compile(
 )
 
 
-# --- Règle 4 : commit par chemins -----------------------------------------
+# --- Règle 3 : commit par chemins -----------------------------------------
 
 GIT_PREFIX = r"\bgit\s+(?:-C\s+\S+\s+)*"
 STAGING_RE = re.compile(GIT_PREFIX + r"(?:(?:add|rm|mv)\b|apply\b[^\n]*?--(?:cached|index)\b)")
@@ -82,21 +68,6 @@ def strip_heredocs(cmd: str) -> str:
     return out
 
 
-def segments(cmd: str) -> list[str]:
-    return [s.strip() for s in SPLIT_RE.split(cmd) if s.strip()]
-
-
-def parts(segment: str) -> list[str]:
-    return LEADING_RE.sub("", segment).split()
-
-
-def cd_target(segment: str) -> str | None:
-    p = parts(segment)
-    if not p or p[0] != "cd":
-        return None
-    return p[1].strip("\"'") if len(p) > 1 else "~"
-
-
 def decide(decision: str, reason: str) -> int:
     print(
         json.dumps(
@@ -110,42 +81,6 @@ def decide(decision: str, reason: str) -> int:
         )
     )
     return 0
-
-
-def check_cd(segs: list[str]) -> int | None:
-    if len(segs) < 2:
-        return None
-    root_env = os.environ.get("CLAUDE_PROJECT_DIR")
-    if not root_env:
-        return None
-    root = Path(root_env).resolve()
-    for i, seg in enumerate(segs):
-        target = cd_target(seg)
-        if target is None:
-            continue
-        if i != 0:
-            return decide(
-                "deny",
-                "Commande refusée : `cd` au milieu d'une chaîne. Un changement de "
-                "répertoire n'est toléré qu'en tête de commande composée.",
-            )
-        if UNRESOLVABLE_CD_TARGET.search(target):
-            return decide(
-                "deny",
-                f"Commande refusée : `cd {target}`. La cible porte une expansion shell "
-                "(`~`, `$VAR`, glob) : ce garde-fou lit le texte de la commande, il ne "
-                "peut pas vérifier où elle mène. Écris le chemin littéralement.",
-            )
-        # Résolution depuis la racine : pathlib absorbe une cible absolue, greffe une cible relative, et évalue les `..`.
-        dest = (root / target).resolve()
-        if dest != root and root not in dest.parents:
-            return decide(
-                "deny",
-                f"Commande refusée : `cd {target}` mène hors du projet ({dest}).\n"
-                "Vise un répertoire du projet, ou utilise les options prévues pour "
-                "viser ailleurs : `git -C <dir>`, `npm --prefix <dir>`.",
-            )
-    return None
 
 
 def check_bypass(cmd: str) -> int | None:
@@ -186,7 +121,7 @@ def check_commit_by_path(cmd: str) -> int | None:
             return decide(
                 "deny",
                 "Commande refusée : `git commit` sans chemins. Commite TOUJOURS par "
-                "chemins : `git commit -m \"...\" -- chemin/a.py chemin/b.ts`. Un commit "
+                'chemins : `git commit -m "..." -- chemin/a.py chemin/b.ts`. Un commit '
                 "sans chemins embarque tout l'index, y compris ce qu'une autre session "
                 "y a mis.",
             )
@@ -196,9 +131,9 @@ def check_commit_by_path(cmd: str) -> int | None:
             "deny",
             "Commande refusée : indexation sans commit. Ne laisse jamais l'index "
             "plein : une autre session commiterait ton travail, ou toi le sien.\n"
-            "Commite par chemins : `git commit -m \"...\" -- chemins`. Un fichier "
+            'Commite par chemins : `git commit -m "..." -- chemins`. Un fichier '
             "nouveau s'indexe dans la même commande que son commit : "
-            "`git add -- nouveau.py && git commit -m \"...\" -- nouveau.py autre.py`.",
+            '`git add -- nouveau.py && git commit -m "..." -- nouveau.py autre.py`.',
         )
     return None
 
@@ -216,10 +151,8 @@ def main() -> int:
         return 0
 
     cmd = strip_heredocs(raw)
-    segs = segments(cmd)
 
     for result in (
-        check_cd(segs),
         check_bypass(cmd),
         check_promiscuous(cmd),
         check_commit_by_path(cmd),

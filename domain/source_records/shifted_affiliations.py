@@ -40,12 +40,30 @@ def _shifted_run(keys: Sequence[frozenset[str]]) -> tuple[int, int] | None:
     return links[0] - 1, links[-1] + 1
 
 
+def _has_own_affiliation(keys: Sequence[frozenset[str]], position: int) -> bool:
+    """Vrai si l'auteur a une affiliation absente de ses deux voisins."""
+    neighbors = (keys[p] for p in (position - 1, position + 1) if 0 <= p < len(keys))
+    return bool(keys[position] - frozenset().union(*neighbors))
+
+
+def _missing_author(
+    keys: Sequence[frozenset[str]], collective: Sequence[bool], run: tuple[int, int]
+) -> bool:
+    """Vrai si un auteur manque dans la suite décalée. Le premier auteur de la suite a alors l'affiliation de l'auteur manquant, le dernier la sienne, chacune absente de leurs voisins. Un auteur collectif désigne un auteur inséré."""
+    start, end = run
+    return (
+        not any(collective)
+        and _has_own_affiliation(keys, start)
+        and _has_own_affiliation(keys, end)
+    )
+
+
 def unshifted_affiliations(
     affiliations: Sequence[Sequence[str]], collective: Sequence[bool]
 ) -> list[list[str]] | None:
     """Renvoie, pour un enregistrement source décalé, les affiliations gardées par chaque auteur. `None` pour un enregistrement source sans décalage.
 
-    Avec un auteur collectif, un auteur est inséré : chaque auteur de la suite décalée garde l'affiliation partagée avec le précédent. Sans auteur collectif, un auteur manque : chaque auteur garde l'affiliation partagée avec le suivant. Sans voisin de ce côté dans la suite, ou sans affiliation partagée avec lui, un auteur garde ses affiliations moins celles de l'autre voisin. Un auteur collectif perd alors ses affiliations. Les auteurs hors de la suite gardent leurs affiliations. Chaque auteur garde ses affiliations dans leur écriture d'origine.
+    Quand un auteur manque (`_missing_author`), chaque auteur de la suite décalée garde l'affiliation partagée avec le suivant. Sinon, un auteur est inséré : chaque auteur garde l'affiliation partagée avec le précédent. Sans voisin de ce côté dans la suite, ou sans affiliation partagée avec lui, un auteur garde ses affiliations moins celles de l'autre voisin. Un auteur collectif perd alors ses affiliations. Les auteurs hors de la suite gardent leurs affiliations. Chaque auteur garde ses affiliations dans leur écriture d'origine.
 
     Args:
         affiliations: affiliations brutes de chaque auteur, dans l'ordre des auteurs.
@@ -56,7 +74,7 @@ def unshifted_affiliations(
     if run is None:
         return None
     start, end = run
-    step = -1 if any(collective) else 1
+    step = 1 if _missing_author(keys, collective, run) else -1
     kept = list(keys)
     for position in range(start, end + 1):
         here = keys[position]

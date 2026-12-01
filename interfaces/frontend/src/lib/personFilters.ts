@@ -22,7 +22,7 @@ const PENDING_PARAMS: Record<string, string> = {
 
 /**
  * Filtres de l'annuaire. `labId` : laboratoire de la page (onglet Personnes d'un laboratoire), présélectionné dans le filtre Laboratoires.
- * `labHasMembers` : le laboratoire de la page compte des personnes à période de présence actuelle. Sinon, ni Base RH ni Laboratoires n'ont de présélection, qui viderait la liste.
+ * `labHasMembers` : le laboratoire de la page compte des personnes à période de présence actuelle. Sinon, ni SI RH ni Laboratoires n'ont de présélection, qui viderait la liste.
  */
 export function personFilters(labId?: number, labHasMembers = true): ListFilter[] {
 	const preselect = labId == null || labHasMembers;
@@ -30,7 +30,7 @@ export function personFilters(labId?: number, labHasMembers = true): ListFilter[
 		{
 			key: 'rh',
 			control: 'checkbox',
-			label: 'Base RH',
+			label: 'SI RH',
 			param: 'has_rh',
 			group: 'affiliation',
 			facet: { type: 'boolean', apiKey: 'rh', yesLabel: 'Oui', noLabel: 'Non' },

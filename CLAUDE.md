@@ -58,7 +58,7 @@ A jour au 2026-11-24. L'ordre suit les dépendances entre tâches. `uv run pytho
 Moissonnage et normalisation
 
 - `harvest` — Moissonnage par affiliation (HAL, OpenAlex, WoS, ScanR, theses.fr, DataCite, INSPIRE-HEP, OPS)
-- `harvest_by_person` — Moissonnage par identifiant des personnes RH (ORCID, idHAL, IdRef)
+- `harvest_by_person` — Moissonnage par identifiant des personnes présentes dans le SI RH (ORCID, idHAL, IdRef)
 - `fetch_missing` — Recherche dans chaque source des documents trouvés dans une autre (hal-id, NNT, numéro de brevet, DOI), sources en parallèle
 - `fetch_stale` — Recherche des documents non revus par le moissonnage
 - `fetch_truncated` — Complétion des listes d'auteurs OpenAlex tronquées

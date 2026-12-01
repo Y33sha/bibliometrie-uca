@@ -185,7 +185,7 @@ def _publication_lines(
             "Titre": _plain_text(row.title),
             "Revue": row.journal_title or "",
             "Éditeur": row.publisher_name or "",
-            "Laboratoires": row.labs or "",
+            "Unités": row.labs or "",
             "Corresp.": "oui"
             if AuthorPosition.CORRESPONDING in (row.author_positions or ())
             else "",
@@ -233,7 +233,7 @@ def _these_lines(
             "DOI": doi_url,
             "Titre": _plain_text(row.title),
             "Statut": _THESES_STATUS_LABELS.get(row.doc_type, row.doc_type or ""),
-            "Laboratoires": row.labs or "",
+            "Unités": row.labs or "",
             "Sources": json.dumps(sources, ensure_ascii=False) if sources else "",
             "Accès": access_url(row.best_copy_url, oa_status=row.oa_status, doi=row.doi) or "",
         }
@@ -327,7 +327,7 @@ def publications_csv(
         ("title", "Titre"),
         ("serial", "Revue"),
         ("publisher", "Éditeur"),
-        ("labs", "Laboratoires"),
+        ("labs", "Unités"),
         ("corr", "Corresp."),
         ("apc", "APC (€)"),
         ("oa_status", "Voie OA"),
@@ -563,7 +563,7 @@ class PublicationListQueries:
                 ("doi", "DOI"),
                 ("title", "Titre"),
                 ("status", "Statut"),
-                ("labs", "Laboratoires"),
+                ("labs", "Unités"),
                 ("sources", "Sources"),
                 ("access", "Accès"),
             ],

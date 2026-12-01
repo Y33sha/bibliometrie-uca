@@ -1,4 +1,4 @@
-"""Formes de nom, pour le matching des personnes : chaînes « prénom nom » normalisées, comparables telles quelles à `contributor_information.author_name_normalized`."""
+"""Formes de nom, pour le rattachement des contributions aux personnes : chaînes « prénom nom » normalisées, comparables telles quelles à `contributor_information.author_name_normalized`."""
 
 from domain.normalize import clean_raw_author_name, normalize_text
 from domain.persons.name_matching import normalize_first_name

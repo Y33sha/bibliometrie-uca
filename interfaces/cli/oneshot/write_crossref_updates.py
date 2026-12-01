@@ -56,7 +56,7 @@ def write_updates(conn: Connection, *, dry_run: bool) -> None:
             continue
         if patch := extract_crossref_updates(payload):
             rows.append({"id": r.id, "patch": patch})
-            counts.update(str(key) for key in patch)
+            counts.update(patch.keys())
     log.info("Enregistrements sources sans payload : %d", without_payload)
     log.info("Enregistrements sources avec mises à jour : %d (%s)", len(rows), dict(counts))
     if dry_run or not rows:

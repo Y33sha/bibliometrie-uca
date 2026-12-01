@@ -12,7 +12,7 @@ Usage :
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from types import TracebackType
 from typing import Protocol
@@ -102,7 +102,8 @@ if tqdm is not None:
             """Renvoie les éléments parcourus sur le total, complétés à la largeur de la colonne."""
             return _counter_column(fields["n"], fields["total"])
 
-        def status_printer(self, file: WritableStream) -> Callable[[str], None]:
+        # `tqdm` appelle `status_printer` sur l'instance.
+        def status_printer(self, file: WritableStream) -> Callable[[str], None]:  # pyrefly: ignore[bad-override]
             """Renvoie la fonction de redessin, qui réécrit la ligne en place : retour chariot, barre, effacement de la suite.
 
             L'effacement passe par une séquence, qui occupe une colonne quelle que soit la largeur. Des espaces jusqu'à la longueur du redessin précédent déborderaient d'un terminal rétréci entre-temps. Le redessin suivant s'écrirait sous ce débordement, et la barre précédente resterait affichée au-dessus.
@@ -312,7 +313,7 @@ def track_progress(
     interval_s: float = MILESTONE_INTERVAL_S,
     count_kept: bool = False,
     erase: bool = False,
-) -> Iterator[Progress]:
+) -> Generator[Progress]:
     """Ouvre un suivi d'avancement et le referme à la sortie du bloc.
 
     Args:
@@ -410,7 +411,7 @@ class Waiting:
 
 
 @contextmanager
-def waiting(label: str, logger: ScopedOrPlainLogger | None) -> Iterator[Waiting]:
+def waiting(label: str, logger: ScopedOrPlainLogger | None) -> Generator[Waiting]:
     """Signale un travail en cours pendant tout le bloc, sans mesure d'avancement."""
     w = Waiting(label, logger)
     try:

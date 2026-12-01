@@ -148,7 +148,7 @@ def _seed_publication(
     doc_type: str = "article",
     oa_status: str = "unknown",
 ) -> int:
-    """Crée une publication par le store, sans matching."""
+    """Crée une publication par le store, sans résolution des publications."""
     return repo.create(
         title=title,
         title_normalized=title.lower(),

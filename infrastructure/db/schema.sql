@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict YkwLmUvIO6r2H3tI1JQjtxJgHlCjEHwDXWQs2xgyZzRD1g2swNLB3ddFcFp709V
+\restrict cbMbV2wsbcJATrFkJbSV7OSS8SxXiSadQrDVTRcb6LbJJl1fJdjsnNADH3oAY5O
 
 -- Dumped from database version 18.7 (Ubuntu 18.7-1.pgdg22.04+5)
 -- Dumped by pg_dump version 19.0 (Ubuntu 19.0-2.pgdg22.04+1)
@@ -357,7 +357,8 @@ CREATE TYPE public.perimeter_evidence AS ENUM (
     'ror',
     'thesis_institution',
     'thesis_partner',
-    'patent_applicant'
+    'patent_applicant',
+    'address_list'
 );
 
 
@@ -794,6 +795,13 @@ CREATE TABLE ops.config (
 
 
 --
+-- Name: TABLE config; Type: COMMENT; Schema: ops; Owner: -
+--
+
+COMMENT ON TABLE ops.config IS 'Réglages du pipeline : périmètres en service, années moissonnées…';
+
+
+--
 -- Name: pipeline_phase_executions; Type: TABLE; Schema: ops; Owner: -
 --
 
@@ -925,6 +933,13 @@ CREATE TABLE persons.distinct_persons (
 
 
 --
+-- Name: TABLE distinct_persons; Type: COMMENT; Schema: persons; Owner: -
+--
+
+COMMENT ON TABLE persons.distinct_persons IS 'Paires de personnes déclarées distinctes par l''administration.';
+
+
+--
 -- Name: distinct_persons_id_seq; Type: SEQUENCE; Schema: persons; Owner: -
 --
 
@@ -998,6 +1013,13 @@ CREATE TABLE persons.hr_records (
 
 
 --
+-- Name: TABLE hr_records; Type: COMMENT; Schema: persons; Owner: -
+--
+
+COMMENT ON TABLE persons.hr_records IS 'Fiche d''une personne présente dans le SI RH. La fiche empêche la suppression de la personne.';
+
+
+--
 -- Name: hr_records_id_seq; Type: SEQUENCE; Schema: persons; Owner: -
 --
 
@@ -1038,6 +1060,27 @@ END))
 
 
 --
+-- Name: TABLE person_identifiers; Type: COMMENT; Schema: persons; Owner: -
+--
+
+COMMENT ON TABLE persons.person_identifiers IS 'Identifiants d''une personne : ORCID, idHAL, IdRef, compte HAL.';
+
+
+--
+-- Name: COLUMN person_identifiers.source; Type: COMMENT; Schema: persons; Owner: -
+--
+
+COMMENT ON COLUMN persons.person_identifiers.source IS 'auto : identifiant lu par le pipeline ; manual : identifiant saisi par l''administration.';
+
+
+--
+-- Name: COLUMN person_identifiers.status; Type: COMMENT; Schema: persons; Owner: -
+--
+
+COMMENT ON COLUMN persons.person_identifiers.status IS 'pending à l''entrée par le pipeline, puis confirmed ou rejected par l''administration. Seul l''import des ORCID authentifiés pose authenticated, statut définitif.';
+
+
+--
 -- Name: person_identifiers_id_seq; Type: SEQUENCE; Schema: persons; Owner: -
 --
 
@@ -1071,6 +1114,13 @@ CREATE TABLE persons.person_name_forms (
 
 
 --
+-- Name: COLUMN person_name_forms.status; Type: COMMENT; Schema: persons; Owner: -
+--
+
+COMMENT ON COLUMN persons.person_name_forms.status IS 'pending, confirmed ou rejected. Un rejet renvoie en redécision les contributions rattachées par la forme.';
+
+
+--
 -- Name: persons; Type: TABLE; Schema: persons; Owner: -
 --
 
@@ -1083,6 +1133,13 @@ CREATE TABLE persons.persons (
     created_at timestamp with time zone DEFAULT now(),
     exclusion public.person_exclusion
 );
+
+
+--
+-- Name: TABLE persons; Type: COMMENT; Schema: persons; Owner: -
+--
+
+COMMENT ON TABLE persons.persons IS 'Personne réelle, identifiée à travers les sources. Une personne a au moins une contribution du périmètre, une fiche RH ou une décision humaine.';
 
 
 --
@@ -1253,10 +1310,148 @@ COMMENT ON TABLE publications.contributions IS 'Contributions sources d''un mêm
 
 
 --
+-- Name: COLUMN contributions.resolution_mode; Type: COMMENT; Schema: publications; Owner: -
+--
+
+COMMENT ON COLUMN publications.contributions.resolution_mode IS 'Mode de rattachement à la personne. Renseigné si et seulement si la personne l''est.';
+
+
+--
+-- Name: COLUMN contributions.reference_position; Type: COMMENT; Schema: publications; Owner: -
+--
+
+COMMENT ON COLUMN publications.contributions.reference_position IS 'Position de l''auteur dans la liste d''auteurs la plus longue de la publication.';
+
+
+--
+-- Name: COLUMN contributions.roles; Type: COMMENT; Schema: publications; Owner: -
+--
+
+COMMENT ON COLUMN publications.contributions.roles IS 'Union des rôles des contributions sources alignées.';
+
+
+--
 -- Name: COLUMN contributions.author_positions; Type: COMMENT; Schema: publications; Owner: -
 --
 
 COMMENT ON COLUMN publications.contributions.author_positions IS 'Positions d''auteur : correspondant, premier ou dernier auteur. La phase author_grouping les calcule depuis les listes d''auteurs de la publication.';
+
+
+--
+-- Name: publications; Type: TABLE; Schema: publications; Owner: -
+--
+
+CREATE TABLE publications.publications (
+    id integer NOT NULL,
+    title text NOT NULL,
+    title_normalized text,
+    doc_type public.doc_type DEFAULT 'other'::public.doc_type,
+    doi text,
+    oa_status public.oa_type DEFAULT 'unknown'::public.oa_type,
+    serial_id integer,
+    container_title text,
+    language text,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now(),
+    countries text[],
+    sources public.source_type[] DEFAULT '{}'::public.source_type[] NOT NULL,
+    source_extras jsonb,
+    is_retracted boolean DEFAULT false NOT NULL,
+    subjects_ingested_at timestamp with time zone,
+    monograph_id integer,
+    license public.license_type,
+    deposit_license public.license_type,
+    perimeter_evidence public.perimeter_evidence[] DEFAULT '{}'::public.perimeter_evidence[] NOT NULL,
+    in_perimeter boolean GENERATED ALWAYS AS ((cardinality(perimeter_evidence) > 0)) STORED NOT NULL,
+    corrections jsonb DEFAULT '{}'::jsonb NOT NULL,
+    publisher_id integer,
+    doi_prefix text GENERATED ALWAYS AS (split_part(doi, '/'::text, 1)) STORED,
+    best_copy_url text,
+    publication_date date NOT NULL,
+    publication_date_precision public.date_precision NOT NULL,
+    publication_year smallint GENERATED ALWAYS AS ((EXTRACT(year FROM publication_date))::smallint) STORED,
+    impact jsonb,
+    CONSTRAINT publications_corrections_is_object CHECK ((jsonb_typeof(corrections) = 'object'::text)),
+    CONSTRAINT publications_doi_lowercase CHECK ((doi = lower(doi))),
+    CONSTRAINT publications_impact_is_object CHECK (((impact IS NULL) OR (jsonb_typeof(impact) = 'object'::text)))
+);
+
+
+--
+-- Name: TABLE publications; Type: COMMENT; Schema: publications; Owner: -
+--
+
+COMMENT ON TABLE publications.publications IS 'Document unique : réunit les enregistrements sources qui le décrivent, toutes sources confondues. Métadonnées consolidées depuis ces enregistrements sources.';
+
+
+--
+-- Name: COLUMN publications.container_title; Type: COMMENT; Schema: publications; Owner: -
+--
+
+COMMENT ON COLUMN publications.publications.container_title IS 'Titre du conteneur donné par une source sans série : nom du congrès d''une communication, titre du livre d''un chapitre.';
+
+
+--
+-- Name: COLUMN publications.sources; Type: COMMENT; Schema: publications; Owner: -
+--
+
+COMMENT ON COLUMN publications.publications.sources IS 'Sources qui décrivent la publication.';
+
+
+--
+-- Name: COLUMN publications.corrections; Type: COMMENT; Schema: publications; Owner: -
+--
+
+COMMENT ON COLUMN publications.publications.corrections IS 'Correction du type de document rejouée après l''arbitrage entre sources, avec le type arbitré et la règle de correction.';
+
+
+--
+-- Name: COLUMN publications.publisher_id; Type: COMMENT; Schema: publications; Owner: -
+--
+
+COMMENT ON COLUMN publications.publications.publisher_id IS 'Éditeur à la date de publication : titulaire du préfixe du DOI Crossref, à défaut éditeur des enregistrements sources.';
+
+
+--
+-- Name: COLUMN publications.doi_prefix; Type: COMMENT; Schema: publications; Owner: -
+--
+
+COMMENT ON COLUMN publications.publications.doi_prefix IS 'Préfixe du DOI, pour les jointures sur doi_prefixes.';
+
+
+--
+-- Name: COLUMN publications.best_copy_url; Type: COMMENT; Schema: publications; Owner: -
+--
+
+COMMENT ON COLUMN publications.publications.best_copy_url IS 'Adresse de la meilleure copie ouverte, parmi les localisations des enregistrements sources.';
+
+
+--
+-- Name: COLUMN publications.publication_date; Type: COMMENT; Schema: publications; Owner: -
+--
+
+COMMENT ON COLUMN publications.publications.publication_date IS 'Date de publication. À l''année : 1er janvier ; au mois : 1er du mois.';
+
+
+--
+-- Name: COLUMN publications.publication_date_precision; Type: COMMENT; Schema: publications; Owner: -
+--
+
+COMMENT ON COLUMN publications.publications.publication_date_precision IS 'Précision de publication_date : year, month ou day.';
+
+
+--
+-- Name: COLUMN publications.publication_year; Type: COMMENT; Schema: publications; Owner: -
+--
+
+COMMENT ON COLUMN publications.publications.publication_year IS 'Année de publication_date.';
+
+
+--
+-- Name: COLUMN publications.impact; Type: COMMENT; Schema: publications; Owner: -
+--
+
+COMMENT ON COLUMN publications.publications.impact IS 'Indicateurs de citation de l''enregistrement source OpenAlex retenu par la consolidation.';
 
 
 --
@@ -1343,6 +1538,13 @@ CREATE TABLE sources.source_contribution_hal_structures (
 
 
 --
+-- Name: TABLE source_contribution_hal_structures; Type: COMMENT; Schema: sources; Owner: -
+--
+
+COMMENT ON TABLE sources.source_contribution_hal_structures IS 'Structures HAL attribuées par la source à une contribution source.';
+
+
+--
 -- Name: source_contribution_rors; Type: TABLE; Schema: sources; Owner: -
 --
 
@@ -1387,6 +1589,13 @@ CREATE TABLE sources.source_contributions (
 )
 WITH (fillfactor='90');
 ALTER TABLE ONLY sources.source_contributions ALTER COLUMN source_record_id SET (n_distinct=-0.0134);
+
+
+--
+-- Name: TABLE source_contributions; Type: COMMENT; Schema: sources; Owner: -
+--
+
+COMMENT ON TABLE sources.source_contributions IS 'Personne nommée par la source dans un enregistrement source, avec son rôle.';
 
 
 --
@@ -1464,9 +1673,24 @@ CREATE TABLE sources.source_records (
     publication_date date,
     publication_date_precision public.date_precision,
     publication_year smallint GENERATED ALWAYS AS ((EXTRACT(year FROM publication_date))::smallint) STORED,
+    addresses_given_to_all_authors boolean DEFAULT false NOT NULL,
     CONSTRAINT source_records_corrections_is_object CHECK ((jsonb_typeof(corrections) = 'object'::text)),
     CONSTRAINT source_records_impact_is_object CHECK (((impact IS NULL) OR (jsonb_typeof(impact) = 'object'::text)))
 );
+
+
+--
+-- Name: TABLE source_records; Type: COMMENT; Schema: sources; Owner: -
+--
+
+COMMENT ON TABLE sources.source_records IS 'Description d''un document par une source. Les métadonnées sont celles de la source, après correction (phase metadata_correction).';
+
+
+--
+-- Name: COLUMN source_records.corrections; Type: COMMENT; Schema: sources; Owner: -
+--
+
+COMMENT ON COLUMN sources.source_records.corrections IS 'Valeur d''origine de chaque métadonnée corrigée, avec sa règle de correction.';
 
 
 --
@@ -1540,6 +1764,13 @@ COMMENT ON COLUMN sources.source_records.publication_year IS 'Année de publicat
 
 
 --
+-- Name: COLUMN source_records.addresses_given_to_all_authors; Type: COMMENT; Schema: sources; Owner: -
+--
+
+COMMENT ON COLUMN sources.source_records.addresses_given_to_all_authors IS 'Vrai si l''enregistrement source donne chacune de ses adresses brutes à tous ses auteurs, sans attribution. La phase affiliations le pose.';
+
+
+--
 -- Name: address_structures; Type: TABLE; Schema: structures; Owner: -
 --
 
@@ -1550,6 +1781,27 @@ CREATE TABLE structures.address_structures (
     matched_form_id integer,
     is_confirmed boolean
 );
+
+
+--
+-- Name: TABLE address_structures; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON TABLE structures.address_structures IS 'Rattachement d''une adresse à une structure : détecté par une forme de nom, ou saisi à la main.';
+
+
+--
+-- Name: COLUMN address_structures.matched_form_id; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON COLUMN structures.address_structures.matched_form_id IS 'Forme de nom détectée. Vide pour un rattachement saisi à la main.';
+
+
+--
+-- Name: COLUMN address_structures.is_confirmed; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON COLUMN structures.address_structures.is_confirmed IS 'Vide : en attente ; vrai : confirmé ; faux : rejeté par l''administration.';
 
 
 --
@@ -1567,6 +1819,27 @@ CREATE TABLE structures.addresses (
     is_concatenated boolean,
     CONSTRAINT ck_addresses_normalized_text_not_empty CHECK ((normalized_text <> ''::text))
 );
+
+
+--
+-- Name: TABLE addresses; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON TABLE structures.addresses IS 'Texte d''affiliation donné par une source pour une contribution source, une ligne par texte normalisé.';
+
+
+--
+-- Name: COLUMN addresses.publication_count; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON COLUMN structures.addresses.publication_count IS 'Nombre de publications dont un enregistrement source cite l''adresse.';
+
+
+--
+-- Name: COLUMN addresses.countries; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON COLUMN structures.addresses.countries IS 'Pays retenus pour l''adresse, d''après ses pays candidats (address_country_candidates).';
 
 
 --
@@ -1631,6 +1904,20 @@ CREATE TABLE structures.perimeters (
     created_at timestamp with time zone DEFAULT now(),
     root_structure_ids integer[] DEFAULT '{}'::integer[] CONSTRAINT perimeters_structure_ids_not_null NOT NULL
 );
+
+
+--
+-- Name: TABLE perimeters; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON TABLE structures.perimeters IS 'Ensemble de structures, désigné par ses racines.';
+
+
+--
+-- Name: COLUMN perimeters.root_structure_ids; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON COLUMN structures.perimeters.root_structure_ids IS 'Structures racines du périmètre.';
 
 
 --
@@ -1715,6 +2002,13 @@ CREATE TABLE structures.structures (
 
 
 --
+-- Name: TABLE structures; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON TABLE structures.structures IS 'Établissement, laboratoire, équipe, site ou service administratif.';
+
+
+--
 -- Name: COLUMN structures.rnsr_ids; Type: COMMENT; Schema: structures; Owner: -
 --
 
@@ -1771,6 +2065,35 @@ CREATE MATERIALIZED VIEW sources.source_contribution_structures AS
           WHERE ((s.start_date IS NULL) AND (s.end_date IS NULL))
           GROUP BY p.structure_id
          HAVING bool_and((p.validity = '(,)'::daterange))
+        ), address_list_records AS (
+         SELECT ra.source_record_id
+           FROM ( SELECT DISTINCT sc.source_record_id,
+                    saa.address_id,
+                    (EXISTS ( SELECT 1
+                           FROM structures.address_structures ast
+                          WHERE ((ast.address_id = saa.address_id) AND (ast.is_confirmed IS DISTINCT FROM false) AND (ast.structure_id IN ( SELECT candidates.structure_id
+                                   FROM candidates))))) AS in_perimeter
+                   FROM (((sources.source_records sr
+                     JOIN sources.source_contributions sc ON ((sc.source_record_id = sr.id)))
+                     JOIN sources.source_contribution_addresses saa ON ((saa.source_contribution_id = sc.id)))
+                     JOIN structures.addresses a ON (((a.id = saa.address_id) AND (a.origin = 'raw'::public.address_origin))))
+                  WHERE sr.addresses_given_to_all_authors) ra
+          GROUP BY ra.source_record_id
+         HAVING ((2 * count(*) FILTER (WHERE ra.in_perimeter)) < count(*))
+        ), address_list_addresses AS (
+         SELECT sc.source_record_id,
+            saa.address_id
+           FROM ((structures.addresses a
+             JOIN sources.source_contribution_addresses saa ON ((saa.address_id = a.id)))
+             JOIN sources.source_contributions sc ON ((sc.id = saa.source_contribution_id)))
+          WHERE a.is_concatenated
+        UNION
+         SELECT sc.source_record_id,
+            saa.address_id
+           FROM (((address_list_records r
+             JOIN sources.source_contributions sc ON ((sc.source_record_id = r.source_record_id)))
+             JOIN sources.source_contribution_addresses saa ON ((saa.source_contribution_id = sc.id)))
+             JOIN structures.addresses a ON (((a.id = saa.address_id) AND (a.origin = 'raw'::public.address_origin))))
         ), hal_match AS (
          SELECT hs.hal_structure_id,
             s.id AS structure_id
@@ -1836,6 +2159,18 @@ CREATE MATERIALIZED VIEW sources.source_contribution_structures AS
              JOIN structures.addresses a ON ((a.id = saa.address_id)))
              JOIN structures.address_structures ast ON ((ast.address_id = saa.address_id)))
           WHERE ((ast.is_confirmed IS DISTINCT FROM false) AND (a.is_concatenated IS NOT TRUE) AND (ast.structure_id IN ( SELECT candidates.structure_id
+                   FROM candidates)) AND (NOT (saa.source_contribution_id IN ( SELECT sc.id
+                   FROM sources.source_contributions sc
+                  WHERE (sc.source_record_id IN ( SELECT address_list_records.source_record_id
+                           FROM address_list_records))))))
+        UNION
+         SELECT sa.id,
+            ast.structure_id,
+            'address_list'::public.perimeter_evidence AS perimeter_evidence
+           FROM ((address_list_addresses l
+             JOIN structures.address_structures ast ON ((ast.address_id = l.address_id)))
+             JOIN sources.source_contributions sa ON ((sa.source_record_id = l.source_record_id)))
+          WHERE ((ast.is_confirmed IS DISTINCT FROM false) AND (ast.structure_id IN ( SELECT candidates.structure_id
                    FROM candidates)))
         UNION
          SELECT sar.source_contribution_id,
@@ -1925,17 +2260,74 @@ UNION
 
 
 --
+-- Name: structure_relations; Type: TABLE; Schema: structures; Owner: -
+--
+
+CREATE TABLE structures.structure_relations (
+    id integer CONSTRAINT structure_parents_id_not_null NOT NULL,
+    parent_id integer CONSTRAINT structure_parents_parent_id_not_null NOT NULL,
+    child_id integer CONSTRAINT structure_parents_child_id_not_null NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    relation_type public.structure_relation_type NOT NULL,
+    start_date date,
+    end_date date,
+    CONSTRAINT structure_relations_no_self_reference CHECK ((parent_id <> child_id)),
+    CONSTRAINT structure_relations_validity CHECK ((start_date <= end_date))
+);
+
+
+--
+-- Name: TABLE structure_relations; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON TABLE structures.structure_relations IS 'Relation d''une structure (child_id) à sa structure parente (parent_id) : tutelle, participation, intégration, regroupement. Les types suivent le cadre de référence des structures de la recherche (RNeST).';
+
+
+--
+-- Name: COLUMN structure_relations.start_date; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON COLUMN structures.structure_relations.start_date IS 'Début de validité de la relation. Vide : depuis toujours.';
+
+
+--
+-- Name: COLUMN structure_relations.end_date; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON COLUMN structures.structure_relations.end_date IS 'Fin de validité de la relation. Vide : relation en cours.';
+
+
+--
 -- Name: contribution_structures; Type: MATERIALIZED VIEW; Schema: publications; Owner: -
 --
 
 CREATE MATERIALIZED VIEW publications.contribution_structures AS
- SELECT DISTINCT m.contribution_id,
-    scs.structure_id
-   FROM (((sources.source_contribution_structures scs
-     JOIN publications.aligned_source_contributions m ON ((m.source_contribution_id = scs.source_contribution_id)))
-     JOIN publications.contributions g ON ((g.id = m.contribution_id)))
-     JOIN persons.persons pe ON ((pe.id = g.person_id)))
-  WHERE (pe.exclusion IS NULL)
+ WITH direct AS (
+         SELECT DISTINCT m.contribution_id,
+            scs.structure_id,
+            g.publication_id
+           FROM (((sources.source_contribution_structures scs
+             JOIN publications.aligned_source_contributions m ON ((m.source_contribution_id = scs.source_contribution_id)))
+             JOIN publications.contributions g ON ((g.id = m.contribution_id)))
+             JOIN persons.persons pe ON ((pe.id = g.person_id)))
+          WHERE ((pe.exclusion IS NULL) AND (scs.evidence <> 'address_list'::public.perimeter_evidence))
+        )
+ SELECT direct.contribution_id,
+    direct.structure_id
+   FROM direct
+UNION
+ SELECT d.contribution_id,
+    r.parent_id AS structure_id
+   FROM ((direct d
+     JOIN structures.structure_relations r ON (((r.child_id = d.structure_id) AND (r.relation_type = 'integrated'::public.structure_relation_type))))
+     JOIN publications.publications p ON ((p.id = d.publication_id)))
+  WHERE ((daterange(r.start_date, r.end_date, '[]'::text) @> p.publication_date) AND (r.parent_id IN ( SELECT ps.structure_id
+           FROM structures.perimeter_structures ps
+          WHERE (ps.perimeter_id = ( SELECT perimeters.id
+                   FROM structures.perimeters
+                  WHERE (perimeters.code = ( SELECT (config.value #>> '{}'::text[])
+                           FROM ops.config
+                          WHERE (config.key = 'perimeter_extraction'::text))))))))
   WITH NO DATA;
 
 
@@ -2081,11 +2473,36 @@ ALTER TABLE publications.publication_relations ALTER COLUMN id ADD GENERATED ALW
 --
 
 CREATE MATERIALIZED VIEW publications.publication_structures AS
+ WITH address_lists AS (
+         SELECT DISTINCT sr.publication_id,
+            scs.structure_id
+           FROM ((sources.source_contribution_structures scs
+             JOIN sources.source_contributions sc ON ((sc.id = scs.source_contribution_id)))
+             JOIN sources.source_records sr ON ((sr.id = sc.source_record_id)))
+          WHERE ((scs.evidence = 'address_list'::public.perimeter_evidence) AND (sr.publication_id IS NOT NULL))
+        )
  SELECT DISTINCT g.publication_id,
     gs.structure_id
    FROM (publications.contributions g
      JOIN publications.contribution_structures gs ON ((gs.contribution_id = g.id)))
   WHERE public.is_author_role(g.roles)
+UNION
+ SELECT address_lists.publication_id,
+    address_lists.structure_id
+   FROM address_lists
+UNION
+ SELECT d.publication_id,
+    r.parent_id AS structure_id
+   FROM ((address_lists d
+     JOIN structures.structure_relations r ON (((r.child_id = d.structure_id) AND (r.relation_type = 'integrated'::public.structure_relation_type))))
+     JOIN publications.publications p ON ((p.id = d.publication_id)))
+  WHERE ((daterange(r.start_date, r.end_date, '[]'::text) @> p.publication_date) AND (r.parent_id IN ( SELECT ps.structure_id
+           FROM structures.perimeter_structures ps
+          WHERE (ps.perimeter_id = ( SELECT perimeters.id
+                   FROM structures.perimeters
+                  WHERE (perimeters.code = ( SELECT (config.value #>> '{}'::text[])
+                           FROM ops.config
+                          WHERE (config.key = 'perimeter_extraction'::text))))))))
   WITH NO DATA;
 
 
@@ -2160,92 +2577,24 @@ CREATE TABLE publications.publication_subjects (
 
 
 --
--- Name: publications; Type: TABLE; Schema: publications; Owner: -
+-- Name: TABLE publication_subjects; Type: COMMENT; Schema: publications; Owner: -
 --
 
-CREATE TABLE publications.publications (
-    id integer NOT NULL,
-    title text NOT NULL,
-    title_normalized text,
-    doc_type public.doc_type DEFAULT 'other'::public.doc_type,
-    doi text,
-    oa_status public.oa_type DEFAULT 'unknown'::public.oa_type,
-    serial_id integer,
-    container_title text,
-    language text,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    countries text[],
-    sources public.source_type[] DEFAULT '{}'::public.source_type[] NOT NULL,
-    source_extras jsonb,
-    is_retracted boolean DEFAULT false NOT NULL,
-    subjects_ingested_at timestamp with time zone,
-    monograph_id integer,
-    license public.license_type,
-    deposit_license public.license_type,
-    perimeter_evidence public.perimeter_evidence[] DEFAULT '{}'::public.perimeter_evidence[] NOT NULL,
-    in_perimeter boolean GENERATED ALWAYS AS ((cardinality(perimeter_evidence) > 0)) STORED NOT NULL,
-    corrections jsonb DEFAULT '{}'::jsonb NOT NULL,
-    publisher_id integer,
-    doi_prefix text GENERATED ALWAYS AS (split_part(doi, '/'::text, 1)) STORED,
-    best_copy_url text,
-    publication_date date NOT NULL,
-    publication_date_precision public.date_precision NOT NULL,
-    publication_year smallint GENERATED ALWAYS AS ((EXTRACT(year FROM publication_date))::smallint) STORED,
-    impact jsonb,
-    CONSTRAINT publications_corrections_is_object CHECK ((jsonb_typeof(corrections) = 'object'::text)),
-    CONSTRAINT publications_doi_lowercase CHECK ((doi = lower(doi))),
-    CONSTRAINT publications_impact_is_object CHECK (((impact IS NULL) OR (jsonb_typeof(impact) = 'object'::text)))
-);
+COMMENT ON TABLE publications.publication_subjects IS 'Sujet d''une publication, ancêtres compris, par source qui le fournit.';
 
 
 --
--- Name: COLUMN publications.publisher_id; Type: COMMENT; Schema: publications; Owner: -
+-- Name: COLUMN publication_subjects.source; Type: COMMENT; Schema: publications; Owner: -
 --
 
-COMMENT ON COLUMN publications.publications.publisher_id IS 'Éditeur à la date de publication : titulaire du préfixe du DOI Crossref, à défaut éditeur des enregistrements sources.';
-
-
---
--- Name: COLUMN publications.doi_prefix; Type: COMMENT; Schema: publications; Owner: -
---
-
-COMMENT ON COLUMN publications.publications.doi_prefix IS 'Préfixe du DOI, pour les jointures sur doi_prefixes.';
+COMMENT ON COLUMN publications.publication_subjects.source IS 'Source qui fournit le sujet.';
 
 
 --
--- Name: COLUMN publications.best_copy_url; Type: COMMENT; Schema: publications; Owner: -
+-- Name: COLUMN publication_subjects.rejected; Type: COMMENT; Schema: publications; Owner: -
 --
 
-COMMENT ON COLUMN publications.publications.best_copy_url IS 'Adresse de la meilleure copie ouverte, parmi les localisations des enregistrements sources.';
-
-
---
--- Name: COLUMN publications.publication_date; Type: COMMENT; Schema: publications; Owner: -
---
-
-COMMENT ON COLUMN publications.publications.publication_date IS 'Date de publication. À l''année : 1er janvier ; au mois : 1er du mois.';
-
-
---
--- Name: COLUMN publications.publication_date_precision; Type: COMMENT; Schema: publications; Owner: -
---
-
-COMMENT ON COLUMN publications.publications.publication_date_precision IS 'Précision de publication_date : year, month ou day.';
-
-
---
--- Name: COLUMN publications.publication_year; Type: COMMENT; Schema: publications; Owner: -
---
-
-COMMENT ON COLUMN publications.publications.publication_year IS 'Année de publication_date.';
-
-
---
--- Name: COLUMN publications.impact; Type: COMMENT; Schema: publications; Owner: -
---
-
-COMMENT ON COLUMN publications.publications.impact IS 'Indicateurs de citation de l''enregistrement source OpenAlex retenu par la consolidation.';
+COMMENT ON COLUMN publications.publication_subjects.rejected IS 'Lien exclu des décomptes, conservé aux recalculs.';
 
 
 --
@@ -2295,6 +2644,20 @@ CREATE TABLE publications.subjects (
     level smallint NOT NULL,
     parent_id integer
 );
+
+
+--
+-- Name: TABLE subjects; Type: COMMENT; Schema: publications; Owner: -
+--
+
+COMMENT ON TABLE publications.subjects IS 'Terme d''un vocabulaire contrôlé : classement OpenAlex, domaine HAL, vedette RAMEAU, discipline de thèse. Les mots-clés libres restent sur l''enregistrement source.';
+
+
+--
+-- Name: COLUMN subjects.usage_count; Type: COMMENT; Schema: publications; Owner: -
+--
+
+COMMENT ON COLUMN publications.subjects.usage_count IS 'Nombre de publications du sujet.';
 
 
 --
@@ -2440,6 +2803,13 @@ CREATE TABLE publishing.apc_payments (
 
 
 --
+-- Name: TABLE apc_payments; Type: COMMENT; Schema: publishing; Owner: -
+--
+
+COMMENT ON TABLE publishing.apc_payments IS 'Paiement de frais de publication, importé d''un fichier.';
+
+
+--
 -- Name: COLUMN apc_payments.open_access_fee; Type: COMMENT; Schema: publishing; Owner: -
 --
 
@@ -2487,6 +2857,20 @@ CREATE TABLE publishing.doi_prefixes (
 
 
 --
+-- Name: TABLE doi_prefixes; Type: COMMENT; Schema: publishing; Owner: -
+--
+
+COMMENT ON TABLE publishing.doi_prefixes IS 'Agence d''enregistrement d''un préfixe DOI et son titulaire : membre Crossref ou client DataCite.';
+
+
+--
+-- Name: COLUMN doi_prefixes.publisher_id; Type: COMMENT; Schema: publishing; Owner: -
+--
+
+COMMENT ON COLUMN publishing.doi_prefixes.publisher_id IS 'Titulaire du préfixe : membre Crossref ou client DataCite.';
+
+
+--
 -- Name: issn_links; Type: TABLE; Schema: publishing; Owner: -
 --
 
@@ -2520,6 +2904,13 @@ CREATE TABLE publishing.monographs (
     created_at timestamp with time zone DEFAULT now(),
     eisbn text
 );
+
+
+--
+-- Name: TABLE monographs; Type: COMMENT; Schema: publishing; Owner: -
+--
+
+COMMENT ON TABLE publishing.monographs IS 'Livre ou volume d''actes.';
 
 
 --
@@ -2624,6 +3015,13 @@ CREATE TABLE publishing.publisher_name_forms (
 
 
 --
+-- Name: TABLE publisher_name_forms; Type: COMMENT; Schema: publishing; Owner: -
+--
+
+COMMENT ON TABLE publishing.publisher_name_forms IS 'Formes de nom normalisées qui désignent un éditeur.';
+
+
+--
 -- Name: publisher_name_forms_id_seq; Type: SEQUENCE; Schema: publishing; Owner: -
 --
 
@@ -2660,6 +3058,13 @@ CREATE TABLE publishing.publishers (
 
 
 --
+-- Name: TABLE publishers; Type: COMMENT; Schema: publishing; Owner: -
+--
+
+COMMENT ON TABLE publishing.publishers IS 'Éditeur des documents, qui reçoit les frais de publication.';
+
+
+--
 -- Name: publishers_id_seq; Type: SEQUENCE; Schema: publishing; Owner: -
 --
 
@@ -2689,6 +3094,20 @@ CREATE TABLE publishing.serial_doi_namespaces (
     dois integer NOT NULL,
     share double precision NOT NULL
 );
+
+
+--
+-- Name: TABLE serial_doi_namespaces; Type: COMMENT; Schema: publishing; Owner: -
+--
+
+COMMENT ON TABLE publishing.serial_doi_namespaces IS 'Espaces de noms DOI qui désignent une publication en série.';
+
+
+--
+-- Name: COLUMN serial_doi_namespaces.share; Type: COMMENT; Schema: publishing; Owner: -
+--
+
+COMMENT ON COLUMN publishing.serial_doi_namespaces.share IS 'Part des DOI de l''espace de noms qui désignent la publication en série.';
 
 
 --
@@ -2919,6 +3338,20 @@ CREATE TABLE publishing.serials (
     openalex_is_oa boolean,
     openalex_oa_flip_year smallint
 );
+
+
+--
+-- Name: TABLE serials; Type: COMMENT; Schema: publishing; Owner: -
+--
+
+COMMENT ON TABLE publishing.serials IS 'Publication en série : revue, collection d''ouvrages, recueil d''actes, média.';
+
+
+--
+-- Name: COLUMN serials.publisher_id; Type: COMMENT; Schema: publishing; Owner: -
+--
+
+COMMENT ON COLUMN publishing.serials.publisher_id IS 'Éditeur des publications les plus récentes de la publication en série (phase finalize).';
 
 
 --
@@ -3237,6 +3670,13 @@ CREATE TABLE ref.place_name_forms (
 
 
 --
+-- Name: TABLE place_name_forms; Type: COMMENT; Schema: ref; Owner: -
+--
+
+COMMENT ON TABLE ref.place_name_forms IS 'Noms de pays, d''institutions et de villes, avec le pays désigné.';
+
+
+--
 -- Name: place_name_forms_id_seq; Type: SEQUENCE; Schema: ref; Owner: -
 --
 
@@ -3404,6 +3844,13 @@ END) STORED,
     key_hash text GENERATED ALWAYS AS (md5(((((COALESCE(last_name_normalized, ''::text) || ''::text) || COALESCE(first_name_normalized, ''::text)) || ''::text) || COALESCE((identifiers)::text, ''::text)))) STORED,
     CONSTRAINT contributor_information_identifiers_case CHECK ((((identifiers ->> 'orcid'::text) = upper((identifiers ->> 'orcid'::text))) AND ((identifiers ->> 'idref'::text) = upper((identifiers ->> 'idref'::text))) AND ((identifiers ->> 'idhal'::text) = lower((identifiers ->> 'idhal'::text)))))
 );
+
+
+--
+-- Name: TABLE contributor_information; Type: COMMENT; Schema: sources; Owner: -
+--
+
+COMMENT ON TABLE sources.contributor_information IS 'Nom normalisé et identifiants d''un contributeur, partagés par les contributions sources qui ont les mêmes.';
 
 
 --
@@ -3734,6 +4181,20 @@ COMMENT ON COLUMN sources.staging.raw_hash IS 'Empreinte md5 servant de clé de 
 
 
 --
+-- Name: COLUMN staging.last_seen_at; Type: COMMENT; Schema: sources; Owner: -
+--
+
+COMMENT ON COLUMN sources.staging.last_seen_at IS 'Date du dernier moissonnage qui a renvoyé le document.';
+
+
+--
+-- Name: COLUMN staging.disappeared_at; Type: COMMENT; Schema: sources; Owner: -
+--
+
+COMMENT ON COLUMN sources.staging.disappeared_at IS 'Date de disparition du document de sa source.';
+
+
+--
 -- Name: staging_id_seq; Type: SEQUENCE; Schema: sources; Owner: -
 --
 
@@ -3869,6 +4330,34 @@ CREATE TABLE structures.structure_name_forms (
 
 
 --
+-- Name: TABLE structure_name_forms; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON TABLE structures.structure_name_forms IS 'Formes de nom qui désignent une structure dans une adresse.';
+
+
+--
+-- Name: COLUMN structure_name_forms.is_word_boundary; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON COLUMN structures.structure_name_forms.is_word_boundary IS 'La forme compte seulement entourée de caractères non alphabétiques.';
+
+
+--
+-- Name: COLUMN structure_name_forms.requires_context_of; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON COLUMN structures.structure_name_forms.requires_context_of IS 'La forme compte seulement si l''une de ces structures est aussi reconnue dans l''adresse.';
+
+
+--
+-- Name: COLUMN structure_name_forms.is_excluding; Type: COMMENT; Schema: structures; Owner: -
+--
+
+COMMENT ON COLUMN structures.structure_name_forms.is_excluding IS 'La forme empêche la reconnaissance de sa structure dans l''adresse qui la contient.';
+
+
+--
 -- Name: structure_name_forms_id_seq; Type: SEQUENCE; Schema: structures; Owner: -
 --
 
@@ -3886,44 +4375,6 @@ CREATE SEQUENCE structures.structure_name_forms_id_seq
 --
 
 ALTER SEQUENCE structures.structure_name_forms_id_seq OWNED BY structures.structure_name_forms.id;
-
-
---
--- Name: structure_relations; Type: TABLE; Schema: structures; Owner: -
---
-
-CREATE TABLE structures.structure_relations (
-    id integer CONSTRAINT structure_parents_id_not_null NOT NULL,
-    parent_id integer CONSTRAINT structure_parents_parent_id_not_null NOT NULL,
-    child_id integer CONSTRAINT structure_parents_child_id_not_null NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
-    relation_type public.structure_relation_type NOT NULL,
-    start_date date,
-    end_date date,
-    CONSTRAINT structure_relations_no_self_reference CHECK ((parent_id <> child_id)),
-    CONSTRAINT structure_relations_validity CHECK ((start_date <= end_date))
-);
-
-
---
--- Name: TABLE structure_relations; Type: COMMENT; Schema: structures; Owner: -
---
-
-COMMENT ON TABLE structures.structure_relations IS 'Relation d''une structure (child_id) à sa structure parente (parent_id) : tutelle, participation, intégration, regroupement. Les types suivent le cadre de référence des structures de la recherche (RNeST).';
-
-
---
--- Name: COLUMN structure_relations.start_date; Type: COMMENT; Schema: structures; Owner: -
---
-
-COMMENT ON COLUMN structures.structure_relations.start_date IS 'Début de validité de la relation. Vide : depuis toujours.';
-
-
---
--- Name: COLUMN structure_relations.end_date; Type: COMMENT; Schema: structures; Owner: -
---
-
-COMMENT ON COLUMN structures.structure_relations.end_date IS 'Fin de validité de la relation. Vide : relation en cours.';
 
 
 --
@@ -6699,5 +7150,5 @@ ALTER TABLE ONLY structures.structure_relations
 -- PostgreSQL database dump complete
 --
 
-\unrestrict YkwLmUvIO6r2H3tI1JQjtxJgHlCjEHwDXWQs2xgyZzRD1g2swNLB3ddFcFp709V
+\unrestrict cbMbV2wsbcJATrFkJbSV7OSS8SxXiSadQrDVTRcb6LbJJl1fJdjsnNADH3oAY5O
 

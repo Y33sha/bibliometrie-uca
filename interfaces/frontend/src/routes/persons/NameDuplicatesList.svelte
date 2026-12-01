@@ -17,7 +17,7 @@
   const OVERLAPS: [keyof Pair["overlaps"], string][] = [
     ["coauthors", "co-auteurs"],
     ["shared_publications", "publications communes"],
-    ["labs", "laboratoires"],
+    ["labs", "unités"],
     ["serials", "publications en série"],
   ];
 </script>

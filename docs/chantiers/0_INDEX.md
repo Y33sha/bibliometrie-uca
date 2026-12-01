@@ -4,21 +4,21 @@
 
 ### En cours
 
-- [Adresses décalées chez OpenAlex](DATA_adresses-decalees-openalex.md)
 - [Audit de la qualité de la résolution des personnes](DATA_audit-qualite-resolution-personnes.md)
 - [Pertinence des sujets](DATA_pertinence-des-sujets.md)
-- [Source ScanR](DATA_source-scanr.md)
 
 ### Non commencé
 
 - [Dashboard, point d'entrée de la vue Statistiques](UI_dashboard-point-d-entree.md)
 - [Financements](DATA_financements.md)
 - [Gestion des publications dans l'administration](METIER_gestion-admin-des-publications.md)
-- [Historisation des structures](DATA_historisation-des-structures.md)
 - [Identifiants d'une autre œuvre](DATA_identifiants-d-une-autre-oeuvre.md)
 
 ## Chantiers archivés
 
+- 2026-12-01 — [Adresses décalées chez OpenAlex](archived/2026-12-01_DATA_adresses-decalees-openalex.md)
+- 2026-11-30 — [Source ScanR](archived/2026-11-30_DATA_source-scanr.md)
+- 2026-11-30 — [Historisation des structures](archived/2026-11-30_DATA_historisation-des-structures.md)
 - 2026-11-26 — [Résolution probabiliste des personnes](archived/2026-11-26_DATA_resolution-personnes-probabiliste.md)
 - 2026-11-25 — [Modèle open access des revues](archived/2026-11-25_DATA_modele-open-access-des-revues.md)
 - 2026-11-25 — [Refactorisation : normalisation](archived/2026-11-25_CODE_refacto-normalisation.md)

@@ -92,6 +92,32 @@ def test_les_attributs_de_la_contribution_reunissent_ceux_de_ses_contributions_s
     assert store.propagate_attributes() == (0, 0)
 
 
+def test_l_indice_de_la_publication_seule_reste_hors_de_la_contribution(sa_sync_conn):
+    """L'indice `address_list` va à la publication seule : la contribution reste hors du périmètre."""
+    conn = sa_sync_conn
+    publication = insert_publication(conn)
+    contribution = align_source_contributions(
+        conn,
+        publication,
+        [
+            _member(
+                conn,
+                publication,
+                "openalex",
+                corresponding=False,
+                roles=["author"],
+                evidence="{address_list}",
+            )
+        ],
+    )
+
+    AuthorGroupingStore(conn).propagate_attributes()
+
+    row = _attributes(conn, contribution)
+    assert not row.evidence
+    assert row.in_perimeter is False
+
+
 def test_une_contribution_de_brevet_a_le_seul_role_inventeur(sa_sync_conn):
     """HAL donne par défaut le rôle d'auteur aux inventeurs : la contribution d'un brevet a le seul rôle inventeur, et ne fonde pas de personne."""
     conn = sa_sync_conn

@@ -18,7 +18,7 @@ def validated_name(last_name: str, first_name: str) -> tuple[str, str]:
 
 
 class PersonExclusion(StrEnum):
-    """Motif d'exclusion d'une personne, décidé à la main. Une personne exclue est absente de l'interface publique et du périmètre. Ses formes de nom servent au matching. Une personne qui a une fiche RH est valide."""
+    """Motif d'exclusion d'une personne, décidé à la main. Une personne exclue est absente de l'interface publique et du périmètre. Ses formes de nom servent au rattachement des contributions. Une personne qui a une fiche RH est valide."""
 
     NOT_A_PERSON = "not_a_person"
     """Fausse entité : nom d'équipe, plusieurs noms dans un même champ…"""

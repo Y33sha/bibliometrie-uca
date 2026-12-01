@@ -66,9 +66,9 @@ def hal_missing_collections(
     """
     result = queries.hal_missing_collections(lab_id=lab_id, page=page, per_page=per_page)
     if result is NoMissingCollections.UNKNOWN_LAB:
-        raise HTTPException(status_code=404, detail="Laboratoire introuvable")
+        raise HTTPException(status_code=404, detail="Unité introuvable")
     if result is NoMissingCollections.NO_COLLECTION:
-        raise HTTPException(status_code=422, detail="Laboratoire sans collection HAL")
+        raise HTTPException(status_code=422, detail="Unité sans collection HAL")
     return result
 
 
@@ -148,9 +148,9 @@ def export_missing_collections_csv(
     """
     result = queries.export_missing_collections_csv(lab_id=lab_id)
     if result is NoMissingCollections.UNKNOWN_LAB:
-        raise HTTPException(status_code=404, detail="Laboratoire introuvable")
+        raise HTTPException(status_code=404, detail="Unité introuvable")
     if result is NoMissingCollections.NO_COLLECTION:
-        raise HTTPException(status_code=422, detail="Laboratoire sans collection HAL")
+        raise HTTPException(status_code=422, detail="Unité sans collection HAL")
     return csv_response(result, filename="publications-absentes-des-collections.csv", slot=slot)
 
 

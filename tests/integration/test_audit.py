@@ -5,7 +5,7 @@
 - Un événement émis dans un bloc `discarded_events` est écarté avec l'écriture annulée qu'il décrit.
 """
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from functools import partial
 
@@ -33,7 +33,7 @@ _person = partial(insert_person, last_name="X", first_name="X", normalizer="lowe
 
 
 @contextmanager
-def _requete_admin(conn: Connection, user: str = "admin") -> Iterator[None]:
+def _requete_admin(conn: Connection, user: str = "admin") -> Generator[None]:
     """Rejoue le cycle d'une requête d'administration : la session de l'utilisatrice, puis l'écriture de sa file d'événements, comme `db_conn` avant son commit."""
     token = set_current_user(user)
     try:

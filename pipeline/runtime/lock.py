@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 import os
 import socket
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 from sqlalchemy import Connection, text
@@ -56,7 +56,7 @@ def _holder(conn: Connection) -> str:
 
 
 @contextmanager
-def pipeline_lock() -> Iterator[None]:
+def pipeline_lock() -> Generator[None]:
     """Prend le verrou pour la durée du bloc, ou lève `PipelineAlreadyRunningError`.
 
     La sortie du bloc libère le verrou, comme la fin de la session détentrice : processus tué, conteneur arrêté.

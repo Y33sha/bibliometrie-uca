@@ -74,7 +74,7 @@ _PARTNER_TYPE = (
 
 
 def _partner_binds(structure_id: int, filters: StructurePartnerFilters) -> dict[str, object]:
-    """Renvoie les paramètres des liens publication–ROR de la structure (`_PARTNER_LINKS`) et des filtres des partenaires."""
+    """Renvoie les paramètres des liens publication–ROR de la structure (`_PARTNER_LINKS`) et des filtres des organisations des coauteurs."""
     return {
         "structure_id": structure_id,
         "own_structure_ids": [structure_id],
@@ -473,7 +473,7 @@ class StructuresQueries:
         page: int,
         per_page: int,
     ) -> StructurePartnersResponse:
-        """Renvoie les organisations partenaires de la structure, les plus fréquentes en tête."""
+        """Renvoie les organisations des coauteurs de la structure, les plus fréquentes en tête."""
         binds = {
             **_partner_binds(structure_id, filters),
             "lim": per_page,
@@ -514,7 +514,7 @@ class StructuresQueries:
     def get_structure_partners_facets(
         self, structure_id: int, *, filters: StructurePartnerFilters
     ) -> StructurePartnersFacetsResponse:
-        """Renvoie les facettes des organisations partenaires de la structure. Chaque décompte écarte le filtre de sa propre facette."""
+        """Renvoie les facettes des organisations des coauteurs de la structure. Chaque décompte écarte le filtre de sa propre facette."""
         binds = _partner_binds(structure_id, filters)
         countries_rows = self._conn.execute(
             text(f"""{_PARTNER_LINKS}

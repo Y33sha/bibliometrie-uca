@@ -284,7 +284,7 @@ describe('filterRegistry', () => {
 		const rh: CheckboxFilter = {
 			key: 'rh',
 			control: 'checkbox',
-			label: 'Base RH',
+			label: 'SI RH',
 			param: 'has_rh',
 			group: 'people',
 			facet: { type: 'boolean', apiKey: 'rh', yesLabel: 'Oui', noLabel: 'Non' },

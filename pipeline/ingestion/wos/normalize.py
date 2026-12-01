@@ -111,7 +111,7 @@ def _parse_api_authors(
         daisng_id = str(daisng) if daisng else None
         researcher_id = as_str(name_obj.get("r_id"))
 
-        # L'ORCID WoS (`PreferredORCID`) est ignoré : attribué par le matching interne de Web of Science, il est trop peu fiable pour les informations du contributeur.
+        # L'ORCID WoS (`PreferredORCID`) est ignoré : attribué par algorithme, il est trop peu fiable pour les informations du contributeur.
 
         is_corresponding = as_str(name_obj.get("reprint")) == "Y"
 

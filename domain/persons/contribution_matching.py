@@ -9,6 +9,8 @@ Une contribution réunit les contributions sources d'un même auteur dans une pu
 5. création d'une personne, pour une contribution du périmètre au nom inconnu.
 
 À chaque niveau, les candidats de la contribution sont l'intersection des candidats non vides de ses contributions sources. Les candidats d'une contribution source par identifiant réunissent les personnes désignées par chacun de ses identifiants. Une intersection vide ou de plusieurs personnes laisse la contribution sans personne. Les personnes rejetées pour la publication sont écartées des candidats à chaque niveau. Dans une publication, une personne revient à une seule contribution (`settle_publication`).
+
+Une contribution hors du périmètre, dans une publication à indice de la publication seule (`PUBLICATION_ONLY_EVIDENCE`), suit les niveaux 1 à 4 comme une contribution du périmètre. Sa forme de nom désigne seulement les personnes ancrées (`PersonIndex.anchored`).
 """
 
 from collections.abc import Iterable, Mapping, MutableMapping, Sequence
@@ -149,6 +151,8 @@ class AlignedContribution:
     """Appartenance de la contribution au périmètre (`contributions.in_perimeter`)."""
     roles: Sequence[str] = ()
     """Rôles de la contribution (`contributions.roles`)."""
+    publication_only_evidence: bool = False
+    """Vrai si la publication de la contribution a un indice de la publication seule (`PUBLICATION_ONLY_EVIDENCE`)."""
 
 
 @dataclass(frozen=True)
@@ -163,6 +167,8 @@ class PersonIndex:
     """Verdict d'un couple (forme de nom, personne), qui corrobore ou refuse un identifiant."""
     namesakes: MutableMapping[str, list[Namesake]]
     """Personnes par nom de famille normalisé, pour le rattachement par initiales compatibles."""
+    anchored: frozenset[int] = frozenset()
+    """Personnes présentes dans le SI RH ou à identifiant d'attribution confirmée ou authentifiée (`HUMAN_ATTRIBUTION_STATUSES`)."""
 
     def register(
         self, person_id: int, last_name: str, first_name: str, identifiers: Mapping[str, str]
@@ -228,11 +234,16 @@ def decide_contribution(
         )
 
     in_perimeter = contribution.in_perimeter
+    by_document = not in_perimeter and contribution.publication_only_evidence
     refused: list[tuple[str, str]] = []
     identified = [
         candidates
         for m in members
-        if (candidates := _identified_persons(m, index, rejected_person_ids, in_perimeter, refused))
+        if (
+            candidates := _identified_persons(
+                m, index, rejected_person_ids, in_perimeter or by_document, refused
+            )
+        )
     ]
     if identified:
         return _intersect(
@@ -242,13 +253,15 @@ def decide_contribution(
             ambiguity=ContributionSkipReason.IDENTIFIER_CONFLICT,
         )
 
-    if not in_perimeter:
+    if not (in_perimeter or by_document):
         return ContributionDecision(
             ContributionOutcome.SKIP,
             reason=ContributionSkipReason.OUT_OF_PERIMETER,
             refused=tuple(refused),
         )
-    return _decide_by_name(contribution, index, rejected_person_ids, tuple(refused))
+    return _decide_by_name(
+        contribution, index, rejected_person_ids, tuple(refused), anchored_only=by_document
+    )
 
 
 def _identified_persons(
@@ -310,8 +323,14 @@ def _decide_by_name(
     index: PersonIndex,
     rejected_person_ids: frozenset[int],
     refused: tuple[tuple[str, str], ...],
+    *,
+    anchored_only: bool = False,
 ) -> ContributionDecision:
-    """Décide par le nom des contributions sources. La forme de nom exacte désigne ses personnes ; à défaut, les initiales compatibles (`compatible_persons`) désignent les leurs. Les personnes rejetées pour la publication sont écartées. Les rôles de la contribution décident de la création d'une personne."""
+    """Décide par le nom des contributions sources. La forme de nom exacte désigne ses personnes ; à défaut, les initiales compatibles (`compatible_persons`) désignent les leurs. Les personnes rejetées pour la publication sont écartées. Les rôles de la contribution décident de la création d'une personne.
+
+    Args:
+        anchored_only: le nom désigne seulement les personnes ancrées (`PersonIndex.anchored`), sans création de personne.
+    """
     named: list[dict[int, ContributionMatchReason]] = []
     rejected_only = False
     for m in contribution.members:
@@ -322,6 +341,8 @@ def _decide_by_name(
         if person_ids is None:
             person_ids = compatible_persons(m.name, index.namesakes)
             reason = ContributionMatchReason.COMPATIBLE_NAME
+        if anchored_only:
+            person_ids = [pid for pid in person_ids if pid in index.anchored]
         if candidates := {pid: reason for pid in person_ids if pid not in rejected_person_ids}:
             named.append(candidates)
         elif person_ids:
@@ -337,6 +358,12 @@ def _decide_by_name(
         return ContributionDecision(
             ContributionOutcome.SKIP,
             reason=ContributionSkipReason.ALL_CANDIDATES_REJECTED,
+            refused=refused,
+        )
+    if anchored_only:
+        return ContributionDecision(
+            ContributionOutcome.SKIP,
+            reason=ContributionSkipReason.OUT_OF_PERIMETER,
             refused=refused,
         )
     if allow_person_creation(contribution.roles):

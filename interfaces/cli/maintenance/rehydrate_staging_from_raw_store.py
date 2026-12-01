@@ -15,7 +15,7 @@ La normalisation se lance ensuite, avec les phases qui la suivent :
 
 `--resync-contributions` vide l'empreinte du bloc auteurs des enregistrements sources réhydratés : leur normalisation resynchronise leurs contributions sources, même à bloc auteurs inchangé. Sert à appliquer une règle de normalisation des auteurs modifiée.
 
-`--doi-prefix` limite une source à identifiant natif DOI (crossref, datacite) aux DOI d'un préfixe. `--id-prefix` limite toute source aux identifiants d'un préfixe. `--doc-type` limite toute source aux enregistrements sources en base d'un type de document. La normalisation traite ensuite seulement ces lignes.
+`--doi-prefix` limite une source à identifiant natif DOI (crossref, datacite) aux DOI d'un préfixe. `--id-prefix` limite toute source aux identifiants d'un préfixe. `--doc-type` limite toute source aux enregistrements sources en base d'un type de document. `--ids-file` limite toute source aux identifiants listés dans un fichier, un par ligne. La normalisation traite ensuite seulement ces lignes.
 
 Usage :
     uv run python -m interfaces.cli.maintenance.rehydrate_staging_from_raw_store \
@@ -26,6 +26,8 @@ Usage :
         --sources scanr --id-prefix nnt
     uv run python -m interfaces.cli.maintenance.rehydrate_staging_from_raw_store \
         --sources hal --doc-type patent
+    uv run python -m interfaces.cli.maintenance.rehydrate_staging_from_raw_store \
+        --sources openalex --ids-file works.txt --resync-contributions
 """
 
 from __future__ import annotations
@@ -146,6 +148,12 @@ def source_ids_of_type(conn: Connection, source: str, doc_type: str) -> set[str]
             {"source": source, "doc_type": doc_type},
         ).scalars()
     )
+
+
+def _listed_ids(path: str) -> set[str]:
+    """Renvoie les identifiants source d'un fichier, un par ligne. Les lignes vides sont ignorées."""
+    with open(path) as f:
+        return {line.strip() for line in f if line.strip()}
 
 
 def _parse_sources(raw: str) -> list[str]:
@@ -271,6 +279,10 @@ def main() -> None:
         help="Limite la réhydratation aux enregistrements sources en base de ce type de document (ex: patent).",
     )
     parser.add_argument(
+        "--ids-file",
+        help="Limite la réhydratation aux identifiants source listés dans ce fichier, un par ligne.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Compte les clés présentes au raw store sans rien écrire.",
@@ -289,11 +301,16 @@ def main() -> None:
     if args.doc_type:
         with engine.connect() as conn:
             selected = {s: source_ids_of_type(conn, s, args.doc_type) for s in sources}
+    listed = _listed_ids(args.ids_file) if args.ids_file else None
 
     def keys(source: str) -> Iterator[str]:
         ids = selected.get(source)
         return (
-            k for k in store.iter_keys(source) if k.startswith(prefix) and (ids is None or k in ids)
+            k
+            for k in store.iter_keys(source)
+            if k.startswith(prefix)
+            and (ids is None or k in ids)
+            and (listed is None or k in listed)
         )
 
     if args.dry_run:

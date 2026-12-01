@@ -90,13 +90,27 @@ def insert_structure_name_form(
     )
 
 
-def insert_relation(conn: Connection, parent_id: int, *, child_id: int, relation_type: str) -> int:
-    """Relie `child_id` à `parent_id` par une relation sans date du type donné, et renvoie son `id`."""
+def insert_relation(
+    conn: Connection,
+    parent_id: int,
+    *,
+    child_id: int,
+    relation_type: str,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> int:
+    """Relie `child_id` à `parent_id` par une relation du type donné, et renvoie son `id`. Une date absente est une borne ouverte."""
     return insert_row(
         conn,
         "structure_relations",
-        {"parent_id": parent_id, "child_id": child_id, "relation_type": relation_type},
-        {"relation_type": "structure_relation_type"},
+        {
+            "parent_id": parent_id,
+            "child_id": child_id,
+            "relation_type": relation_type,
+            "start_date": start_date,
+            "end_date": end_date,
+        },
+        {"relation_type": "structure_relation_type", "start_date": "date", "end_date": "date"},
     )
 
 
