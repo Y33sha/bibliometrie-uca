@@ -18,7 +18,7 @@ def resolve_entity_label(
     entity_id: str = Query(...),
     queries: EntityLabelQueries = Depends(entity_label_queries),
 ) -> EntityLabelResponse:
-    """Renvoie le libellé d'une entité de facette par son identifiant : un entier, ou un ROR pour une organisation partenaire.
+    """Renvoie le libellé d'une entité de facette par son identifiant : un entier, ou un ROR pour une organisation des coauteurs.
 
     Sert à réafficher une pastille de facette restaurée depuis l'URL, qui contient seulement l'identifiant. Le libellé est le même sous tous les filtres : une seule lecture sert tous les contextes.
     """

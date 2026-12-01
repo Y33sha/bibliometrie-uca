@@ -128,16 +128,16 @@ def own_rors_sql(structure_ids_param: str, *, descendants: bool = False) -> str:
 
 
 OWN_RORS_SQL = own_rors_sql("own_structure_ids")
-"""ROR propres aux structures `:own_structure_ids`. Les organisations partenaires les excluent."""
+"""ROR propres aux structures `:own_structure_ids`. Les organisations des coauteurs les excluent."""
 
 
 def own_structure_ids(lab_ids: list[int], perimeter_structure_ids: list[int]) -> list[int]:
-    """Renvoie les structures à ROR exclus des organisations partenaires : les laboratoires sélectionnés, sinon tout le périmètre."""
+    """Renvoie les structures à ROR exclus des organisations des coauteurs : les laboratoires sélectionnés, sinon tout le périmètre."""
     return lab_ids or perimeter_structure_ids
 
 
 def partner_clause(ror_ids: list[str]) -> WhereClause | None:
-    """Renvoie le filtre par organisation partenaire : un ROR des auteurs de la publication, ancêtres compris (`publication_rors`). Les valeurs se combinent en OR."""
+    """Renvoie le filtre par organisation des coauteurs : un ROR des auteurs de la publication, ancêtres compris (`publication_rors`). Les valeurs se combinent en OR."""
     if not ror_ids:
         return None
     return WhereClause(

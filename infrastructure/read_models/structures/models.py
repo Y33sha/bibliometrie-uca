@@ -161,13 +161,13 @@ class StructureDetailResponse(Model):
     members_count: int
     """Personnes retenues à période de présence actuelle dans la structure."""
     has_partners: bool
-    """La structure a au moins une organisation partenaire (`get_structure_partners`)."""
+    """La structure a au moins une organisation des coauteurs (`get_structure_partners`)."""
     has_addresses: bool
     """Les publications des membres pendant leur présence ont au moins une adresse brute (`get_structure_addresses`)."""
 
 
 class StructurePartner(Model):
-    """Organisation partenaire d'une structure : un ROR des auteurs de ses publications."""
+    """Organisation des coauteurs d'une structure : un ROR des auteurs de ses publications."""
 
     ror_id: str
     name: str | None
@@ -181,7 +181,7 @@ class StructurePartner(Model):
 
 @dataclass(frozen=True, slots=True)
 class StructurePartnerFilters:
-    """Filtres des organisations partenaires d'une structure et de leurs facettes. Une liste vide ne filtre pas."""
+    """Filtres des organisations des coauteurs d'une structure et de leurs facettes. Une liste vide ne filtre pas."""
 
     years: list[int] = field(default_factory=list)
     """Années de publication des copublications."""
@@ -192,13 +192,13 @@ class StructurePartnerFilters:
 
 
 class StructurePartnersResponse(PaginatedResponse):
-    """Organisations partenaires d'une structure, les plus fréquentes en tête."""
+    """Organisations des coauteurs d'une structure, les plus fréquentes en tête."""
 
     partners: list[StructurePartner]
 
 
 class StructurePartnersFacetsResponse(Model):
-    """Facettes des organisations partenaires d'une structure. Chaque décompte écarte le filtre de sa propre facette."""
+    """Facettes des organisations des coauteurs d'une structure. Chaque décompte écarte le filtre de sa propre facette."""
 
     years: list[FacetOption]
     """Années des copublications, chacune avec son nombre de publications."""
