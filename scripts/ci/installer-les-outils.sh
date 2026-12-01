@@ -19,11 +19,16 @@ case $(uname -m) in
     *) echo "Architecture non prise en charge : $(uname -m)" >&2; exit 1 ;;
 esac
 
+# Trois nouvelles tentatives sur toute erreur : les serveurs de téléchargement renvoient des erreurs passagères.
+recuperer() {
+    curl -fsSL --retry 3 --retry-all-errors "$@"
+}
+
 # Télécharge une archive et vérifie son empreinte, lue dans un fichier d'empreintes au format de `sha256sum`.
 telecharger() {
     local url=$1 empreintes=$2 archive
     archive=$(basename "$url")
-    curl -fsSL -o "$telechargements/$archive" "$url"
+    recuperer -o "$telechargements/$archive" "$url"
     (cd "$telechargements" && grep " \*\?$archive\$" <<<"$empreintes" | sha256sum -c --quiet -)
 }
 
@@ -31,7 +36,8 @@ for outil in "$@"; do
     case $outil in
         uv)
             url="https://github.com/astral-sh/uv/releases/download/$uv/uv-$uv_cible.tar.gz"
-            telecharger "$url" "$(curl -fsSL "$url.sha256")"
+            empreintes=$(recuperer "$url.sha256")
+            telecharger "$url" "$empreintes"
             tar -xzf "$telechargements/uv-$uv_cible.tar.gz" -C "$OUTILS_CI/bin" --strip-components=1
             ;;
         python)
@@ -39,7 +45,7 @@ for outil in "$@"; do
             ;;
         node)
             depot="https://nodejs.org/dist/latest-v$node.x"
-            empreintes=$(curl -fsSL "$depot/SHASUMS256.txt")
+            empreintes=$(recuperer "$depot/SHASUMS256.txt")
             archive=$(grep -o "node-v[0-9.]*-$node_cible\.tar\.gz" <<<"$empreintes" | head -1)
             telecharger "$depot/$archive" "$empreintes"
             mkdir -p "$OUTILS_CI/node"
