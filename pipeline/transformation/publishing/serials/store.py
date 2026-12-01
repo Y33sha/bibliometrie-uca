@@ -100,18 +100,6 @@ class SerialStore:
             )
         )
 
-    def set_serial_type_if_unknown(self, serial_id: int, serial_type: SerialType) -> None:
-        """Pose le `serial_type` d'une revue encore de type inconnu."""
-        self._conn.execute(
-            update(serials)
-            .where(
-                serials.c.id == serial_id,
-                serials.c.serial_type == SerialType.UNKNOWN,
-                TYPE_NOT_MANUAL,
-            )
-            .values(serial_type=serial_type)
-        )
-
     def set_serial_type(self, serial_id: int, serial_type: SerialType) -> None:
         """Pose le `serial_type` d'une revue, sans requalifier ses publications. L'édition par l'administration rejoue, elle, les corrections de `doc_type`."""
         self._conn.execute(

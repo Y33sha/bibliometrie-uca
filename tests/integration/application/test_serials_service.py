@@ -28,9 +28,7 @@ from pipeline.transformation.publishing.serials.check_issns_in_sudoc import (
 )
 from pipeline.transformation.publishing.serials.serial_merge import SerialRecompute
 from pipeline.transformation.publishing.serials.store import SerialStore
-from pipeline.transformation.publishing.serials.type_proceedings_serials import (
-    find_titles_of_non_proceedings_serials,
-)
+from pipeline.transformation.publishing.serials.type_serials import find_serial_typings
 from tests.integration.helpers.publications import insert_publication
 from tests.integration.helpers.redirects import redirect_of
 from tests.integration.helpers.serials import (
@@ -158,11 +156,14 @@ class TestUpdateSerial:
     def test_type_saisi_a_la_main_hors_de_portee_du_pipeline(
         self, sa_sync_conn, gateway, serial_service
     ):
-        """Un type saisi devient un champ saisi à la main : le typage des recueils d'actes l'ignore, et les écritures du pipeline le laissent en place."""
+        """Un type saisi devient un champ saisi à la main : le typage des revues l'ignore, et les écritures du pipeline le laissent en place."""
         j = _serial(sa_sync_conn, title="2024 IEEE SENSORS")
         serial_service.update_serial(j, update=SerialUpdate(serial_type=SerialType.JOURNAL))
+        sa_sync_conn.execute(
+            text("UPDATE serials SET openalex_checked_at = now() WHERE id = :id"), {"id": j}
+        )
 
-        assert j not in {r.id for r in find_titles_of_non_proceedings_serials(sa_sync_conn)}
+        assert j not in {t.serial_id for t in find_serial_typings(sa_sync_conn)}
         gateway.set_serial_type(j, SerialType.PROCEEDINGS)
         row = _fetch_one(
             sa_sync_conn,

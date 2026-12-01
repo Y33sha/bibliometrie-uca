@@ -57,8 +57,7 @@ from pipeline.transformation.publishing.serials import (
     import_issnl_table,
     learn_serial_doi_namespaces,
     model_serials,
-    type_journal_serials,
-    type_proceedings_serials,
+    type_serials,
 )
 
 _IDENTIFIED: dict[str, Callable[[PhaseMetrics], int]] = {
@@ -71,11 +70,10 @@ _IDENTIFIED: dict[str, Callable[[PhaseMetrics], int]] = {
     "import_issnl_table": lambda m: m.extras.get("matched", 0),
     "attach_serials": lambda m: m.updated,
     "check_serials_in_openalex": lambda m: m.extras.get("openalex_found", 0),
-    "type_proceedings_serials": lambda m: m.extras.get("serials_typed_proceedings", 0),
-    "type_journal_serials": lambda m: m.extras.get("serials_typed_journal", 0),
     "model_serials": lambda m: m.updated,
     "attach_monographs": lambda m: m.updated,
     "link_monographs_to_collections": lambda m: m.extras.get("monographs_linked", 0),
+    "type_serials": lambda m: m.updated,
     "type_proceedings_volumes": lambda m: m.extras.get("monographs_to_proceedings", 0),
     "learn_serial_doi_namespaces": lambda m: m.extras.get("serial_doi_namespaces", 0),
     "serial_by_doi": lambda m: m.updated,
@@ -433,8 +431,6 @@ _CHECK_SERIALS_IN_OPENALEX = Task(
         "serials.openalex_id",
         "serials.openalex_checked_at",
         "serials.publication_count",
-        "serials.serial_type",
-        "serials.manual_fields",
         "serial_issns",
         "source_records.source",
         "source_records.biblio",
@@ -447,7 +443,7 @@ _CHECK_SERIALS_IN_OPENALEX = Task(
         "serials.openalex_checked_at",
         "serials.openalex_is_oa",
         "serials.openalex_oa_flip_year",
-        "serials.serial_type",
+        "serials.openalex_type",
         "serial_list_entries",
         "serial_lists",
     ),
@@ -458,46 +454,6 @@ _CHECK_SERIALS_IN_OPENALEX = Task(
     label=check_serials_in_openalex.LABEL,
     # Trois lots consécutifs en 429 signalent l'épuisement du quota OpenAlex du jour. Le reste attend le run suivant.
     threshold=3,
-)
-
-
-_TYPE_PROCEEDINGS_SERIALS = Task(
-    "type_proceedings_serials",
-    summary="Type en recueil d'actes les revues faites surtout d'articles de congrès.",
-    reads=(
-        "serials.id",
-        "serials.title",
-        "serials.serial_type",
-        "serials.manual_fields",
-        "serial_issns",
-        "source_records.source",
-        "source_records.raw_doc_type",
-        "source_records.serial_id",
-    ),
-    writes=("serials.serial_type",),
-    previous_runs=("serials", "serial_issns", "source_records.serial_id"),
-    run=in_transaction(type_proceedings_serials.run_type_proceedings_serials),
-    label=type_proceedings_serials.LABEL,
-)
-
-
-_TYPE_JOURNAL_SERIALS = Task(
-    "type_journal_serials",
-    summary="Type en revue les séries de type inconnu faites surtout d'articles.",
-    reads=(
-        "serials.id",
-        "serials.title",
-        "serials.serial_type",
-        "serials.manual_fields",
-        "serial_issns",
-        "source_records.source",
-        "source_records.raw_doc_type",
-        "source_records.serial_id",
-    ),
-    writes=("serials.serial_type",),
-    previous_runs=("serials", "serial_issns", "source_records.serial_id"),
-    run=in_transaction(type_journal_serials.run_type_journal_serials),
-    label=type_journal_serials.LABEL,
 )
 
 
@@ -549,16 +505,12 @@ _ENRICH_SERIALS_FROM_DOAJ = Task(
     summary="Importe la fiche DOAJ de chaque revue, rattachée par ISSN.",
     reads=(
         "serial_issns",
-        "serial_list_entries",
         "serials.doaj_imported_at",
-        "serials.serial_type",
-        "serials.manual_fields",
         "config",
     ),
     writes=(
         "serials.doaj_payload",
         "serials.doaj_imported_at",
-        "serials.serial_type",
     ),
     previous_runs=("serial_issns", "serials"),
     network="doaj",
@@ -624,12 +576,44 @@ _LINK_MONOGRAPHS_TO_COLLECTIONS = Task(
         "serials.id",
         "serials.title",
         "serials.title_normalized",
-        "serials.serial_type",
         "monographs.serial_id",
     ),
     previous_runs=("monographs", "source_records.serial_id", "serial_issns", "serials"),
     run=in_transaction(link_monographs_to_collections.run_link_monographs_to_collections),
     label=link_monographs_to_collections.LABEL,
+)
+
+
+_TYPE_SERIALS = Task(
+    "type_serials",
+    summary="Recalcule le type de chaque revue : revue, recueil d'actes, collection d'ouvrages.",
+    reads=(
+        "serials.id",
+        "serials.title",
+        "serials.serial_type",
+        "serials.manual_fields",
+        "serials.openalex_type",
+        "serials.openalex_checked_at",
+        "serial_issns",
+        "serial_list_entries",
+        "source_records.serial_id",
+        "source_records.publication_id",
+        "source_records.source",
+        "source_records.raw_doc_type",
+        "monographs.serial_id",
+        "monographs.proceedings",
+    ),
+    writes=("serials.serial_type",),
+    # Écritures de `type_proceedings_volumes`, `metadata_correction`, `publications` et `finalize`.
+    previous_runs=(
+        "serials",
+        "serial_issns",
+        "source_records.serial_id",
+        "source_records.publication_id",
+        "monographs",
+    ),
+    run=in_transaction(type_serials.run_type_serials),
+    label=type_serials.LABEL,
 )
 
 
@@ -667,7 +651,7 @@ _CHILDREN = (
     ),
     Step(
         "serials",
-        "ISSN, titres et identifiants OpenAlex des enregistrements sources → revue de chaque enregistrement source, typée et qualifiée",
+        "ISSN, titres et identifiants OpenAlex des enregistrements sources → revue de chaque enregistrement source, qualifiée",
         (
             Step(
                 "issns",
@@ -677,23 +661,23 @@ _CHILDREN = (
             _ATTACH_SERIALS,
             Step(
                 "qualification",
-                "revues → identifiant OpenAlex, listes de revues, type, fiche DOAJ, modèle open access",
-                (
-                    _CHECK_SERIALS_IN_OPENALEX,
-                    _TYPE_PROCEEDINGS_SERIALS,
-                    _TYPE_JOURNAL_SERIALS,
-                    _ENRICH_SERIALS_FROM_DOAJ,
-                    _MODEL_SERIALS,
-                ),
+                "revues → identifiant et type OpenAlex, listes de revues, fiche DOAJ, modèle open access",
+                (_CHECK_SERIALS_IN_OPENALEX, _ENRICH_SERIALS_FROM_DOAJ, _MODEL_SERIALS),
             ),
         ),
         section="Publications en série",
     ),
     Step(
         "monographs",
-        "ISBN et titres des enregistrements sources → monographie de chaque enregistrement source, rattachée à sa collection, typée",
-        (_ATTACH_MONOGRAPHS, _LINK_MONOGRAPHS_TO_COLLECTIONS, _TYPE_PROCEEDINGS_VOLUMES),
+        "ISBN et titres des enregistrements sources → monographie de chaque enregistrement source, rattachée à sa collection",
+        (_ATTACH_MONOGRAPHS, _LINK_MONOGRAPHS_TO_COLLECTIONS),
         section="Monographies",
+    ),
+    Step(
+        "types",
+        "titres, types OpenAlex, types des documents, listes et volumes des revues → type de chaque revue, nature de chaque monographie",
+        (_TYPE_SERIALS, _TYPE_PROCEEDINGS_VOLUMES),
+        section="Types des revues et des monographies",
     ),
     Step(
         "doi_namespaces",

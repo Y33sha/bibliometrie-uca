@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict cbMbV2wsbcJATrFkJbSV7OSS8SxXiSadQrDVTRcb6LbJJl1fJdjsnNADH3oAY5O
+\restrict ux0x7i964fFMH8dLogkAIP6UAIY8RNGyoKJMGCGK0xHQbg3vYqbTZ7coBIRXCQ3
 
 -- Dumped from database version 18.7 (Ubuntu 18.7-1.pgdg22.04+5)
 -- Dumped by pg_dump version 19.0 (Ubuntu 19.0-2.pgdg22.04+1)
@@ -3336,7 +3336,8 @@ CREATE TABLE publishing.serials (
     manual_fields text[] DEFAULT '{}'::text[] NOT NULL,
     openalex_checked_at timestamp with time zone,
     openalex_is_oa boolean,
-    openalex_oa_flip_year smallint
+    openalex_oa_flip_year smallint,
+    openalex_type text
 );
 
 
@@ -3373,6 +3374,13 @@ COMMENT ON COLUMN publishing.serials.openalex_is_oa IS 'Revue en open access int
 --
 
 COMMENT ON COLUMN publishing.serials.openalex_oa_flip_year IS 'Année du passage de la revue à l''open access intégral d''après OpenAlex (`oa_flip_year`). NULL pour une revue née en open access intégral.';
+
+
+--
+-- Name: COLUMN serials.openalex_type; Type: COMMENT; Schema: publishing; Owner: -
+--
+
+COMMENT ON COLUMN publishing.serials.openalex_type IS 'Type de la source OpenAlex de la revue (`journal`, `conference`, `book series`…). NULL : revue absente d''OpenAlex ou jamais cherchée.';
 
 
 --
@@ -7150,5 +7158,5 @@ ALTER TABLE ONLY structures.structure_relations
 -- PostgreSQL database dump complete
 --
 
-\unrestrict cbMbV2wsbcJATrFkJbSV7OSS8SxXiSadQrDVTRcb6LbJJl1fJdjsnNADH3oAY5O
+\unrestrict ux0x7i964fFMH8dLogkAIP6UAIY8RNGyoKJMGCGK0xHQbg3vYqbTZ7coBIRXCQ3
 

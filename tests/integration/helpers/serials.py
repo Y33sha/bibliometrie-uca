@@ -43,6 +43,8 @@ def insert_serial(
     oa_model: str | None = None,
     openalex_is_oa: bool | None = None,
     openalex_oa_flip_year: int | None = None,
+    openalex_type: str | None = None,
+    openalex_checked_at: object = None,
     doaj_imported_at: object = None,
 ) -> int:
     """Insère une revue et renvoie son `id`. Le titre normalisé vaut par défaut le titre en minuscules. Une colonne facultative laissée à `None` prend la valeur par défaut du schéma. `is_in_doaj` ajoute la revue à la liste `doaj`."""
@@ -58,6 +60,8 @@ def insert_serial(
             "oa_model": oa_model,
             "openalex_is_oa": openalex_is_oa,
             "openalex_oa_flip_year": openalex_oa_flip_year,
+            "openalex_type": openalex_type,
+            "openalex_checked_at": openalex_checked_at,
             "doaj_imported_at": doaj_imported_at,
         },
         {"serial_type": "serial_type", "oa_model": "oa_model"},

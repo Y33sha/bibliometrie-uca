@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from enum import StrEnum
+from typing import NamedTuple
 
 from domain.documents.doc_types import DocType
 from domain.normalize import normalize_text, optional_plain_text
@@ -55,17 +56,30 @@ def is_conference(
     return declares_conference or DocType.CONFERENCE_PAPER in _doc_types(raw_doc_type, source)
 
 
-def conference_paper_share(records: Iterable[tuple[str, str | None]]) -> tuple[int, int]:
-    """Compte les articles de congrès et les documents d'une revue.
+class SerialDocument(NamedTuple):
+    """Enregistrement source d'une revue, avec son type brut : celui de la source, sans les retypages de la correction d'après le type de la revue."""
 
-    Args:
-        records: `(source, type brut)` de chaque document. Le type brut ignore les retypages de la correction d'après le type de la revue.
-    """
-    total = conference = 0
-    for source, raw_doc_type in records:
-        total += 1
-        conference += DocType.CONFERENCE_PAPER in _doc_types(raw_doc_type, source)
-    return conference, total
+    record_id: int
+    publication_id: int | None
+    """Publication de l'enregistrement source au run précédent."""
+    source: str
+    raw_doc_type: str | None
+
+    @property
+    def work(self) -> tuple[str, int]:
+        """Œuvre de l'enregistrement source : sa publication, à défaut l'enregistrement source lui-même."""
+        if self.publication_id is None:
+            return ("record", self.record_id)
+        return ("publication", self.publication_id)
+
+
+def conference_work_share(documents: Iterable[SerialDocument]) -> tuple[int, int]:
+    """Compte les œuvres de congrès et les œuvres d'une revue. Une œuvre est de congrès quand l'un de ses enregistrements sources au moins est un article de congrès."""
+    conference: dict[tuple[str, int], bool] = {}
+    for d in documents:
+        is_paper = DocType.CONFERENCE_PAPER in _doc_types(d.raw_doc_type, d.source)
+        conference[d.work] = conference.get(d.work, False) or is_paper
+    return sum(conference.values()), len(conference)
 
 
 def is_dated_event_without_issn(title: str, *, has_issn: bool) -> bool:
@@ -78,19 +92,19 @@ def is_proceedings_title_without_issn(title: str, *, has_issn: bool) -> bool:
     return not has_issn and names_proceedings(title)
 
 
-def holds_mostly_conference_papers(records: Iterable[tuple[str, str | None]]) -> bool:
-    """Vrai si la majorité stricte des documents d'une revue sont des articles de congrès (`conference_paper_share`)."""
-    conference, total = conference_paper_share(records)
-    return conference * 2 > total
+def holds_mostly_conference_works(
+    documents: Iterable[SerialDocument], *, min_works: int = 1
+) -> bool:
+    """Vrai si une revue a au moins `min_works` œuvres, en majorité stricte de congrès (`conference_work_share`)."""
+    conference, works = conference_work_share(documents)
+    return works >= min_works and conference * 2 > works
 
 
-def holds_mostly_articles(records: Iterable[tuple[str, str | None]]) -> bool:
-    """Vrai si la majorité stricte des documents d'une revue sont des articles, d'après le type brut de chacun : `(source, type brut)`."""
-    records = list(records)
-    articles = sum(
-        DocType.ARTICLE in _doc_types(raw_doc_type, source) for source, raw_doc_type in records
-    )
-    return articles * 2 > len(records)
+def holds_mostly_articles(documents: Iterable[SerialDocument]) -> bool:
+    """Vrai si la majorité stricte des enregistrements sources d'une revue sont des articles."""
+    documents = list(documents)
+    articles = sum(DocType.ARTICLE in _doc_types(d.raw_doc_type, d.source) for d in documents)
+    return articles * 2 > len(documents)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

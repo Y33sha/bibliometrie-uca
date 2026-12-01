@@ -1,6 +1,6 @@
 """Tâche de la phase `publishing` : rattachement de chaque monographie à sa collection.
 
-Les monographies sans collection à ISSN se regroupent en séries (`group_series`, `domain/serials/series.py`) : même clé de série, même éditeur, au moins deux volumes. Chaque série a son entrée dans `serials` : l'entrée sans ISSN de même titre déjà rattachée à ses volumes, à défaut la revue sans ISSN de son titre et de son éditeur (`serial_for_title_and_publisher`). L'entrée est typée série d'actes ou collection de livres selon ses volumes. `choose_monograph_serial` (`domain/monographs/collection.py`) choisit ensuite l'entrée de chaque monographie : sa collection à ISSN, à défaut sa série sans ISSN, à défaut le volume lui-même, à défaut aucune. Une monographie en conflit reste en l'état, signalée. Le calcul se refait à chaque run, d'après les enregistrements sources.
+Les monographies sans collection à ISSN se regroupent en séries (`group_series`, `domain/serials/series.py`) : même clé de série, même éditeur, au moins deux volumes. Chaque série a son entrée dans `serials` : l'entrée sans ISSN de même titre déjà rattachée à ses volumes, à défaut la revue sans ISSN de son titre et de son éditeur (`serial_for_title_and_publisher`). `choose_monograph_serial` (`domain/monographs/collection.py`) choisit ensuite l'entrée de chaque monographie : sa collection à ISSN, à défaut sa série sans ISSN, à défaut le volume lui-même, à défaut aucune. Une monographie en conflit reste en l'état, signalée. Le calcul se refait à chaque run, d'après les enregistrements sources.
 """
 
 import logging
@@ -12,7 +12,6 @@ from sqlalchemy import Connection, text
 from domain.entity_resolution import most_frequent
 from domain.monographs.collection import MonographSerialChoice, choose_monograph_serial
 from domain.normalize import normalize_text
-from domain.serials.serial import SerialType
 from domain.serials.series import VolumeTitle, group_series
 from infrastructure.sql_fragments import has_active_issn
 from pipeline.runtime.observability.log_format import quantity
@@ -29,7 +28,6 @@ class MonographSerialCandidates(NamedTuple):
     monograph_id: int
     title: str
     publisher_id: int | None
-    proceedings: bool
     serial_id: int | None
     with_issn: tuple[int, ...]
     without_issn: tuple[int, ...]
@@ -42,7 +40,7 @@ _SERIAL_CANDIDATES = text(f"""
         FROM source_records s
         WHERE s.monograph_id IS NOT NULL
     )
-    SELECT m.id, m.title, m.publisher_id, m.proceedings, m.serial_id,
+    SELECT m.id, m.title, m.publisher_id, m.serial_id,
            coalesce(array_agg(e.serial_id ORDER BY e.serial_id) FILTER (
                WHERE e.serial_id IS NOT NULL AND e.a_issn
            ), '{{}}') AS with_issn,
@@ -65,7 +63,6 @@ def find_monograph_serial_candidates(conn: Connection) -> list[MonographSerialCa
             r.id,
             r.title,
             r.publisher_id,
-            r.proceedings,
             r.serial_id,
             tuple(r.with_issn),
             tuple(r.without_issn),
@@ -86,7 +83,6 @@ def _series_by_monograph(
 
     Une série reprend l'entrée sans ISSN de même titre déjà rattachée à ses volumes, la plus fréquente, puis la plus ancienne. À défaut, son entrée est trouvée ou créée par titre et éditeur.
     """
-    proceedings = {m.monograph_id: m.proceedings for m in candidates}
     current = {m.monograph_id: m.serial_id for m in candidates}
     titles = repo.titles_without_issn([s for s in current.values() if s is not None])
     series: dict[int, int] = {}
@@ -110,12 +106,6 @@ def _series_by_monograph(
             if attached
             else repo.serial_for_title_and_publisher(group.title, group.publisher_id)
         )
-        kind = (
-            SerialType.PROCEEDINGS
-            if all(proceedings[i] for i in group.volume_ids)
-            else SerialType.BOOK_SERIES
-        )
-        repo.set_serial_type_if_unknown(series_id, kind)
         series |= dict.fromkeys(group.volume_ids, series_id)
     return series
 

@@ -4,10 +4,11 @@ import pytest
 
 from domain.serials.containers import (
     ContainerRole,
-    conference_paper_share,
+    SerialDocument,
+    conference_work_share,
     container_role,
     holds_mostly_articles,
-    holds_mostly_conference_papers,
+    holds_mostly_conference_works,
     is_book_or_chapter,
     is_conference,
     is_dated_event_without_issn,
@@ -60,27 +61,46 @@ def test_article_ou_type_absent_dans_une_revue(raw_type):
     assert container_role(raw_type, "crossref") is ContainerRole.JOURNAL
 
 
-def test_majorite_stricte_d_articles_de_congres():
-    records = [("crossref", "proceedings-article"), ("hal", "COMM"), ("hal", "ART")]
-    assert holds_mostly_conference_papers(records)
+def _docs(*records: tuple[int | None, str, str | None]) -> list[SerialDocument]:
+    """Documents `(publication, source, type brut)`, un enregistrement source par document."""
+    return [SerialDocument(i, p, s, t) for i, (p, s, t) in enumerate(records, 1)]
 
 
-def test_moitie_d_articles_de_congres_insuffisante():
-    assert not holds_mostly_conference_papers([("hal", "COMM"), ("hal", "ART")])
+def test_oeuvre_de_congres_des_qu_une_source_la_type_ainsi():
+    """Cas réel : Crossref type en chapitre l'article de LNCS qu'OpenAlex type en article de congrès."""
+    docs = _docs(
+        (1, "crossref", "book-chapter"),
+        (1, "openalex", "conference-paper"),
+        (2, "crossref", "book-chapter"),
+        (2, "scanr", "book-chapter"),
+    )
+    assert conference_work_share(docs) == (1, 2)
 
 
-def test_majorite_stricte_d_articles():
-    assert holds_mostly_articles([("hal", "ART"), ("scanr", "journal-article"), ("hal", "COUV")])
-    assert not holds_mostly_articles([("hal", "ART"), ("hal", "COUV")])
+def test_enregistrement_source_orphelin_compte_pour_une_oeuvre():
+    docs = _docs((None, "hal", "COMM"), (None, "hal", "COMM"), (3, "hal", "ART"))
+    assert conference_work_share(docs) == (2, 3)
+
+
+def test_majorite_stricte_d_oeuvres_de_congres():
+    docs = _docs((1, "crossref", "proceedings-article"), (2, "hal", "COMM"), (3, "hal", "ART"))
+    assert holds_mostly_conference_works(docs)
+    assert not holds_mostly_conference_works(docs, min_works=4)
+
+
+def test_moitie_d_oeuvres_de_congres_insuffisante():
+    assert not holds_mostly_conference_works(_docs((1, "hal", "COMM"), (2, "hal", "ART")))
 
 
 def test_type_composite_compte_comme_article_de_congres():
-    assert holds_mostly_conference_papers([("wos", "Article; Proceedings Paper")])
+    assert holds_mostly_conference_works(_docs((1, "wos", "Article; Proceedings Paper")))
 
 
-def test_part_d_articles_de_congres():
-    records = [("crossref", "proceedings-article"), ("hal", "COMM"), ("hal", "ART")]
-    assert conference_paper_share(records) == (2, 3)
+def test_majorite_stricte_d_articles():
+    assert holds_mostly_articles(
+        _docs((1, "hal", "ART"), (2, "scanr", "journal-article"), (3, "hal", "COUV"))
+    )
+    assert not holds_mostly_articles(_docs((1, "hal", "ART"), (2, "hal", "COUV")))
 
 
 def test_titre_date_sans_issn():
@@ -93,7 +113,8 @@ def test_titre_date_avec_issn():
 
 
 def test_revue_sans_document():
-    assert not holds_mostly_conference_papers([])
+    assert not holds_mostly_conference_works([])
+    assert not holds_mostly_articles([])
 
 
 def test_livre_ou_chapitre_hors_article_de_congres():

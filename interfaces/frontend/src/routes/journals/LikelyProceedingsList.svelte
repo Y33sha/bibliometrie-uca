@@ -65,7 +65,7 @@
 
 <ListStatus list={{ loading, error: null, items }} emptyText="Aucune publication en série.">
 	<p class="muted intro">
-		Publications en série typées « revue » dont la majorité des documents sont des articles de congrès, d'après le type donné par chaque source. Les publications en série sans ISSN viennent en tête.
+		Publications en série typées « revue » dont la majorité des œuvres sont de congrès : une source au moins type l'œuvre en article de congrès. Les publications en série sans ISSN viennent en tête.
 	</p>
 	<table class="data-table triage-table">
 		<colgroup>
@@ -77,7 +77,7 @@
 		</colgroup>
 		<thead>
 			<tr>
-				<th>Publication en série</th><th>{columnLabels.publisher}</th><th>ISSN</th><th class="num">Articles de congrès</th><th></th>
+				<th>Publication en série</th><th>{columnLabels.publisher}</th><th>ISSN</th><th class="num">Œuvres de congrès</th><th></th>
 			</tr>
 		</thead>
 		<tbody>
@@ -89,7 +89,7 @@
 					</td>
 					<td>{item.serial.publisher_name ?? '—'}</td>
 					<td>{issns(item)}</td>
-					<td class="num">{item.conference_papers} / {item.records}</td>
+					<td class="num">{item.conference_works} / {item.works}</td>
 					<td class="action">
 						<button class="btn btn-sm" disabled={busy} onclick={() => markProceedings(item)}>
 							Recueil d'actes
