@@ -103,10 +103,10 @@ class TestSudocCheck:
             text("SELECT issn, linked_issn, link_type::text FROM issn_links")
         ).all() == [("0028-0836", "1476-4687", "continued_by")]
 
-    def test_delete_empty_serials_spares_cited_and_linked_issns_records_and_apc_payments(
+    def test_delete_empty_serials_spares_linked_issns_records_and_apc_payments(
         self, sa_sync_conn, repo
     ):
-        """Une revue vide à ISSN reste quand l'un de ses ISSN est cité par une série ou relié par un lien entre titres."""
+        """Une revue vide à ISSN reste quand l'un de ses ISSN est relié par un lien entre titres. Un ISSN cité par la série d'un enregistrement source rattaché à une autre revue ne la retient pas."""
         empty = _serial(sa_sync_conn, title="Revue test vide")
         uncited = _serial(sa_sync_conn, title="Revue test à ISSN orphelin", issn="2999-0007")
         cited = _serial(sa_sync_conn, title="Revue test à ISSN cité", issn="2999-0015")
@@ -133,8 +133,8 @@ class TestSudocCheck:
         insert_apc_payment(sa_sync_conn, serial_id=with_payment, open_access_fee=True)
         deleted = {j.id: j for j in delete_empty_serials(sa_sync_conn)}
         assert deleted[empty].title == "Revue test vide"
-        assert uncited in deleted
-        assert not deleted.keys() & {cited, linked, with_record, with_payment}
+        assert deleted.keys() >= {uncited, cited}
+        assert not deleted.keys() & {linked, with_record, with_payment}
         assert (
             sa_sync_conn.execute(
                 text("SELECT serial_id FROM serial_issns WHERE issn = '2999-0007'")

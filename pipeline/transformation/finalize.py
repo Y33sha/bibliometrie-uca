@@ -278,9 +278,8 @@ _DELETE_EMPTY_SERIALS = Task(
         "publications.serial_id",
         "apc_payments.serial_id",
         "monographs.serial_id",
-        # ISSN cités par la série d'un enregistrement source, ou reliés à un autre titre.
+        # ISSN reliés à un autre titre.
         "serial_issns",
-        "source_records.biblio",
         "issn_links",
     ),
     # La suppression d'une revue emporte ses espaces de noms DOI et ses décisions de titre. Elle détache ses ISSN.

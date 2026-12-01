@@ -5,12 +5,15 @@ from domain.serials.attachment import (
     KnownIssn,
     KnownSerial,
     NewSerial,
+    SerialAttachment,
     SeriesMention,
     TitledSerial,
     choose_issnl,
     effective_issnl,
+    joined_issnl_serials,
     match_by_title,
     match_in_publication,
+    notice_titles,
     openalex_issnls,
     plan_issnl_serials,
     plan_record_serials,
@@ -81,6 +84,26 @@ def test_plan_revue_a_creer_au_titre_le_plus_frequent_de_ses_series():
     assert plan_issnl_serials(issns, {}, {}, series).serial_of == {
         "1111-1111": NewSerial("issnl:1111-1111", "Revue")
     }
+
+
+def test_plan_revue_a_creer_au_titre_de_la_notice_sudoc_de_son_issn_l():
+    """Cas réel : « Fortschritte der Kieferorthopädie », titre précédent cité par les articles du « Journal of Orofacial Orthopedics »."""
+    issns = {"0015-816X": KnownIssn(None, None, "Fortschritte der Kieferorthopädie")}
+    series = [(("0015-816X", "1434-5293"), "Journal of Orofacial Orthopedics")]
+    assert plan_issnl_serials(issns, {}, {}, series).serial_of == {
+        "0015-816X": NewSerial("issnl:0015-816X", "Fortschritte der Kieferorthopädie")
+    }
+
+
+def test_titre_de_notice_de_l_issn_l_puis_du_plus_petit_de_ses_issn():
+    issns = {
+        "2222-2222": KnownIssn("1111-1111", None, "Titre B"),
+        "3333-3333": KnownIssn("1111-1111", None, "Titre C"),
+        "4444-4444": KnownIssn("5555-5555", None, "Titre D"),
+        "5555-5555": KnownIssn("5555-5555", None, "Titre L"),
+    }
+    issnl_of = {"2222-2222": "1111-1111", "3333-3333": "1111-1111", "4444-4444": "5555-5555"}
+    assert notice_titles(issns, issnl_of) == {"1111-1111": "Titre B", "5555-5555": "Titre L"}
 
 
 def test_plan_issn_l_sans_serie_ni_revue_sans_revue():
@@ -160,6 +183,77 @@ def test_plan_revue_a_creer_d_un_issn_l_rattachee_par_issn_et_par_titre():
         [_mention(100, None, issns=("2222-2222",)), _mention(101, "revue b")], plan, _SERIALS, {}
     )
     assert attachment.serial_of == {100: new, 101: new}
+
+
+def test_plan_issn_l_indiscernibles_departages_par_l_identifiant_openalex():
+    """Cas réel : « Probability and its applications », ancienne et nouvelle collection de même titre, réunies par OpenAlex sous la source de l'ancienne."""
+    serials = {
+        1: KnownSerial(
+            "Probability and its applications", "probability and its applications", None, "S42"
+        ),
+        2: KnownSerial(
+            "Probability and its applications", "probability and its applications", None, None
+        ),
+    }
+    plan = IssnlPlan(
+        {"1431-7028": "1431-7028", "2297-0398": "2297-0398"}, {"1431-7028": 1, "2297-0398": 2}
+    )
+    mention = _mention(
+        100, "Probability and its applications", issns=("1431-7028", "2297-0398"), openalex_id="S42"
+    )
+    attachment = plan_record_serials([mention], plan, serials, {})
+    assert attachment.serial_of == {100: 1}
+    assert attachment.by_way == {"issn": 1}
+
+
+def test_plan_issn_l_indiscernibles_departages_par_les_rattachements_par_issn():
+    """Cas réel : WoS donne l'ISSN papier de LNAI et l'ISSN électronique de LNCS, sous le titre du volume d'actes."""
+    serials = {
+        1: KnownSerial(
+            "Lecture notes in computer science", "lecture notes in computer science", None, None
+        ),
+        2: KnownSerial(
+            "Lecture notes in artificial intelligence",
+            "lecture notes in artificial intelligence",
+            None,
+            None,
+        ),
+    }
+    plan = IssnlPlan(
+        {"0302-9743": "0302-9743", "2945-9133": "2945-9133"}, {"0302-9743": 1, "2945-9133": 2}
+    )
+    mentions = [
+        _mention(100, "Lecture notes in computer science", issns=("0302-9743",)),
+        _mention(101, "FORMAL CONCEPT ANALYSIS, ICFCA 2023", issns=("2945-9133", "0302-9743")),
+    ]
+    assert plan_record_serials(mentions, plan, serials, {}).serial_of == {100: 1, 101: 1}
+
+
+def test_plan_issn_l_indiscernibles_a_egalite_revue_existante_puis_ordre_des_issn_l():
+    """Cas réel : les ISSN papier et électronique de « World geomorphological landscapes », pas encore reliés par leur ISSN-L, mènent chacun à une revue."""
+    title = "World geomorphological landscapes"
+    serials = {
+        1: KnownSerial(title, title.lower(), None, None),
+        2: KnownSerial(title, title.lower(), None, None),
+    }
+    both = IssnlPlan(
+        {"2213-2090": "2213-2090", "2213-2104": "2213-2104"}, {"2213-2090": 1, "2213-2104": 2}
+    )
+    with_new = IssnlPlan(
+        {"2213-2090": "2213-2090", "2213-2104": "2213-2104"},
+        {"2213-2090": NewSerial("issnl:2213-2090", title), "2213-2104": 2},
+    )
+    mention = _mention(100, title, issns=("2213-2090", "2213-2104"))
+    assert plan_record_serials([mention], both, serials, {}).serial_of == {100: 1}
+    assert plan_record_serials([mention], with_new, serials, {}).serial_of == {100: 2}
+
+
+def test_revue_a_creer_d_un_issn_l_gardee_si_un_enregistrement_source_la_rejoint():
+    joined = NewSerial("issnl:1111-1111", "Revue A")
+    unjoined = NewSerial("issnl:2222-2222", "Revue B")
+    plan = IssnlPlan({}, {"1111-1111": joined, "2222-2222": unjoined, "3333-3333": 7})
+    attachment = SerialAttachment(serial_of={100: joined, 101: 7})
+    assert joined_issnl_serials(plan, attachment) == {"1111-1111": joined, "3333-3333": 7}
 
 
 def test_un_seul_issn_l_l_emporte_d_office():
