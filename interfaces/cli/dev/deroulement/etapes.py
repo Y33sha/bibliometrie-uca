@@ -272,7 +272,7 @@ NODES: list[Node] = [
         "num": None,
         "title": "Finalisation",
         "role": "Purge les publications et les référentiels vides, puis recalcule les données dérivées et les compteurs.",
-        "doc": "03-affiliations.md",
+        "doc": "04-publications.md",
         "technical": True,
         "steps": [
             step(
