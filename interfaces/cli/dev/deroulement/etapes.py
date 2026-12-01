@@ -1,6 +1,6 @@
 """Blocs du déroulement du pipeline, leurs étapes, leurs affluents et sorties, et les tâches du code rangées dans chacun.
 
-Un bloc du circuit principal se découpe en étapes. Un affluent alimente une étape ; une sortie dérive d'une étape. Un affluent se découpe aussi en étapes, et une étape en sous-étapes. Chaque groupe de tâches a un libellé facultatif, nom de phase ou d'étape du code. Le texte d'un bloc, d'une étape ou d'un affluent dit ce que fait le pipeline. Le lien `doc` d'un bloc désigne un chapitre de `docs/pipeline`, avec une ancre facultative.
+Un bloc du circuit principal se découpe en étapes. Un affluent alimente une étape ; une sortie dérive d'une étape. Un affluent se découpe aussi en étapes, et une étape en sous-étapes. Chaque groupe de tâches a un libellé facultatif, nom de phase ou d'étape du code. Le texte d'un bloc, d'une étape ou d'un affluent dit ce que fait le pipeline. Le lien `doc` facultatif d'un bloc désigne un chapitre de `docs/pipeline`, avec une ancre facultative.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ class Node(TypedDict):
     num: str | None
     title: str
     role: str
-    doc: str
+    doc: NotRequired[str]
     steps: list[Step]
     technical: NotRequired[bool]
 
@@ -272,7 +272,6 @@ NODES: list[Node] = [
         "num": None,
         "title": "Finalisation",
         "role": "Purge les publications et les référentiels vides, puis recalcule les données dérivées et les compteurs.",
-        "doc": "04-publications.md",
         "technical": True,
         "steps": [
             step(
@@ -538,8 +537,8 @@ def placed_tasks() -> list[str]:
 
 
 def doc_links() -> dict[str, str]:
-    """Renvoie le lien `doc` de chaque bloc, par identifiant."""
-    return {n["id"]: n["doc"] for n in NODES}
+    """Renvoie le lien `doc` de chaque bloc qui en a un, par identifiant."""
+    return {n["id"]: n["doc"] for n in NODES if "doc" in n}
 
 
 def placement_problems() -> list[str]:
