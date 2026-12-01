@@ -59,11 +59,10 @@ repos:
         pass_filenames: false
         files: ^(pyproject\.toml|uv\.lock)$
 
-      # schema.ts suit le contrat OpenAPI de l'API, qui dépend de tout le code Python. Correction : `npm run types:gen` dans interfaces/frontend.
+      # schema.ts suit le contrat OpenAPI de l'API, qui dépend de tout le code Python.
       - id: openapi-types
         name: openapi-typescript (concordance des types et du contrat)
-        entry: |-
-          bash -c 'json=$(mktemp) && ts=$(mktemp) && uv run python -m interfaces.cli.dev.dump_openapi "$json" && ( cd interfaces/frontend && npx openapi-typescript "$json" -o "$ts" >/dev/null ) && if diff -q interfaces/frontend/src/lib/api/schema.ts "$ts" >/dev/null; then rm -f "$json" "$ts"; else rm -f "$json" "$ts"; echo schema.ts a dérivé de OpenAPI, régénérer via npm run types:gen puis commiter; exit 1; fi'
+        entry: ./scripts/ci/frontend-contrat-openapi.sh
         language: system
         pass_filenames: false
         files: (\.py|^interfaces/frontend/src/lib/api/schema\.ts)$
