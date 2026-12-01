@@ -31,10 +31,13 @@ def perimetre(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[int]]:
 
 
 def _phase() -> Phase:
-    """Renvoie la phase `affiliations`, l'origine des adresses et la détection des adresses concaténées remplacées par des transactions vides."""
+    """Renvoie la phase `affiliations`, les tâches propres aux adresses et aux enregistrements sources remplacées par des transactions vides."""
     remplacees = {
         "classify_addresses": in_transaction(lambda _conn, _logger: PhaseMetrics()),
         "detect_concatenated_addresses": in_transaction(lambda _conn, _logger: PhaseMetrics()),
+        "mark_addresses_given_to_all_authors": in_transaction(
+            lambda _conn, _logger: PhaseMetrics()
+        ),
     }
     affiliations = next(p for p in PHASES if p.name == "affiliations")
     return with_runs(affiliations, remplacees)
@@ -78,8 +81,8 @@ def test_assemble_les_metriques_de_la_resolution_et_du_perimetre(contexte):
 def test_chaque_sous_etape_dans_sa_transaction(open_tx, contexte):
     _run(contexte)
 
-    # Cinq tâches, plus la vérification du périmètre d'extraction.
-    assert open_tx.transactions == 6
+    # Six tâches, plus la vérification du périmètre d'extraction.
+    assert open_tx.transactions == 7
 
 
 def test_les_deux_taches_lisent_le_perimetre_des_personnes(contexte):

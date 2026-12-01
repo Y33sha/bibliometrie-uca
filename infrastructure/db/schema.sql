@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict wpzggXffseDz4NjDgWfYVu7BbUBw7nkbFmSGpQFcLmI3kXTME8QZHEzi8KmzLlb
+\restrict Mheb4ThfZtzG7Q0Ptmir4BoHZw9nnrwNXznAx7IpKhPr0p5gxwLUZPxjBUxwKcH
 
 -- Dumped from database version 18.7 (Ubuntu 18.7-1.pgdg22.04+5)
 -- Dumped by pg_dump version 19.0 (Ubuntu 19.0-2.pgdg22.04+1)
@@ -1672,6 +1672,7 @@ CREATE TABLE sources.source_records (
     publication_date date,
     publication_date_precision public.date_precision,
     publication_year smallint GENERATED ALWAYS AS ((EXTRACT(year FROM publication_date))::smallint) STORED,
+    addresses_given_to_all_authors boolean DEFAULT false NOT NULL,
     CONSTRAINT source_records_corrections_is_object CHECK ((jsonb_typeof(corrections) = 'object'::text)),
     CONSTRAINT source_records_impact_is_object CHECK (((impact IS NULL) OR (jsonb_typeof(impact) = 'object'::text)))
 );
@@ -1759,6 +1760,13 @@ COMMENT ON COLUMN sources.source_records.publication_date_precision IS 'Précisi
 --
 
 COMMENT ON COLUMN sources.source_records.publication_year IS 'Année de publication_date.';
+
+
+--
+-- Name: COLUMN source_records.addresses_given_to_all_authors; Type: COMMENT; Schema: sources; Owner: -
+--
+
+COMMENT ON COLUMN sources.source_records.addresses_given_to_all_authors IS 'Vrai si l''enregistrement source donne chacune de ses adresses brutes à tous ses auteurs, sans attribution. La phase affiliations le pose.';
 
 
 --
@@ -7075,5 +7083,5 @@ ALTER TABLE ONLY structures.structure_relations
 -- PostgreSQL database dump complete
 --
 
-\unrestrict wpzggXffseDz4NjDgWfYVu7BbUBw7nkbFmSGpQFcLmI3kXTME8QZHEzi8KmzLlb
+\unrestrict Mheb4ThfZtzG7Q0Ptmir4BoHZw9nnrwNXznAx7IpKhPr0p5gxwLUZPxjBUxwKcH
 

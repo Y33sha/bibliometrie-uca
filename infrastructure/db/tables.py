@@ -1741,6 +1741,16 @@ source_records = Table(
         server_default=text("true"),
         comment="Faux pour un enregistrement source écarté de la réconciliation.",
     ),
+    Column(
+        "addresses_given_to_all_authors",
+        Boolean,
+        nullable=False,
+        server_default=text("false"),
+        comment=(
+            "Vrai si l'enregistrement source donne chacune de ses adresses brutes à tous ses "
+            "auteurs, sans attribution. La phase affiliations le pose."
+        ),
+    ),
     UniqueConstraint("source", "source_id", name="source_records_source_source_id_key"),
     CheckConstraint(
         "impact IS NULL OR jsonb_typeof(impact) = 'object'",
