@@ -11,3 +11,7 @@ Réglages du pipeline : années interrogées, délais de réinterrogation des so
 Historique des runs du pipeline.
 
 ![Historique des runs](../../img/screenshots/admin_pipeline.png)
+
+## Modifications pendant un run
+
+Pendant un run, une modification qui touche les données de la tâche en cours est refusée, avec le nom de la phase. Elle redevient possible à la fin de la phase. Le moissonnage laisse passer toutes les modifications.
