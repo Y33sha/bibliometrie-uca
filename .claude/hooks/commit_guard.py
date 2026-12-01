@@ -39,7 +39,7 @@ BYPASS_RE = re.compile(r"--no-verify|--no-gpg-sign|HUSKY=0|SKIP=|PRE_COMMIT_ALLO
 
 PROMISCUOUS_RE = re.compile(
     r"\bgit\s+(?:-C\s+\S+\s+)*add\s+(?:-A\b|--all\b|-u\b|--update\b|\.(?=\s|$)|\*(?=\s|$))"
-    r"|\bgit\s+commit\b(?=[^\n]*\s-(?:a\b|[a-zA-Z]*a[a-zA-Z]*\b))"
+    r"|\bgit\s+commit(?![\w-])(?=[^\n]*\s-(?:a\b|[a-zA-Z]*a[a-zA-Z]*\b))"
     r"|\bgit\s+stash\b(?!\s+list\b)"
     r"|\bgit\s+checkout\s+--\s+\.(?=\s|$)"
     r"|\bgit\s+reset\s+--hard\b"
@@ -50,7 +50,8 @@ PROMISCUOUS_RE = re.compile(
 
 GIT_PREFIX = r"\bgit\s+(?:-C\s+\S+\s+)*"
 STAGING_RE = re.compile(GIT_PREFIX + r"(?:(?:add|rm|mv)\b|apply\b[^\n]*?--(?:cached|index)\b)")
-COMMIT_RE = re.compile(GIT_PREFIX + r"commit\b")
+# `(?![\w-])` : `git commit-tree` part d'un arbre, sans lire l'index.
+COMMIT_RE = re.compile(GIT_PREFIX + r"commit(?![\w-])")
 # Le message d'un commit peut tenir sur plusieurs lignes : les chemins se cherchent dans tout le reste de la commande.
 PATHS_RE = re.compile(r"\s--\s+\S")
 

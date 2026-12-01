@@ -1,6 +1,6 @@
-"""Import du dump CSV du DOAJ, et typage en revue des entrées présentes dans le DOAJ.
+"""Import du dump CSV du DOAJ.
 
-Chaque ligne du dump est rattachée à sa revue par ISSN. La revue reçoit la ligne nettoyée (`doaj_payload`) et la date de l'import. La présence d'une revue dans le DOAJ est son appartenance à la liste `doaj`, donnée par OpenAlex (`check_serials_in_openalex`).
+Chaque ligne du dump est rattachée à sa revue par ISSN. La revue reçoit la ligne nettoyée (`doaj_payload`) et la date de l'import.
 
 La commande `import_doaj_csv` lit un fichier local. Le pipeline télécharge le dump quand le dernier import dépasse le délai de rafraîchissement (`run_enrich_serials_from_doaj`).
 """
@@ -17,8 +17,6 @@ from sqlalchemy import Connection, func, select, update
 from domain.dates import date_to_french
 from domain.documents.identifiers import ISSN
 from domain.normalize import optional_plain_text
-from domain.serials.serial import SerialType
-from domain.serials.serial_lists import DOAJ
 from domain.types import JsonValue
 from infrastructure.db.scalars import scalar_datetime_or_none
 from infrastructure.db.tables import serial_issns, serials
@@ -30,7 +28,6 @@ from pipeline.runtime.observability.signals import (
     signal_dump_unrecognized,
     signal_source_unavailable,
 )
-from pipeline.transformation.publishing.serials.store import TYPE_NOT_MANUAL, in_list
 
 LABEL = "Import du DOAJ"
 """Libellé de la tâche dans le journal de la phase."""
@@ -90,15 +87,6 @@ def update_serial_doaj(
         .where(serials.c.id == serial_id)
         .values(doaj_payload=payload, doaj_imported_at=imported_at)
     )
-
-
-def type_doaj_serials_as_journals(conn: Connection) -> int:
-    """Type en revue les entrées de type inconnu présentes dans le DOAJ, qui répertorie seulement des revues. Un type saisi à la main reste en l'état. Renvoie le nombre d'entrées typées."""
-    return conn.execute(
-        update(serials)
-        .where(in_list(DOAJ), serials.c.serial_type == SerialType.UNKNOWN, TYPE_NOT_MANUAL)
-        .values(serial_type=SerialType.JOURNAL)
-    ).rowcount
 
 
 def doaj_last_import_at(conn: Connection) -> datetime | None:
@@ -183,25 +171,10 @@ def run_enrich_serials_from_doaj(
     refresh_after_days: int,
     download_dump: DownloadDump,
 ) -> PhaseMetrics:
-    """Télécharge et importe le dump DOAJ quand le dernier import date de plus de `refresh_after_days` jours. Type ensuite en revue les entrées présentes dans le DOAJ (`type_doaj_serials_as_journals`).
+    """Télécharge et importe le dump DOAJ quand le dernier import date de plus de `refresh_after_days` jours.
 
     Un dump inaccessible laisse le référentiel inchangé et signale la source indisponible : la phase continue, l'import est repris au run suivant.
     """
-    metrics = _import_doaj(
-        conn, logger, refresh_after_days=refresh_after_days, download_dump=download_dump
-    )
-    type_doaj_serials_as_journals(conn)
-    return metrics
-
-
-def _import_doaj(
-    conn: Connection,
-    logger: logging.Logger,
-    *,
-    refresh_after_days: int,
-    download_dump: DownloadDump,
-) -> PhaseMetrics:
-    """Importe le dump DOAJ pour `run_enrich_serials_from_doaj`."""
     last = doaj_last_import_at(conn)
     refresh_delay = timedelta(days=refresh_after_days)
     if last is not None and last > datetime.now(UTC) - refresh_delay:

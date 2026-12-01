@@ -1,0 +1,48 @@
+# Intégration continue sur le GitLab de la DSI, qui reçoit master par miroir du repository GitHub.
+#
+# Les jobs lancent les scripts de `scripts/ci/`, comme `.github/workflows/ci.yml`. Seule la construction de l'image de production manque : les runners de l'instance refusent docker-in-docker et buildah.
+#
+# Le passage quotidien se règle dans l'interface de GitLab (Build > Pipeline schedules).
+
+default:
+  # Image neutre : chaque job installe uv, Python et Node aux versions du Dockerfile. La variante complète contient `libatomic`, requise par Node.
+  image: buildpack-deps:trixie
+  before_script:
+    - export PATH="$OUTILS_CI/bin:$PATH"
+
+variables:
+  OUTILS_CI: /tmp/outils-ci
+  UV_PYTHON_INSTALL_DIR: ${OUTILS_CI}/python
+  UV_CACHE_DIR: ${OUTILS_CI}/cache/uv
+  npm_config_cache: ${OUTILS_CI}/cache/npm
+  LANG: C.UTF-8
+
+test:
+  services:
+    # Image de `docker-compose.yml`, suivie par Dependabot.
+    - postgres:18@sha256:edb0c08dc33befd0262ab3b5cf1c4f3f8cfd8b09e88c05b45adee29d6761ddb6
+  variables:
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: postgres
+    POSTGRES_DB: postgres
+  script:
+    - scripts/ci/installer-les-outils.sh uv python
+    - scripts/ci/backend.sh
+
+versions:
+  script:
+    - scripts/ci/installer-les-outils.sh node
+    - scripts/verifier-les-versions.sh
+
+build-frontend:
+  script:
+    - scripts/ci/installer-les-outils.sh node uv python
+    - scripts/ci/frontend.sh
+
+configuration-et-secrets:
+  # Version de trivy installée par `trivy-action` dans l'intégration continue de GitHub.
+  image:
+    name: aquasec/trivy:0.70.0
+    entrypoint: [""]
+  script:
+    - trivy fs --config .trivy-fs.yaml .

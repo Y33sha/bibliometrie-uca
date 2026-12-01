@@ -4,8 +4,8 @@
 
 `attach_serials` applique les règles de `domain.serials.attachment` :
 
-- chaque ISSN reçoit la revue de son ISSN-L : celui de la table de l'ISSN International Centre (`import_issnl_table`), à défaut celui de l'ISSN qui l'annule d'après le Sudoc, à défaut celui d'OpenAlex, à défaut l'ISSN lui-même. Cette revue est celle de la ligne de l'ISSN-L, à défaut la plus fréquente parmi les ISSN de cet ISSN-L, à défaut une revue créée. Une revue va à un seul ISSN-L ;
-- chaque enregistrement source rejoint la revue de l'ISSN-L de ses ISSN, à défaut la revue de son identifiant OpenAlex, à défaut la revue de son titre : décision de l'administration (`serial_title_decisions`), seule revue à ISSN de même titre, revue à ISSN de titre compatible d'un autre enregistrement source de sa publication au run précédent, ou revue sans ISSN de même titre, créée au besoin. L'éditeur départage plusieurs revues à ISSN de même titre ;
+- chaque ISSN reçoit la revue de son ISSN-L : celui de la table de l'ISSN International Centre (`import_issnl_table`), à défaut celui de l'ISSN qui l'annule d'après le Sudoc, à défaut celui d'OpenAlex, à défaut l'ISSN lui-même. Cette revue est celle de la ligne de l'ISSN-L, à défaut la plus fréquente parmi les ISSN de cet ISSN-L, à défaut une revue créée si un enregistrement source la rejoint. Une revue va à un seul ISSN-L ;
+- chaque enregistrement source rejoint la revue de l'ISSN-L de ses ISSN. Parmi plusieurs ISSN-L, le titre départage leurs revues, à défaut l'identifiant OpenAlex, à défaut le nombre d'enregistrements sources rattachés par ISSN. Sans ISSN-L, l'enregistrement source rejoint la revue de son identifiant OpenAlex, à défaut la revue de son titre : décision de l'administration (`serial_title_decisions`), seule revue à ISSN de même titre, revue à ISSN de titre compatible d'un autre enregistrement source de sa publication au run précédent, ou revue sans ISSN de même titre, créée au besoin. L'éditeur départage plusieurs revues à ISSN de même titre ;
 - le titre d'une revue est celui de la notice Sudoc de son ISSN-L, à défaut celui d'un autre de ses ISSN, à défaut le plus fréquent parmi ses enregistrements sources. Un titre saisi à la main reste inchangé.
 
 Un enregistrement source qui change de revue est marqué pour la réconciliation. Pour un enregistrement source dont la revue est corrigée par la correction des métadonnées, la revue calculée devient la valeur d'avant correction (`corrections.serial_id.raw`). Une revue vidée de ses enregistrements sources, sans ISSN ni monographie, est absorbée par la revue qui en reçoit le plus, avec une redirection.
@@ -30,6 +30,8 @@ from domain.serials.attachment import (
     SerialAttachment,
     SerialRef,
     SeriesMention,
+    joined_issnl_serials,
+    notice_titles,
     openalex_issnls,
     plan_issnl_serials,
     plan_record_serials,
@@ -60,7 +62,7 @@ _SERIES = text(f"""
     WHERE biblio ? 'journal' OR serial_id IS NOT NULL
 """)
 
-_ISSN_ROWS = text("SELECT issn, issnl, serial_id, status FROM serial_issns")
+_ISSN_ROWS = text("SELECT issn, issnl, serial_id, sudoc_title FROM serial_issns")
 
 _REPLACEMENTS = text("SELECT issn, linked_issn FROM issn_links WHERE link_type = 'replaced_by'")
 
@@ -100,8 +102,6 @@ _UNUSED_SERIALS = text("""
       AND NOT EXISTS (SELECT 1 FROM serial_issns i WHERE i.serial_id = s.id)
       AND NOT EXISTS (SELECT 1 FROM monographs m WHERE m.serial_id = s.id)
 """)
-
-_NOTICE_TITLES = text("SELECT issn, sudoc_title FROM serial_issns WHERE sudoc_title IS NOT NULL")
 
 _WRITE_TITLES = text(f"""
     UPDATE serials s SET title = t.title, title_normalized = t.key
@@ -265,21 +265,11 @@ def _absorb(conn: Connection, received: dict[int, Counter[int]]) -> int:
     return len(unused)
 
 
-def _notice_titles(conn: Connection, issnl_of: dict[str, str]) -> dict[str, str]:
-    """Renvoie le titre de notice Sudoc de chaque ISSN-L : celui de l'ISSN-L lui-même, à défaut celui du plus petit de ses ISSN."""
-    by_issn = dict(conn.execute(_NOTICE_TITLES).all())
-    titles: dict[str, str] = {}
-    for issn in sorted(by_issn):
-        issnl = issnl_of.get(issn, issn)
-        if issn == issnl or issnl not in titles:
-            titles[issnl] = by_issn[issn]
-    return titles
-
-
 def _refresh_titles(
     conn: Connection,
     mentions: list[_Mention],
     attachment: _Attachment,
+    issns: Mapping[str, KnownIssn],
     issnl_of: dict[str, str],
     serial_of_issnl: dict[str, int],
 ) -> None:
@@ -290,10 +280,10 @@ def _refresh_titles(
         serial_id = attachment.serial_of[m.id]
         if serial_id is not None and m.series is not None and m.series.title:
             titles.setdefault(serial_id, Counter())[m.series.title] += 1
-    notice_titles = _notice_titles(conn, issnl_of)
+    notices = notice_titles(issns, issnl_of)
     serial_titles = []
     for serial_id in sorted(set(titles) | set(issnl_of_serial)):
-        title = notice_titles.get(issnl_of_serial.get(serial_id, ""))
+        title = notices.get(issnl_of_serial.get(serial_id, ""))
         if title is None and serial_id in titles:
             title = most_frequent(titles[serial_id])
         if title:
@@ -308,7 +298,9 @@ def run_attach_serials(conn: Connection, logger: logging.Logger) -> PhaseMetrics
     Le plan se calcule d'abord sur les faits en base. Les revues à créer du plan sont créées ensuite, puis les liens écrits.
     """
     mentions = _load_mentions(conn)
-    issns = {r.issn: KnownIssn(r.issnl, r.serial_id) for r in conn.execute(_ISSN_ROWS)}
+    issns = {
+        r.issn: KnownIssn(r.issnl, r.serial_id, r.sudoc_title) for r in conn.execute(_ISSN_ROWS)
+    }
     issnl_plan, record_plan = _plan(conn, mentions, issns)
 
     store = SerialStore(conn)
@@ -322,7 +314,10 @@ def run_attach_serials(conn: Connection, logger: logging.Logger) -> PhaseMetrics
         return created[serial]
 
     issnl_of = issnl_plan.issnl_of
-    serial_of_issnl = {issnl: resolve(serial) for issnl, serial in issnl_plan.serial_of.items()}
+    serial_of_issnl = {
+        issnl: resolve(serial)
+        for issnl, serial in joined_issnl_serials(issnl_plan, record_plan).items()
+    }
     _write_issn_serials(conn, issns, issnl_of, serial_of_issnl)
     attachment = _Attachment(by_way=record_plan.by_way)
     for m in mentions:
@@ -330,7 +325,7 @@ def run_attach_serials(conn: Connection, logger: logging.Logger) -> PhaseMetrics
         attachment.serial_of[m.id] = resolve(serial) if serial is not None else None
     changed, received = _write_attachment(conn, mentions, attachment)
     absorbed = _absorb(conn, received)
-    _refresh_titles(conn, mentions, attachment, issnl_of, serial_of_issnl)
+    _refresh_titles(conn, mentions, attachment, issns, issnl_of, serial_of_issnl)
     metrics = PhaseMetrics()
     metrics.add(
         seen=len(mentions),

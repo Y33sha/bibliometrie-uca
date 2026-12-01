@@ -1,4 +1,4 @@
-"""Métadonnées des revues dans OpenAlex (`check_serials_in_openalex`) : identifiant OpenAlex, type et listes de chaque revue."""
+"""Métadonnées des revues dans OpenAlex (`check_serials_in_openalex`) : identifiant OpenAlex, type OpenAlex et listes de chaque revue."""
 
 import logging
 from collections.abc import Sequence
@@ -69,7 +69,7 @@ def _serial(conn, title: str, *issns: str, publications: int = 0, **columns) -> 
 def _state(conn, serial_id: int):
     return conn.execute(
         text("""
-            SELECT openalex_id, serial_type::text AS serial_type,
+            SELECT openalex_id, openalex_type,
                    openalex_checked_at IS NOT NULL AS searched,
                    ARRAY(SELECT list_code FROM serial_list_entries
                          WHERE serial_id = :id ORDER BY list_code) AS lists
@@ -94,8 +94,21 @@ def test_la_revue_recoit_sa_source_son_type_et_ses_listes_retenues(conn):
     nature = _serial(conn, "Nature", "0028-0836")
     _run(conn, _OpenAlex(_NATURE))
     state = _state(conn, nature)
-    assert (state.openalex_id, state.serial_type, state.searched) == ("S137773608", "journal", True)
+    assert (state.openalex_id, state.openalex_type, state.searched) == (
+        "S137773608",
+        "journal",
+        True,
+    )
     assert state.lists == ["cwts-core", "doyens"]
+
+
+def test_le_type_openalex_d_une_revue_absente_s_efface(conn):
+    serial_id = _serial(conn, "Revue absente d'OpenAlex", "1234-5679")
+    conn.execute(
+        text("UPDATE serials SET openalex_type = 'journal' WHERE id = :id"), {"id": serial_id}
+    )
+    _run(conn, _OpenAlex(_NATURE))
+    assert _state(conn, serial_id).openalex_type is None
 
 
 def test_la_revue_recoit_son_passage_a_l_open_access_integral(conn):
@@ -184,16 +197,6 @@ def test_la_recherche_reecrit_les_appartenances(conn):
     assert _state(conn, serial_id).lists == ["cwts-core", "doyens"]
 
 
-def test_le_type_saisi_a_la_main_reste(conn):
-    serial_id = _serial(conn, "Nature", "0028-0836", serial_type="media")
-    conn.execute(
-        text("UPDATE serials SET manual_fields = ARRAY['serial_type'] WHERE id = :id"),
-        {"id": serial_id},
-    )
-    _run(conn, _OpenAlex(_NATURE))
-    assert _state(conn, serial_id).serial_type == "media"
-
-
 def test_la_revue_sans_issn_prend_la_source_de_ses_enregistrements_openalex_sans_issn(conn):
     serial_id = _serial(conn, "ESAFORM 2021")
     for source_id, journal in (
@@ -218,7 +221,7 @@ def test_la_revue_sans_issn_prend_la_source_de_ses_enregistrements_openalex_sans
     openalex = _OpenAlex(conference)
     _run(conn, openalex)
     state = _state(conn, serial_id)
-    assert (state.openalex_id, state.serial_type) == ("S5", "proceedings")
+    assert (state.openalex_id, state.openalex_type) == ("S5", "conference")
     assert openalex.calls == [("openalex", ("S5",))]
 
 

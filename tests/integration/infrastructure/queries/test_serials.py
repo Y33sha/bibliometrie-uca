@@ -31,10 +31,6 @@ from pipeline.transformation.publishing.serials.learn_serial_doi_namespaces impo
     store_doi_namespaces,
 )
 from pipeline.transformation.publishing.serials.store import SerialStore
-from pipeline.transformation.publishing.serials.type_proceedings_serials import (
-    find_record_types_of_unknown_serials,
-    find_titles_of_non_proceedings_serials,
-)
 from tests.integration.helpers.publications import insert_apc_payment
 from tests.integration.helpers.serials import (
     insert_serial_issn,
@@ -107,10 +103,10 @@ class TestSudocCheck:
             text("SELECT issn, linked_issn, link_type::text FROM issn_links")
         ).all() == [("0028-0836", "1476-4687", "continued_by")]
 
-    def test_delete_empty_serials_spares_cited_and_linked_issns_records_and_apc_payments(
+    def test_delete_empty_serials_spares_linked_issns_records_and_apc_payments(
         self, sa_sync_conn, repo
     ):
-        """Une revue vide à ISSN reste quand l'un de ses ISSN est cité par une série ou relié par un lien entre titres."""
+        """Une revue vide à ISSN reste quand l'un de ses ISSN est relié par un lien entre titres. Un ISSN cité par la série d'un enregistrement source rattaché à une autre revue ne la retient pas."""
         empty = _serial(sa_sync_conn, title="Revue test vide")
         uncited = _serial(sa_sync_conn, title="Revue test à ISSN orphelin", issn="2999-0007")
         cited = _serial(sa_sync_conn, title="Revue test à ISSN cité", issn="2999-0015")
@@ -137,8 +133,8 @@ class TestSudocCheck:
         insert_apc_payment(sa_sync_conn, serial_id=with_payment, open_access_fee=True)
         deleted = {j.id: j for j in delete_empty_serials(sa_sync_conn)}
         assert deleted[empty].title == "Revue test vide"
-        assert uncited in deleted
-        assert not deleted.keys() & {cited, linked, with_record, with_payment}
+        assert deleted.keys() >= {uncited, cited}
+        assert not deleted.keys() & {linked, with_record, with_payment}
         assert (
             sa_sync_conn.execute(
                 text("SELECT serial_id FROM serial_issns WHERE issn = '2999-0007'")
@@ -154,62 +150,6 @@ class TestSudocCheck:
             None,
             ("2999-0008",),
         )
-
-
-class TestTitlesOfNonProceedingsSerials:
-    def test_recueils_exclus_et_issn_signale(self, sa_sync_conn, repo):
-        with_issnl = _serial(sa_sync_conn, title="NuFACT 2022", issnl="1234-5679")
-        proceedings = _serial(sa_sync_conn, title="ESAFORM 2021")
-        sa_sync_conn.execute(
-            text("UPDATE serials SET serial_type = 'proceedings' WHERE id = :id"),
-            {"id": proceedings},
-        )
-
-        rows = {r.id: r for r in find_titles_of_non_proceedings_serials(sa_sync_conn)}
-
-        assert rows[with_issnl].has_issn is True
-        assert proceedings not in rows
-
-
-class TestRecordTypesOfUnknownSerials:
-    def test_type_brut_avant_correction(self, sa_sync_conn, repo):
-        """Un enregistrement source retypé par la correction est compté avec son type de source."""
-        jid = _serial(sa_sync_conn)
-        insert_source_record(
-            sa_sync_conn,
-            source="crossref",
-            source_id="10.1/a",
-            title="A",
-            doc_type="conference_paper",
-            raw_doc_type="book-chapter",
-            serial_id=jid,
-            corrections={"doc_type": {"raw": "book_chapter", "corrected_by": "X"}},
-        )
-        insert_source_record(
-            sa_sync_conn,
-            source_id="hal-1",
-            title="B",
-            doc_type="conference_paper",
-            raw_doc_type="COMM",
-            serial_id=jid,
-        )
-
-        rows = [r for r in find_record_types_of_unknown_serials(sa_sync_conn) if r.serial_id == jid]
-
-        assert rows[0].records == (("crossref", "book-chapter"), ("hal", "COMM"))
-
-    def test_revues_typees_et_vides_exclues(self, sa_sync_conn, repo):
-        typed = _serial(sa_sync_conn)
-        empty = _serial(sa_sync_conn)
-        _article(sa_sync_conn, source_id=f"sp-{typed}-10.1/b", doi="10.1/b", serial_id=typed)
-        sa_sync_conn.execute(
-            text("UPDATE serials SET serial_type = 'journal' WHERE id = :id"), {"id": typed}
-        )
-
-        ids = {r.serial_id for r in find_record_types_of_unknown_serials(sa_sync_conn)}
-
-        assert typed not in ids
-        assert empty not in ids
 
 
 class TestDoiNamespaces:

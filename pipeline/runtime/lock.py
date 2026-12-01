@@ -42,9 +42,17 @@ class PipelineAlreadyRunningError(RuntimeError):
     """Levée quand une autre exécution du pipeline détient le verrou."""
 
 
+_APPLICATION_NAME_BYTES = 63
+"""Longueur maximale d'`application_name` : PostgreSQL tronque au-delà."""
+
+
 def _identity() -> str:
-    """Renvoie le nom de machine et l'identifiant de processus, pour `application_name`."""
-    return f"run_pipeline@{socket.gethostname()} (processus {os.getpid()})"
+    """Renvoie `run_pipeline[<pid>]@<machine>` pour `application_name`, tronqué à la longueur acceptée par PostgreSQL.
+
+    L'identifiant de processus précède le nom de machine : un nom de machine long est tronqué, l'identifiant reste.
+    """
+    identity = f"run_pipeline[{os.getpid()}]@{socket.gethostname()}"
+    return identity.encode()[:_APPLICATION_NAME_BYTES].decode(errors="ignore")
 
 
 def _holder(conn: Connection) -> str:

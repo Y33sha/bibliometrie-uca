@@ -1,6 +1,6 @@
 """Règles de rattachement d'un enregistrement source à sa revue, d'après la série qu'il décrit (`biblio.journal`).
 
-Une revue correspond à un ISSN-L. L'ISSN-L d'un ISSN est celui de la table de l'ISSN International Centre, à défaut celui de l'ISSN qui l'annule d'après le Sudoc, à défaut celui qu'OpenAlex donne avec cet ISSN, à défaut l'ISSN lui-même (`effective_issnl`). Un enregistrement source rejoint la revue de l'ISSN-L de ses ISSN. Ses ISSN mènent parfois à plusieurs ISSN-L : le titre départage alors les revues. À défaut, il rejoint la revue de son identifiant OpenAlex, puis la revue désignée par son titre. Sans revue à ISSN de même titre, une série désignée par son titre rejoint la revue à ISSN de titre compatible d'un autre enregistrement source de la même publication.
+Une revue correspond à un ISSN-L. L'ISSN-L d'un ISSN est celui de la table de l'ISSN International Centre, à défaut celui de l'ISSN qui l'annule d'après le Sudoc, à défaut celui qu'OpenAlex donne avec cet ISSN, à défaut l'ISSN lui-même (`effective_issnl`). Un enregistrement source rejoint la revue de l'ISSN-L de ses ISSN. Ses ISSN mènent parfois à plusieurs ISSN-L : le titre départage alors les revues, à défaut l'identifiant OpenAlex, à défaut le nombre d'enregistrements sources rattachés par ISSN. Sans ISSN-L, il rejoint la revue de son identifiant OpenAlex, puis la revue désignée par son titre. Une revue à créer pour un ISSN-L est créée seulement si un enregistrement source la rejoint. Sans revue à ISSN de même titre, une série désignée par son titre rejoint la revue à ISSN de titre compatible d'un autre enregistrement source de la même publication.
 """
 
 from collections import Counter
@@ -26,10 +26,11 @@ type SerialRef = int | NewSerial
 
 
 class KnownIssn(NamedTuple):
-    """ISSN connu, avec l'ISSN-L de la table de l'ISSN International Centre et sa revue."""
+    """ISSN connu, avec l'ISSN-L de la table de l'ISSN International Centre, sa revue et le titre de sa notice Sudoc."""
 
     issnl: str | None
     serial_id: int | None
+    sudoc_title: str | None = None
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,18 @@ def openalex_issnls(series: Iterable[tuple[str, Sequence[str]]]) -> dict[str, st
     return {issn: most_frequent(counter) for issn, counter in votes.items()}
 
 
+def notice_titles(issns: Mapping[str, KnownIssn], issnl_of: Mapping[str, str]) -> dict[str, str]:
+    """Renvoie le titre de notice Sudoc de chaque ISSN-L : celui de l'ISSN-L lui-même, à défaut celui du plus petit de ses ISSN."""
+    titles: dict[str, str] = {}
+    for issn in sorted(issns):
+        if (title := issns[issn].sudoc_title) is None:
+            continue
+        issnl = issnl_of.get(issn, issn)
+        if issn == issnl or issnl not in titles:
+            titles[issnl] = title
+    return titles
+
+
 def plan_issnl_serials(
     issns: Mapping[str, KnownIssn],
     replaced_by: Mapping[str, str],
@@ -101,7 +114,7 @@ def plan_issnl_serials(
 ) -> IssnlPlan:
     """Renvoie l'ISSN-L de chaque ISSN connu (`effective_issnl`) et la revue de chaque ISSN-L.
 
-    Un ISSN-L reçoit une revue quand une série le cite, ou quand un de ses ISSN a une revue. Cette revue est celle de la ligne de l'ISSN-L, à défaut la plus fréquente parmi ses ISSN, à défaut une revue à créer. Une revue va à un seul ISSN-L. Une revue à créer prend le titre le plus fréquent des séries de l'ISSN-L, à défaut l'ISSN-L.
+    Un ISSN-L reçoit une revue quand une série le cite, ou quand un de ses ISSN a une revue. Cette revue est celle de la ligne de l'ISSN-L, à défaut la plus fréquente parmi ses ISSN, à défaut une revue à créer. Une revue va à un seul ISSN-L. Une revue à créer prend le titre de notice Sudoc de l'ISSN-L (`notice_titles`), à défaut le titre le plus fréquent de ses séries, à défaut l'ISSN-L.
 
     Args:
         replaced_by: ISSN qui annule chaque ISSN annulé.
@@ -132,6 +145,7 @@ def plan_issnl_serials(
     held = set(titles) | {
         issnl for issnl, group in members.items() if any(issns[i].serial_id for i in group)
     }
+    notices = notice_titles(issns, issnl_of)
 
     serial_of: dict[str, SerialRef] = {}
     claimed: set[int] = set()
@@ -152,7 +166,9 @@ def plan_issnl_serials(
             serial_of[issnl] = serial_id
             claimed.add(serial_id)
         else:
-            title = most_frequent(titles[issnl]) if issnl in titles else issnl
+            title = notices.get(issnl) or (
+                most_frequent(titles[issnl]) if issnl in titles else issnl
+            )
             serial_of[issnl] = NewSerial(f"issnl:{issnl}", title)
     return IssnlPlan(issnl_of, serial_of)
 
@@ -210,6 +226,19 @@ def match_in_publication(
     return matches[0] if len(matches) == 1 else None
 
 
+def most_attached(candidates: Sequence[SerialRef], by_issn: Mapping[SerialRef, int]) -> SerialRef:
+    """Renvoie la revue candidate qui reçoit le plus d'enregistrements sources par ISSN. À égalité, une revue existante passe avant une revue à créer, puis l'ordre de `candidates` départage.
+
+    Args:
+        candidates: revues des ISSN-L candidats, dans l'ordre des ISSN-L.
+        by_issn: enregistrements sources rattachés par ISSN à chaque revue.
+    """
+    return min(
+        candidates,
+        key=lambda s: (-by_issn.get(s, 0), isinstance(s, NewSerial), candidates.index(s)),
+    )
+
+
 def plan_record_serials(
     mentions: Sequence[SeriesMention],
     issnl_plan: IssnlPlan,
@@ -218,7 +247,7 @@ def plan_record_serials(
 ) -> SerialAttachment:
     """Renvoie la revue de l'enregistrement source de chaque série de `mentions`.
 
-    Un enregistrement source rejoint la revue de l'ISSN-L de ses ISSN (`choose_issnl`), à défaut celle de son identifiant OpenAlex, à défaut celle de son titre. Pour le titre, dans l'ordre : décision de l'administration, seule revue à ISSN de même titre (`match_by_title`), revue à ISSN de titre compatible d'un autre enregistrement source de sa publication (`match_in_publication`), plus ancienne revue sans ISSN de même titre, revue sans ISSN à créer. Une série sans titre reste sans revue.
+    Un enregistrement source rejoint la revue de l'ISSN-L de ses ISSN (`choose_issnl`). Parmi plusieurs ISSN-L indiscernibles par le titre, il rejoint la revue de son identifiant OpenAlex si elle en fait partie, à défaut la revue qui reçoit le plus d'enregistrements sources par ISSN (`most_attached`). Sans ISSN-L, il rejoint la revue de son identifiant OpenAlex, à défaut celle de son titre. Pour le titre, dans l'ordre : décision de l'administration, seule revue à ISSN de même titre (`match_by_title`), revue à ISSN de titre compatible d'un autre enregistrement source de sa publication (`match_in_publication`), plus ancienne revue sans ISSN de même titre, revue sans ISSN à créer. Une série sans titre reste sans revue.
 
     Les revues à ISSN sont celles des ISSN-L de `issnl_plan`. Une revue sans ISSN à créer prend le titre le plus fréquent de ses séries.
 
@@ -235,6 +264,10 @@ def plan_record_serials(
     by_openalex = {s.openalex_id: serial_id for serial_id, s in serials.items() if s.openalex_id}
     by_title = _with_issn_by_title(with_issn, serials)
     result = SerialAttachment()
+    # Enregistrements sources rattachés par ISSN à chaque revue.
+    by_issn: Counter[SerialRef] = Counter()
+    # Séries aux ISSN-L indiscernibles par le titre : série et ISSN-L candidats.
+    undecided: list[tuple[SeriesMention, list[str]]] = []
     # Séries désignées par leur seul titre, sans revue à ISSN de ce titre : série, titre et titre normalisé.
     title_only: list[tuple[SeriesMention, str, str]] = []
     for m in mentions:
@@ -243,9 +276,13 @@ def plan_record_serials(
             for issnl in {issnl_plan.issnl_of.get(i, i) for i in m.issns}
             if issnl in serial_of_issnl
         }
-        if candidates and (issnl := choose_issnl(m.title, candidates)) is not None:
+        if candidates:
+            if (issnl := choose_issnl(m.title, candidates)) is None:
+                undecided.append((m, sorted(candidates)))
+                continue
             result.serial_of[m.record_id] = serial_of_issnl[issnl]
             result.by_way["issn"] += 1
+            by_issn[serial_of_issnl[issnl]] += 1
             continue
         if m.openalex_id and m.openalex_id in by_openalex:
             result.serial_of[m.record_id] = by_openalex[m.openalex_id]
@@ -265,6 +302,14 @@ def plan_record_serials(
         result.serial_of[m.record_id] = found
         result.by_way["title"] += 1
 
+    for m, issnls in undecided:
+        among = [serial_of_issnl[issnl] for issnl in issnls]
+        openalex = by_openalex.get(m.openalex_id) if m.openalex_id else None
+        result.serial_of[m.record_id] = (
+            openalex if openalex in among else most_attached(among, by_issn)
+        )
+        result.by_way["issn"] += 1
+
     publication_serials: dict[int, dict[SerialRef, str]] = {}
     for m in mentions:
         serial = result.serial_of.get(m.record_id)
@@ -274,6 +319,18 @@ def plan_record_serials(
         title_only, result, publication_serials, _oldest_without_issn(serials, with_issn)
     )
     return result
+
+
+def joined_issnl_serials(
+    issnl_plan: IssnlPlan, attachment: SerialAttachment
+) -> dict[str, SerialRef]:
+    """Renvoie la revue de chaque ISSN-L de `issnl_plan`, hors revue à créer qu'aucun enregistrement source de `attachment` ne rejoint."""
+    joined = {s for s in attachment.serial_of.values() if isinstance(s, NewSerial)}
+    return {
+        issnl: serial
+        for issnl, serial in issnl_plan.serial_of.items()
+        if not isinstance(serial, NewSerial) or serial in joined
+    }
 
 
 def _with_issn_by_title(

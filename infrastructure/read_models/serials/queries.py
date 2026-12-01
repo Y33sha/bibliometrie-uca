@@ -7,7 +7,11 @@ from sqlalchemy import Connection, Row, text
 
 from domain.documents.identifiers import issn_search_prefix
 from domain.normalize import normalize_text
-from domain.serials.containers import conference_paper_share, holds_mostly_conference_papers
+from domain.serials.containers import (
+    SerialDocument,
+    conference_work_share,
+    holds_mostly_conference_works,
+)
 from domain.serials.doi_namespaces import DoiNamespace, namespace_candidates, resolve_serial
 from domain.serials.serial import (
     OA_MODEL_LABELS_FR,
@@ -236,16 +240,13 @@ _SAME_TITLE_GROUPS = f"""
 """
 """Revues de même titre normalisé, hors paire de deux revues ayant chacune un ISSN. Un titre vidé par la normalisation (alphabet non latin, symboles) reste à l'écart."""
 
-_SERIAL_RECORD_TYPES = """
-    SELECT j.id,
-           array_agg(s.source::text ORDER BY s.id) AS sources,
-           array_agg(s.raw_doc_type ORDER BY s.id) AS raw_types
+_JOURNAL_DOCUMENTS = """
+    SELECT s.serial_id, s.id, s.publication_id, s.source::text AS source, s.raw_doc_type
     FROM serials j
     JOIN source_records s ON s.serial_id = j.id
     WHERE j.serial_type = 'journal'
-    GROUP BY j.id
 """
-"""Type brut de chaque enregistrement source des revues typées `journal`, avant correction."""
+"""Enregistrements sources des revues typées `journal`, avec leur type brut, avant correction."""
 
 _RECORDS_WITH_DOI_AND_SERIAL = f"""
     SELECT d.id_value AS doi, s.serial_id, s.source::text AS source
@@ -264,12 +265,17 @@ class SerialQueries:
         self._conn = conn
 
     def likely_proceedings(self) -> LikelyProceedingsResponse:
-        """Renvoie les revues typées `journal` dont la majorité stricte des enregistrements sources sont des articles de congrès."""
-        shares: dict[int, tuple[int, int]] = {}
-        for candidate in self._conn.execute(text(_SERIAL_RECORD_TYPES)):
-            records = list(zip(candidate.sources, candidate.raw_types, strict=True))
-            if holds_mostly_conference_papers(records):
-                shares[candidate.id] = conference_paper_share(records)
+        """Renvoie les revues typées `journal` dont la majorité stricte des œuvres sont de congrès (`conference_work_share`)."""
+        documents: dict[int, list[SerialDocument]] = defaultdict(list)
+        for r in self._conn.execute(text(_JOURNAL_DOCUMENTS)):
+            documents[r.serial_id].append(
+                SerialDocument(r.id, r.publication_id, r.source, r.raw_doc_type)
+            )
+        shares = {
+            serial_id: conference_work_share(docs)
+            for serial_id, docs in documents.items()
+            if holds_mostly_conference_works(docs)
+        }
         rows = self._conn.execute(
             text(f"""
                 SELECT {_SERIAL_LIST_COLUMNS}
@@ -282,12 +288,12 @@ class SerialQueries:
         items = [
             LikelyProceedingsItem(
                 serial=_serial_list_item(r),
-                conference_papers=shares[r.id][0],
-                records=shares[r.id][1],
+                conference_works=shares[r.id][0],
+                works=shares[r.id][1],
             )
             for r in rows
         ]
-        items.sort(key=lambda i: (bool(i.serial.issns), -i.records, i.serial.id))
+        items.sort(key=lambda i: (bool(i.serial.issns), -i.works, i.serial.id))
         return LikelyProceedingsResponse(serials=items)
 
     def doi_namespace_conflicts(self) -> DoiNamespaceConflictsResponse:

@@ -49,13 +49,13 @@ def test_serie_creee_puis_retrouvee(sa_sync_conn, repo):
 
     rows = sa_sync_conn.execute(
         text(
-            "SELECT m.id, j.id AS series_id, j.title, j.serial_type::text AS serial_type"
+            "SELECT m.id, j.id AS series_id, j.title"
             " FROM monographs m JOIN serials j ON j.id = m.serial_id"
             " WHERE m.id = ANY(:ids) ORDER BY m.id"
         ),
         {"ids": [first, second]},
     ).all()
-    assert {(r.title, r.serial_type) for r in rows} == {("Test Symposium on Series", "proceedings")}
+    assert {r.title for r in rows} == {"Test Symposium on Series"}
     assert rows[0].series_id == rows[1].series_id
 
     second_run = run_link_monographs_to_collections(sa_sync_conn, logger)

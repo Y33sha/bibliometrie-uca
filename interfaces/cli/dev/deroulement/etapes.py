@@ -394,15 +394,13 @@ AFFLUENTS: list[Affluent] = [
                     step(
                         "e-ser-2",
                         "Qualification",
-                        "Type chaque revue (revue ou actes), et note sa fiche DOAJ et son modèle open access.",
+                        "Note le type OpenAlex, la fiche DOAJ et le modèle open access de chaque revue.",
                         [
                             group(
                                 phase(
                                     "publishing",
                                     only=(
                                         "check_serials_in_openalex",
-                                        "type_proceedings_serials",
-                                        "type_journal_serials",
                                         "enrich_serials_from_doaj",
                                         "model_serials",
                                     ),
@@ -428,16 +426,25 @@ AFFLUENTS: list[Affluent] = [
             step(
                 "e-mon",
                 "Monographies",
-                "Rattache chaque volume à sa monographie et à sa collection, et distingue les volumes d'actes.",
+                "Rattache chaque volume à sa monographie et à sa collection.",
                 [
                     group(
                         phase(
                             "publishing",
-                            only=(
-                                "attach_monographs",
-                                "link_monographs_to_collections",
-                                "type_proceedings_volumes",
-                            ),
+                            only=("attach_monographs", "link_monographs_to_collections"),
+                        )
+                    )
+                ],
+            ),
+            step(
+                "e-typ",
+                "Types",
+                "Type chaque revue (revue, recueil d'actes, collection d'ouvrages), puis distingue les volumes d'actes des livres.",
+                [
+                    group(
+                        phase(
+                            "publishing",
+                            only=("type_serials", "type_proceedings_volumes"),
                         )
                     )
                 ],
