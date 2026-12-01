@@ -582,8 +582,8 @@
 
 {#if perimModal}
   <Modal title={perimModal.mode === "create" ? "Nouveau périmètre" : "Modifier le périmètre"} maxWidth="460px" onclose={() => (perimModal = null)}>
-    <label>Code <input bind:value={perimModal.code} disabled={perimModal.mode === "edit"} placeholder="ex: alliance_uca" /></label>
-    <label>Nom <input bind:value={perimModal.name} placeholder="ex: périmètre élargi" /></label>
+    <label>Code <input bind:value={perimModal.code} disabled={perimModal.mode === "edit"} /></label>
+    <label>Nom <input bind:value={perimModal.name} /></label>
     <label for="perim-struct-search">Structures racines</label>
     <div class="perimeter-rules" style="margin: 4px 0 8px;">
       {#each perimModal.structures as struct (struct.id)}
