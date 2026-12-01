@@ -1,5 +1,6 @@
 # Pipeline
 * [ ] bloquer les opérations destructrices côté admin lorsque le pipeline est actif (recenser les actions qui peuvent poser problème)
+* [ ] logs peu intelligibles: chantier à prévoir
 ## Extraction
 * [ ] Sudoc? Cairn, Persée pour augmenter couverture SHS?
 * [ ] payloads bruts: ne plus faire transiter par la base?
