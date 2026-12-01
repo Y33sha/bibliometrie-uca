@@ -9,4 +9,4 @@ ignorefile: .trivyignore.yaml
 
 scan:
   scanners: [misconfig, secret]
-  skip-dirs: [node_modules, .venv, .git]
+  skip-dirs: [node_modules, .venv, .git, mutants]

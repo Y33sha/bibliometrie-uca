@@ -5,7 +5,7 @@
 # Le passage quotidien se règle dans l'interface de GitLab (Build > Pipeline schedules).
 
 default:
-  # Image neutre : chaque job installe uv, Python et Node aux versions du Dockerfile. La variante complète contient `libatomic`, requise par Node.
+  # Image neutre : chaque job installe ses outils aux versions des images, par `scripts/ci/installer-les-outils.sh`. La variante complète contient `libatomic`, requise par Node.
   image: buildpack-deps:trixie
   before_script:
     - export PATH="$OUTILS_CI/bin:$PATH"
@@ -40,9 +40,6 @@ build-frontend:
     - scripts/ci/frontend.sh
 
 configuration-et-secrets:
-  # Version de trivy installée par `trivy-action` dans l'intégration continue de GitHub.
-  image:
-    name: aquasec/trivy:0.70.0
-    entrypoint: [""]
   script:
+    - scripts/ci/installer-les-outils.sh trivy
     - trivy fs --config .trivy-fs.yaml .

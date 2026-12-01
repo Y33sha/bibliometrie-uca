@@ -38,7 +38,7 @@ jobs:
 
       # Versions d'interpréteur lues dans les images de base.
       - id: versions
-        uses: ./.github/actions/versions-de-langage
+        uses: ./.github/actions/versions-des-images
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -61,7 +61,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - id: versions
-        uses: ./.github/actions/versions-de-langage
+        uses: ./.github/actions/versions-des-images
 
       # Le script confronte aussi le Node installé à la version lue.
       - name: Set up Node.js
@@ -79,7 +79,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - id: versions
-        uses: ./.github/actions/versions-de-langage
+        uses: ./.github/actions/versions-des-images
 
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -106,10 +106,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Version de trivy lue dans `docker-compose.yml`.
+      - id: versions
+        uses: ./.github/actions/versions-des-images
+
       # Réglages dans `.trivy-fs.yaml`, partagé avec l'intégration continue de GitLab.
       - name: Configuration et secrets (dépôt)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          version: ${{ steps.versions.outputs.trivy }}
           scan-type: fs
           scan-ref: .
           trivy-config: .trivy-fs.yaml
@@ -126,6 +131,7 @@ jobs:
       - name: Vulnerability scan (image de production)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          version: ${{ steps.versions.outputs.trivy }}
           image-ref: bibliometrie-uca:ci
           scanners: vuln
           severity: MEDIUM,HIGH,CRITICAL
@@ -137,6 +143,7 @@ jobs:
         if: always()
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          version: ${{ steps.versions.outputs.trivy }}
           image-ref: bibliometrie-uca:ci
           scanners: vuln
           severity: MEDIUM,HIGH,CRITICAL
