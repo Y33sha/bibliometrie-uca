@@ -38,6 +38,20 @@ def fetch_namesakes(conn: Connection) -> list[Namesake]:
     return [Namesake(r.id, r.last_name, r.first_name, hr_record=r.hr_record) for r in rows]
 
 
+def fetch_anchored_persons(conn: Connection) -> frozenset[int]:
+    """Renvoie les personnes présentes dans le SI RH ou à identifiant d'attribution confirmée ou authentifiée (`PersonIndex.anchored`)."""
+    return frozenset(
+        conn.execute(
+            text(f"""
+                SELECT person_id FROM hr_records
+                UNION
+                SELECT person_id FROM person_identifiers
+                WHERE status::text IN {in_clause(HUMAN_ATTRIBUTION_STATUSES)}
+            """)
+        ).scalars()
+    )
+
+
 def fetch_identifier_to_person_map(conn: Connection, id_type: str) -> dict[str, IdentifiedPerson]:
     """Renvoie la personne de chaque valeur d'un type d'identifiant, avec son nom normalisé et le statut de l'attribution, attributions rejetées exclues. Le nom corrobore le rattachement par identifiant (`decide_match_by_identifier`)."""
     rows = conn.execute(

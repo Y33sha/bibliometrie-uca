@@ -8,10 +8,13 @@ from infrastructure.db.queues import Queue
 from infrastructure.repositories import person_repository
 from pipeline.transformation.persons import contribution_resolution
 from pipeline.transformation.persons.contribution_resolution import resolve_contributions
+from pipeline.transformation.structures.perimeter import refresh_perimeter_structures
+from tests.integration.helpers.addresses import insert_address, insert_address_structure
 from tests.integration.helpers.alignment import (
     align_source_contributions,
     recompose_contribution_attributes,
 )
+from tests.integration.helpers.config import set_config
 from tests.integration.helpers.persons import (
     insert_hr_record,
     insert_person,
@@ -21,7 +24,12 @@ from tests.integration.helpers.persons import (
 )
 from tests.integration.helpers.publications import insert_publication
 from tests.integration.helpers.queues import mark, queued
-from tests.integration.helpers.sources import insert_source_contribution, insert_source_record
+from tests.integration.helpers.sources import (
+    insert_source_contribution,
+    insert_source_contribution_address,
+    insert_source_record,
+)
+from tests.integration.helpers.structures import insert_persons_perimeter
 
 _ORCID = "0000-0002-1825-0097"
 
@@ -541,6 +549,51 @@ def test_un_coauteur_habituel_departage_une_forme_de_nom_ambigue(sa_sync_conn):
     resolve_contributions(conn, logging.getLogger("test"))
 
     assert _person(conn, contribution) == (jean, "coauthors")
+
+
+def test_liste_d_adresses_le_nom_rattache_seulement_une_personne_ancree(sa_sync_conn):
+    """Dans une publication à indice `address_list`, une contribution hors du périmètre se rattache par le nom à une personne présente dans le SI RH. Un nom de personne sans ancrage, ou inconnu, laisse la contribution sans personne, sans création."""
+    conn = sa_sync_conn
+    martin = person_repository(conn).create("Martin", "Jean")
+    insert_hr_record(conn, martin)
+    person_repository(conn).create("Durand", "Claire")
+    publication = insert_publication(conn)
+    anchored = _contribution(conn, publication, [("openalex", "Jean Martin", None, False)])
+    plain = _contribution(conn, publication, [("hal", "Claire Durand", None, False)])
+    unknown = _contribution(conn, publication, [("crossref", "Paul Inconnu", None, False)])
+    # Adresse concaténée résolue vers l'université du périmètre : indice `address_list` des contributions sources de l'enregistrement OpenAlex.
+    univ = insert_persons_perimeter(conn)
+    set_config(conn, "perimeter_extraction", "uca")
+    refresh_perimeter_structures(conn)
+    address_id = insert_address(conn, "Université (J.M.); Ailleurs (C.D., P.I.)")
+    conn.execute(
+        text("UPDATE addresses SET is_concatenated = true WHERE id = :id"), {"id": address_id}
+    )
+    insert_address_structure(conn, address_id, structure_id=univ)
+    openalex_member = conn.execute(
+        text(
+            "SELECT sc.id FROM source_contributions sc"
+            " JOIN source_records sr ON sr.id = sc.source_record_id"
+            " WHERE sr.publication_id = :p AND sr.source = 'openalex'"
+        ),
+        {"p": publication},
+    ).scalar_one()
+    insert_source_contribution_address(conn, openalex_member, address_id=address_id)
+    conn.execute(text("REFRESH MATERIALIZED VIEW source_contribution_structures"))
+    conn.execute(
+        text(
+            "UPDATE source_contributions SET perimeter_evidence = '{address_list}' WHERE id = :sc"
+        ),
+        {"sc": openalex_member},
+    )
+    persons_before = conn.execute(text("SELECT count(*) FROM persons")).scalar_one()
+
+    resolve_contributions(conn, logging.getLogger("test"))
+
+    assert _person(conn, anchored) == (martin, "name")
+    assert _person(conn, plain) == (None, None)
+    assert _person(conn, unknown) == (None, None)
+    assert conn.execute(text("SELECT count(*) FROM persons")).scalar_one() == persons_before
 
 
 def test_un_membre_du_jury_au_nom_inconnu_reste_sans_personne(sa_sync_conn):
