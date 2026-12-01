@@ -1,12 +1,12 @@
 # Personnes
 
-*À jour le 2026-11-30.*
+*À jour le 2026-12-01.*
 
 Une [personne](../donnees/02-entites.md#publications-et-contributions) réunit les contributions d'une personne réelle, toutes publications confondues. Deux phases la construisent : `author_grouping` aligne les auteurs d'une publication d'une source à l'autre, puis `persons` attribue chaque contribution à une personne.
 
 ## Aligner les auteurs
 
-Une [contribution](../donnees/02-entites.md#publications-et-contributions) réunit les contributions sources d'un même auteur dans une publication, au plus une par enregistrement source. Les listes d'auteurs diffèrent d'une source à l'autre : graphie des noms, ordre, troncature, auteurs répétés. L'alignement suit l'ordre des listes et la ressemblance des noms (`domain/contributions/author_grouping.py`). Les contributions sources collectives et les doublons d'auteur restent hors de toute contribution.
+Une [contribution](../donnees/02-entites.md#publications-et-contributions) réunit les contributions sources d'un même auteur dans une publication, au plus une par enregistrement source. Les listes d'auteurs diffèrent d'une source à l'autre : graphie des noms, ordre, troncature, auteurs répétés. L'alignement suit l'ordre des listes et la ressemblance des noms (`domain/contributions/author_grouping.py`).
 
 ## Attribuer une contribution à une personne
 
@@ -17,7 +17,7 @@ La phase `persons` interroge des critères, du plus fiable au moins fiable (`dom
 3. forme de nom ;
 4. départage des homonymes par le contexte de la publication : coauteurs, laboratoire, revue, années d'activité.
 
-Le premier critère qui propose des candidats décide. Ses candidats sont l'intersection des candidats des contributions sources de la contribution. Une contradiction entre contributions sources laisse la contribution sans personne. Un identifiant compte seulement si le nom de sa contribution source est compatible avec celui de la personne désignée.
+Le premier critère qui propose des candidats décide. Une contradiction entre contributions sources laisse la contribution sans personne.
 
 Seule une contribution du périmètre est attribuée par le nom. Une contribution du périmètre au nom inconnu crée une personne.
 

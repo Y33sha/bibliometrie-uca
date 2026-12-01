@@ -15,6 +15,6 @@ Les tests d'intégration se connectent sous les mêmes rôles que les processus 
 
 ## Couverture
 
-Le seuil global est `fail_under = 90`, sur une mesure qui compte les branches et pas seulement les lignes (`branch = true`). Une étape de l'intégration continue tient à 100 % une liste courte de modules : ceux qui décident d'un accès, bornent une entrée, ferment une connexion à l'écriture ou tracent une action d'administration (`.github/workflows/ci.yml`).
+Le seuil global de couverture, branches comprises, est fixé dans `pyproject.toml`. Une étape de l'intégration continue tient à 100 % une liste courte de modules : ceux qui décident d'un accès, bornent une entrée, ferment une connexion à l'écriture ou tracent une action d'administration (`.github/workflows/ci.yml`).
 
 Les scripts à usage unique (`interfaces/cli/oneshot/`) sont hors du calcul.

@@ -8,7 +8,7 @@ Les sources complémentaires renseignent les DOI, les revues et l'open access. L
 
 | Source | Apport | Accès |
 |---|---|---|
-| Unpaywall | Statut open access d'un DOI | adresse électronique de contact ; 100 000 requêtes par jour |
+| Unpaywall | Statut open access d'un DOI | adresse électronique de contact |
 | doi.org | Agence d'enregistrement d'un préfixe DOI ; existence et URL de résolution d'un DOI, seule source de cette URL hors Crossref et DataCite | libre |
 | Sudoc | Titres des revues et liens entre ISSN : titre précédent, titre suivant, supplément | libre, licence Etalab |
 | ISSN International Centre | ISSN-L de chaque ISSN, sans les ISSN annulés | table publique |

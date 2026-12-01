@@ -22,7 +22,7 @@ Les value objects sont immuables, et égaux quand leur contenu est égal. Les id
 
 ## Chargement des entités
 
-Une entité se charge en objet là où le traitement porte sur une entité à la fois. Les éditions de l'administration chargent, modifient et enregistrent l'entité éditée, par le `find_by_id` de son repository. `refresh_from_sources` recalcule une `Publication` depuis ses enregistrements sources.
+Une entité se charge en objet là où le traitement porte sur une entité à la fois. Les éditions de l'administration chargent, modifient et enregistrent l'entité éditée, par le `find_by_id` de son repository.
 
 Les traitements en masse du pipeline opèrent en SQL sur tout le corpus : résolution des affiliations, des publications et des personnes.
 

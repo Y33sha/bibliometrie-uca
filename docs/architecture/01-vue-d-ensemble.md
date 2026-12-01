@@ -58,7 +58,7 @@ Les flèches sont les imports. Un port est un `Protocol` : ses implémentations 
 
 ## Contrats d'import
 
-Des contrats `import-linter` vérifient ces règles, et d'autres plus fines : l'API n'atteint aucun client réseau ni aucun lanceur de processus, le noyau d'exécution du pipeline ignore les modules des phases. `pyproject.toml` déclare chaque contrat, avec le commentaire qui le justifie.
+Des contrats `import-linter` vérifient ces règles, et d'autres plus fines. `pyproject.toml` déclare chaque contrat, avec le commentaire qui le justifie.
 
 ## Pages
 

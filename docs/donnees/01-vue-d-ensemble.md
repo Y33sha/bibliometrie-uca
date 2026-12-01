@@ -40,7 +40,7 @@ flowchart TB
     publications --- edition
 ```
 
-Chaque domaine a son schéma PostgreSQL. Le `search_path` de la base liste ces schémas, et les requêtes nomment les tables sans leur schéma. L'API refuse de démarrer si un schéma manque au `search_path`.
+Chaque domaine a son schéma PostgreSQL. Le `search_path` de la base liste ces schémas, et les requêtes nomment les tables sans leur schéma.
 
 `infrastructure/db/tables.py` déclare les tables et leurs colonnes, avec leurs commentaires. L'instantané `infrastructure/db/schema.sql` donne le schéma complet.
 
