@@ -23,12 +23,7 @@ export SESSION_SECRET=ci-placeholder-session-secret-of-sufficient-length
 # `--locked` : versions de `uv.lock`, celles du Dockerfile ; échoue si `uv.lock` ne suit plus `pyproject.toml`.
 uv sync --locked
 
-uv run deptry .
-uv run pip-audit --skip-editable
-uv run ruff check .
-uv run ruff format --check .
-uv run lint-imports
-uv run pyrefly check
+scripts/ci/backend-analyse-statique.sh
 
 # Seuil global de couverture fixé dans `pyproject.toml`.
 uv run python -m pytest tests/ --cov --cov-report=term-missing

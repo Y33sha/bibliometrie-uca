@@ -12,7 +12,7 @@ default_stages: [pre-commit]
 repos:
   # Outils lancés par `uv run python -m`, dans le venv du projet, à la version de `uv.lock`. Le contrôle d'application de Windows bloque les exécutables non signés qu'uv ou pre-commit posent dans un venv (« os error 4551 ») ; l'interpréteur est signé. `import-linter`, sans point d'entrée module, se lance par sa fonction de console.
   #
-  # pyrefly et lint-imports analysent tout le projet, fichiers non suivis compris : pyrefly tourne au commit et se rejoue au push ; lint-imports tourne au push seulement.
+  # pyrefly et lint-imports analysent tout le projet, fichiers non suivis compris : pyrefly tourne au commit et au push ; lint-imports tourne au push seulement.
   - repo: local
     hooks:
       - id: ruff-check
@@ -68,53 +68,19 @@ repos:
         pass_filenames: false
         files: (\.py|^interfaces/frontend/src/lib/api/schema\.ts)$
 
-      # Rejoué au push : rattrape un commit en --no-verify.
       - id: pyrefly
         name: pyrefly (types)
         entry: uv run python -m pyrefly check --summary=none
         language: system
         pass_filenames: false
         files: (\.py|^pyproject\.toml)$
-        stages: [pre-commit, pre-push]
 
       # ---- Étage pre-push : contrôles de la CI sans base de données, sur tout le projet ----
 
-      - id: ci-deptry
-        name: deptry (hygiène des dépendances)
-        entry: uv run python -m deptry .
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-
-      - id: ci-pip-audit
-        name: pip-audit (vulnérabilités)
-        entry: uv run python -m pip_audit --skip-editable
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-
-      # Rejoués au push : rattrapent un commit en --no-verify.
-      - id: ci-ruff-check
-        name: ruff check (lint)
-        entry: uv run python -m ruff check .
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-
-      - id: ci-ruff-format
-        name: ruff format --check (format)
-        entry: uv run python -m ruff format --check .
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-
-      - id: ci-lint-imports
-        name: lint-imports (architecture DDD)
-        entry: uv run python -c "from importlinter.cli import lint_imports_command; lint_imports_command()"
+      # deptry, pip-audit, ruff, lint-imports et pyrefly, comme dans l'intégration continue. ruff et pyrefly rattrapent un commit en --no-verify.
+      - id: ci-backend-analyse-statique
+        name: analyse statique du backend
+        entry: ./scripts/ci/backend-analyse-statique.sh
         language: system
         pass_filenames: false
         always_run: true
