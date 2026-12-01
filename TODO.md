@@ -11,7 +11,6 @@
 * [ ] règles de priorité entre sources pour les métadonnées: assouplir selon les cas de figure (notice OpenAlex ou ScanR dérivées de HAL => HAL doit primer) / annoter un corpus et trouver une bonne fonction de décision
 # Données
 * [ ] publications fermées, sans localisation éditeur, avec revue OA: chercher des moyens de retrouver les localisations éditeur (URL des revues)
-* [ ] revue dans une liste officielle, avec type autre que "revue": auditer
 * [ ] personnes: stocker les dates min et max des contributions dans le périmètre, pour filtrer les auteurs par période d'activité
 * [ ] référentiel des conférences?
 * [ ] colonne BOOL deprecated dans person_identifiers (masquer de l'UI)
