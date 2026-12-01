@@ -9,9 +9,11 @@ from pydantic import SecretStr
 from interfaces.api import session as session_module
 from interfaces.api.session import (
     SESSION_MAX_AGE,
+    SESSION_RENEW_AFTER,
     check_password,
     issue_token,
     read_session,
+    renewed_token,
 )
 
 
@@ -56,6 +58,40 @@ class TestReadSession:
     def test_reads_a_user_bearing_the_payload_separator(self):
         """Le séparateur est cherché à partir de la fin : l'horodatage est le dernier champ, et le nom peut contenir le séparateur."""
         assert read_session(issue_token("admin|prod")) == "admin|prod"
+
+
+_START = time.time()
+
+
+class TestRenewedToken:
+    def _at(self, monkeypatch, delay: float) -> None:
+        """Place l'horloge du module `delay` secondes après `_START`."""
+        monkeypatch.setattr(session_module.time, "time", lambda: _START + delay)
+
+    def test_recent_token_kept(self, monkeypatch):
+        self._at(monkeypatch, 0)
+        token = issue_token("admin")
+        self._at(monkeypatch, SESSION_RENEW_AFTER - 60)
+        assert renewed_token(token) is None
+
+    def test_token_of_an_active_session_renewed(self, monkeypatch):
+        """Le jeton renouvelé repart de l'instant de la requête : la session dure de nouveau `SESSION_MAX_AGE`."""
+        self._at(monkeypatch, 0)
+        token = issue_token("admin")
+        self._at(monkeypatch, SESSION_MAX_AGE - 60)
+        renewed = renewed_token(token)
+        assert renewed is not None
+        self._at(monkeypatch, 2 * SESSION_MAX_AGE - 120)
+        assert read_session(renewed) == "admin"
+        assert read_session(token) is None
+
+    def test_expired_or_invalid_token_not_renewed(self, monkeypatch):
+        self._at(monkeypatch, 0)
+        token = issue_token("admin")
+        self._at(monkeypatch, SESSION_MAX_AGE + 1)
+        assert renewed_token(token) is None
+        assert renewed_token(None) is None
+        assert renewed_token("payload.signature") is None
 
 
 class TestCheckPassword:

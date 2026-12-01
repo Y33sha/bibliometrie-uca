@@ -42,7 +42,12 @@ from interfaces.api.models.errors import (
 from interfaces.api.params import requested_offset
 from interfaces.api.rate_limit import read_allowed
 from interfaces.api.route_path import RootPath, route_path
-from interfaces.api.session import check_auth_config
+from interfaces.api.session import (
+    SESSION_COOKIE,
+    check_auth_config,
+    renewed_token,
+    set_session_cookie,
+)
 from interfaces.api.spa import BUILD_DIR, SPAStaticFiles
 
 # Configure le root logger avant l'import des routers, qui créent leur propre logger.
@@ -247,7 +252,7 @@ async def auth_middleware(request: Request, call_next: RequestResponseEndpoint) 
     if path.startswith("/api/auth/"):
         return await call_next(request)
 
-    user = await anyio.to_thread.run_sync(load_session_user, request.cookies.get("session"))
+    user = await anyio.to_thread.run_sync(load_session_user, request.cookies.get(SESSION_COOKIE))
     if user is None:
         return JSONResponse(status_code=401, content={"detail": "Non authentifié"})
     if not user.is_admin:
@@ -270,6 +275,24 @@ async def auth_middleware(request: Request, call_next: RequestResponseEndpoint) 
                 "status": response.status_code,
             },
         )
+    return response
+
+
+_SESSION_ROUTES = frozenset({"/api/auth/login", "/api/auth/logout"})
+"""Routes qui posent ou retirent elles-mêmes le cookie de session."""
+
+
+@app.middleware("http")
+async def session_renewal_middleware(
+    request: Request, call_next: RequestResponseEndpoint
+) -> Response:
+    """Renouvelle le cookie de session à chaque requête d'API d'une session active, au plus une fois par `SESSION_RENEW_AFTER` (`renewed_token`). La session expire après `SESSION_MAX_AGE` d'inactivité."""
+    response = await call_next(request)
+    path = route_path(request.scope)
+    if path.startswith("/api/") and path not in _SESSION_ROUTES:
+        token = renewed_token(request.cookies.get(SESSION_COOKIE))
+        if token is not None:
+            set_session_cookie(response, token)
     return response
 
 

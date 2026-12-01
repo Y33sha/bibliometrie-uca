@@ -11,11 +11,11 @@ from interfaces.api.deps import get_admin_user, session_user, user_repo
 from interfaces.api.models import AuthCheckResponse, LoginRequest, OkResponse
 from interfaces.api.rate_limit import login_rate_limit
 from interfaces.api.session import (
-    SESSION_MAX_AGE,
+    SESSION_COOKIE,
     check_password,
     check_username,
     issue_token,
-    session_cookie_secure,
+    set_session_cookie,
 )
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -39,15 +39,7 @@ def auth_login(
         raise HTTPException(status_code=401, detail="Identifiants incorrects")
     if users.roles_of(get_admin_user()) is None:
         raise HTTPException(status_code=401, detail="Utilisateur non autorisé")
-    response.set_cookie(
-        key="session",
-        value=issue_token(get_admin_user()),
-        httponly=True,
-        secure=session_cookie_secure(),
-        samesite="strict",
-        max_age=SESSION_MAX_AGE,
-        path="/",
-    )
+    set_session_cookie(response, issue_token(get_admin_user()))
     return OkResponse()
 
 
@@ -65,5 +57,5 @@ def auth_check(user: SessionUser | None = Depends(session_user)) -> AuthCheckRes
 @router.post("/logout", response_model=OkResponse)
 def auth_logout(response: Response) -> OkResponse:
     """Supprime le cookie de session (déconnexion côté client)."""
-    response.delete_cookie(key="session", path="/")
+    response.delete_cookie(key=SESSION_COOKIE, path="/")
     return OkResponse()

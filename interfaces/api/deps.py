@@ -61,7 +61,7 @@ from infrastructure.repositories.publisher_merge import MERGE_WRITES as PUBLISHE
 from infrastructure.settings import settings
 from interfaces.api.disconnect_cancellation import request_cancellation
 from interfaces.api.entity_detail import EntityDetail
-from interfaces.api.session import read_session
+from interfaces.api.session import SESSION_COOKIE, read_session
 from pipeline.public import (
     CountryRecompute,
     PerimeterStructures,
@@ -166,7 +166,7 @@ DbConn = Annotated[Connection, Depends(db_conn, scope="function")]
 
 def session_user(request: Request, conn: DbConn) -> SessionUser | None:
     """Renvoie l'utilisateur de la session en cours, ou `None`. Sert les lectures propres à l'appelant (configuration, état de la session)."""
-    return _session_user(request.cookies.get("session"), conn)
+    return _session_user(request.cookies.get(SESSION_COOKIE), conn)
 
 
 def user_repo(conn: DbConn) -> UserRepository:
