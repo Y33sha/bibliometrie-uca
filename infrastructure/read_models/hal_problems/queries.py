@@ -30,7 +30,11 @@ from infrastructure.read_models.hal_problems.models import (
 )
 from infrastructure.read_models.perimeters.queries import get_persons_structure_ids_list
 from infrastructure.read_models.sql_fragments import contributor_display_name
-from infrastructure.sql_fragments import identifier_neutralized, usable_identifier
+from infrastructure.sql_fragments import (
+    identifier_neutralized,
+    source_contribution_structure_ids,
+    usable_identifier,
+)
 
 # Identifiants d'une contribution source `sc`, hors identifiants neutralisés.
 _ORCID = usable_identifier("'orcid'")
@@ -440,8 +444,7 @@ class HalProblemsQueries:
                                                                 ORDER BY COALESCE(s.acronym, s.name)), '[]')
                                        FROM structures s
                                        WHERE s.id = ANY(:perimeter_ids)
-                                         AND s.id IN (SELECT scs.structure_id FROM source_contribution_structures scs
-                                                      WHERE scs.source_contribution_id = ANY(cc.hal_source_contribution_ids))))
+                                         AND s.id IN ({source_contribution_structure_ids("ANY(cc.hal_source_contribution_ids)")})))
                                 ORDER BY cc.reference_position NULLS LAST, cc.contribution_id)
                         FROM conflict_contributions cc
                         WHERE cc.publication_id = p.id

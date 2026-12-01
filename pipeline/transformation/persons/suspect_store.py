@@ -21,7 +21,14 @@ from domain.persons.suspect_attributions import (
 from domain.persons.tie_break import LABORATORY_CLUE_TYPES, ContributionContext
 from domain.structures.perimeter_evidence import PerimeterEvidence
 from domain.subjects.subject import SubjectVocabulary
-from infrastructure.sql_fragments import FINAL_HEIRS_CTE, final_heir, in_clause
+from infrastructure.sql_fragments import (
+    FINAL_HEIRS_CTE,
+    contribution_hal_structures,
+    contribution_structure_heirs,
+    final_heir,
+    in_clause,
+    source_contribution_structure_ids,
+)
 
 _TOPIC = (SubjectVocabulary.OPENALEX, 4)
 _HAL_DOMAIN = (SubjectVocabulary.HAL_DOMAIN, 2)
@@ -70,16 +77,8 @@ _CLUES_SQL = f"""
            ARRAY(SELECT o.person_id FROM contributions o
                  WHERE o.publication_id = g.publication_id AND o.id <> g.id
                    AND o.person_id IS NOT NULL AND o.person_id <> g.person_id) AS coauthors,
-           ARRAY(SELECT DISTINCT {final_heir("scs.structure_id")} FROM aligned_source_contributions gm
-                 JOIN source_contribution_structures scs ON scs.source_contribution_id = gm.source_contribution_id
-                 JOIN structures s ON s.id = scs.structure_id
-                 WHERE gm.contribution_id = g.id
-                   AND s.structure_type::text IN {in_clause(LABORATORY_CLUE_TYPES)}) AS laboratories,
-           ARRAY(SELECT DISTINCT sch.hal_structure_id FROM aligned_source_contributions gm
-                 JOIN source_contribution_hal_structures sch ON sch.source_contribution_id = gm.source_contribution_id
-                 JOIN hal_structures h ON h.hal_structure_id = sch.hal_structure_id
-                 WHERE gm.contribution_id = g.id
-                   AND h.structure_type IN {in_clause(CLUE_HAL_STRUCTURE_TYPES)}) AS hal_structures,
+           {contribution_structure_heirs("g.id", LABORATORY_CLUE_TYPES)} AS laboratories,
+           {contribution_hal_structures("g.id", CLUE_HAL_STRUCTURE_TYPES)} AS hal_structures,
            {_subjects(*_TOPIC)} AS topics,
            {_subjects(*_HAL_DOMAIN)} AS hal_domains
     FROM contributions g
@@ -197,9 +196,11 @@ _SOURCE_CONTRIBUTIONS_SQL = """
 
 _STRUCTURES_SQL = f"""
     WITH {FINAL_HEIRS_CTE}
-    SELECT scs.source_contribution_id, 'laboratory' AS kind, {final_heir("scs.structure_id")} AS structure
-    FROM source_contribution_structures scs JOIN structures s ON s.id = scs.structure_id
-    WHERE scs.source_contribution_id = ANY(:ids) AND s.structure_type::text = ANY(:laboratory_types)
+    SELECT u.id AS source_contribution_id, 'laboratory' AS kind, {final_heir("ss.structure_id")} AS structure
+    FROM unnest(CAST(:ids AS integer[])) u(id)
+    CROSS JOIN LATERAL ({source_contribution_structure_ids("u.id")}) ss
+    JOIN structures s ON s.id = ss.structure_id
+    WHERE s.structure_type::text = ANY(:laboratory_types)
     UNION ALL
     SELECT sch.source_contribution_id, 'hal_structure', sch.hal_structure_id
     FROM source_contribution_hal_structures sch

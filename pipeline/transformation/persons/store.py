@@ -18,7 +18,8 @@ from infrastructure.sql_fragments import (
     FINAL_HEIRS_CTE,
     REJECTED_PAIRS,
     active_name_form,
-    final_heir,
+    contribution_hal_structures,
+    contribution_structure_heirs,
     in_clause,
 )
 
@@ -100,20 +101,8 @@ _CONTEXTS_SQL = f"""
                WHERE o.publication_id = g.publication_id AND o.id <> g.id AND o.person_id IS NOT NULL
                  AND o.resolution_mode::text NOT IN {_TIE_BREAK_MODES}
            ) AS persons,
-           ARRAY(
-               SELECT DISTINCT {final_heir("scs.structure_id")}
-               FROM aligned_source_contributions gm
-               JOIN source_contribution_structures scs ON scs.source_contribution_id = gm.source_contribution_id
-               JOIN structures s ON s.id = scs.structure_id
-               WHERE gm.contribution_id = g.id AND s.structure_type::text IN {in_clause(LABORATORY_CLUE_TYPES)}
-           ) AS laboratories,
-           ARRAY(
-               SELECT DISTINCT sch.hal_structure_id
-               FROM aligned_source_contributions gm
-               JOIN source_contribution_hal_structures sch ON sch.source_contribution_id = gm.source_contribution_id
-               JOIN hal_structures h ON h.hal_structure_id = sch.hal_structure_id
-               WHERE gm.contribution_id = g.id AND h.structure_type IN {in_clause(TIE_BREAK_HAL_STRUCTURE_TYPES)}
-           ) AS hal_structures
+           {contribution_structure_heirs("g.id", LABORATORY_CLUE_TYPES)} AS laboratories,
+           {contribution_hal_structures("g.id", TIE_BREAK_HAL_STRUCTURE_TYPES)} AS hal_structures
     FROM contributions g
     JOIN publications p ON p.id = g.publication_id
     WHERE {{where}}

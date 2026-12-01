@@ -117,6 +117,52 @@ def final_heir(structure_id: str) -> str:
     )
 
 
+def source_contribution_structure_ids(source_contribution_id: str) -> str:
+    """Renvoie la sous-requête (`structure_id`) des structures atteintes par la contribution source `source_contribution_id`, chacune une fois.
+
+    La vue matérialisée `source_contribution_structures` contient une ligne par indice (adresse, ROR, structure HAL) : une structure atteinte par deux indices y figure deux fois.
+
+    Args:
+        source_contribution_id: expression SQL de l'identifiant, ou `ANY(…)` d'un tableau d'identifiants.
+    """
+    return (
+        "SELECT DISTINCT scs.structure_id FROM source_contribution_structures scs"
+        f" WHERE scs.source_contribution_id = {source_contribution_id}"
+    )
+
+
+def contribution_structure_ids(contribution_id: str) -> str:
+    """Renvoie la sous-requête (`structure_id`) des structures atteintes par les contributions sources alignées de la contribution `contribution_id` (expression SQL)."""
+    return (
+        "SELECT scs.structure_id FROM aligned_source_contributions gm_scs"
+        " JOIN source_contribution_structures scs"
+        " ON scs.source_contribution_id = gm_scs.source_contribution_id"
+        f" WHERE gm_scs.contribution_id = {contribution_id}"
+    )
+
+
+def contribution_structure_heirs(contribution_id: str, types: Iterable[str]) -> str:
+    """Renvoie le tableau des structures des types `types` atteintes par la contribution `contribution_id`, chacune ramenée à sa dernière héritière. La requête définit `FINAL_HEIRS_CTE`."""
+    return f"""ARRAY(
+        SELECT DISTINCT {final_heir("cs.structure_id")}
+        FROM ({contribution_structure_ids(contribution_id)}) cs
+        JOIN structures s ON s.id = cs.structure_id
+        WHERE s.structure_type::text IN {in_clause(types)}
+    )"""
+
+
+def contribution_hal_structures(contribution_id: str, types: Iterable[str]) -> str:
+    """Renvoie le tableau des structures HAL des types `types` données aux contributions sources alignées de la contribution `contribution_id`."""
+    return f"""ARRAY(
+        SELECT DISTINCT sch.hal_structure_id
+        FROM aligned_source_contributions gm_sch
+        JOIN source_contribution_hal_structures sch
+          ON sch.source_contribution_id = gm_sch.source_contribution_id
+        JOIN hal_structures h ON h.hal_structure_id = sch.hal_structure_id
+        WHERE gm_sch.contribution_id = {contribution_id} AND h.structure_type IN {in_clause(types)}
+    )"""
+
+
 def is_raw_address(address: str = "a") -> str:
     """Renvoie la condition vraie quand l'adresse aliasée `address` est une adresse brute. Une adresse sans origine en est exclue."""
     return f"{address}.origin = '{AddressOrigin.RAW.value}'"

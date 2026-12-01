@@ -14,11 +14,8 @@ from infrastructure.read_models.publications.models import (
     SourceContributionOut,
     SourceRecordMetadataOut,
 )
-from infrastructure.read_models.sql_fragments import (
-    contributor_display_name,
-    source_contribution_structure_ids,
-)
-from infrastructure.sql_fragments import cited_by_count
+from infrastructure.read_models.sql_fragments import contributor_display_name
+from infrastructure.sql_fragments import cited_by_count, source_contribution_structure_ids
 
 
 def _text(mapping: Mapping[str, object], key: str) -> str | None:
@@ -78,7 +75,7 @@ def _source_contributions(conn: Connection, publication_id: int) -> list[SourceC
                    {contributor_display_name()} AS full_name, sc.roles, g.person_id,
                    sc.in_perimeter, sc.countries,
                    (SELECT array_agg(structure_id ORDER BY structure_id)
-                    FROM ({source_contribution_structure_ids("sc")}) ids) AS structure_ids,
+                    FROM ({source_contribution_structure_ids("sc.id")}) ids) AS structure_ids,
                    (SELECT string_agg(addr.raw_text, ' | ' ORDER BY addr.id)
                     FROM source_contribution_addresses sca
                     JOIN addresses addr ON addr.id = sca.address_id

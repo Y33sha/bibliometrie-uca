@@ -37,6 +37,7 @@ from infrastructure.read_models.sql_fragments import (
 )
 from infrastructure.sql_fragments import (
     CONTRIBUTIONS_AND_SOURCES,
+    contribution_structure_ids,
     has_author_role,
     identifier_neutralized,
     is_laboratory,
@@ -167,10 +168,8 @@ def _curation_persons(conn: Connection, ids: list[int]) -> dict[int, CurationPer
                                         ORDER BY COALESCE(s.acronym, s.name))
                        FROM structures s
                        WHERE {is_laboratory("s")} AND s.id IN (
-                           SELECT scs.structure_id FROM source_contribution_structures scs
-                           JOIN aligned_source_contributions m
-                             ON m.source_contribution_id = scs.source_contribution_id
-                           JOIN contributions g ON g.id = m.contribution_id
+                           SELECT cs.structure_id FROM contributions g
+                           CROSS JOIN LATERAL ({contribution_structure_ids("g.id")}) cs
                            WHERE g.person_id = p.id
                        )
                    ), ARRAY[]::text[]) AS labs
