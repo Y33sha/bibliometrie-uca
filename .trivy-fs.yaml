@@ -1,0 +1,12 @@
+# Réglages de l'analyse des fichiers du repository par trivy (`trivy fs --config .trivy-fs.yaml .`), dans l'intégration continue de GitHub et de GitLab.
+# L'analyse cherche les défauts de configuration des descriptions de construction et de déploiement, et les secrets écrits dans les fichiers.
+#
+# Le nom évite `trivy.yaml`, chargé par défaut par trivy : ces réglages s'appliqueraient aussi à l'analyse de l'image de production.
+
+severity: [MEDIUM, HIGH, CRITICAL]
+exit-code: 1
+ignorefile: .trivyignore.yaml
+
+scan:
+  scanners: [misconfig, secret]
+  skip-dirs: [node_modules, .venv, .git]
