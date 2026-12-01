@@ -6,8 +6,9 @@ from sqlalchemy import Connection, text
 
 from domain.addresses.address_origin import AddressOrigin
 from domain.source_records.address_attribution import MIN_ADDRESSES, MIN_CONTRIBUTIONS, MIN_SHARE
-from pipeline.runtime.observability.log_format import quantity
+from pipeline.runtime.observability.log_format import BRANCH, quantity
 from pipeline.runtime.observability.metrics import PhaseMetrics
+from pipeline.runtime.observability.progress import waiting
 
 _MARK = text(f"""
     WITH per_record AS (
@@ -36,7 +37,9 @@ _MARK = text(f"""
 
 def mark_addresses_given_to_all_authors(conn: Connection, logger: logging.Logger) -> PhaseMetrics:
     """Recalcule `addresses_given_to_all_authors` sur tous les enregistrements sources. L'appelant commite."""
-    added, removed = conn.execute(_MARK).one()
+    with waiting(f"{BRANCH}calcul en cours", logger) as line:
+        added, removed = conn.execute(_MARK).one()
+        line.erase()
     report = (
         f"{quantity(added, 'enregistrement source marqué', 'enregistrements sources marqués')},"
         f" {quantity(removed, 'marque retirée', 'marques retirées')}"
