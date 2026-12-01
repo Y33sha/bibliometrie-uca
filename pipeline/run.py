@@ -16,7 +16,7 @@ import signal
 import sys
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import FrameType
 from typing import NoReturn, cast
 
@@ -38,7 +38,7 @@ from pipeline.ingestion.credentials import source_credentials_missing
 from pipeline.phases import PERIMETER_STRUCTURES, PHASES
 from pipeline.runtime.context import PhaseContext, RunOptions
 from pipeline.runtime.execution import configure_pipeline_log, log, phase_context
-from pipeline.runtime.lock import PipelineAlreadyRunningError, pipeline_lock
+from pipeline.runtime.lock import PipelineAlreadyRunningError, RunLock, pipeline_lock
 from pipeline.runtime.modes import MODE_NAMES
 from pipeline.runtime.observability.exception_chain import failure_message, is_user_interruption
 from pipeline.runtime.observability.log_format import banner, phase_title, setting
@@ -235,10 +235,13 @@ def _run_title(args: argparse.Namespace, phases: list[Phase]) -> list[str]:
     return banner(settings)
 
 
-def _context(options: RunOptions) -> PhaseContext:
-    """Renvoie un contexte d'exécution, avec l'accès aux identifiants et au débit des sources."""
+def _context(options: RunOptions, run_lock: RunLock) -> PhaseContext:
+    """Renvoie un contexte d'exécution, avec l'accès aux identifiants et au débit des sources, et le verrou de chaque tâche."""
     return phase_context(
-        options, credentials_missing=source_credentials_missing, request_budget=request_budget
+        options,
+        credentials_missing=source_credentials_missing,
+        request_budget=request_budget,
+        hold_task=run_lock.hold_task,
     )
 
 
@@ -247,6 +250,7 @@ def _run_one_phase(
     *,
     options: RunOptions,
     recorder: PhaseExecutionRecorder,
+    run_lock: RunLock,
     prerequisites: Sequence[Task] = (),
 ) -> tuple[str, float]:
     """Exécute une phase et enregistre son observabilité. Renvoie son nom et sa durée.
@@ -265,10 +269,10 @@ def _run_one_phase(
             log.info("%s", line)
         phase_started_at = datetime.datetime.now(datetime.UTC)
         t0_phase = time.time()
-        ctx = _context(options)
+        ctx = _context(options, run_lock)
         try:
             execute_tasks(prerequisites, ctx)
-            metrics = run_phase(phase, ctx)
+            metrics = run_phase(phase, replace(ctx, phase=name))
         except (KeyboardInterrupt, Exception) as e:
             _stop_on_failure(
                 e,
@@ -335,7 +339,7 @@ def _stop_on_failure(
     sys.exit(130 if interrupted else 1)
 
 
-def _execute_phases(options: RunOptions, phases_to_run: list[Phase]) -> None:
+def _execute_phases(options: RunOptions, phases_to_run: list[Phase], run_lock: RunLock) -> None:
     """Déroule la séquence des phases avec observabilité par run, puis le récapitulatif de fin."""
     # Enregistre le run et chacune de ses phases : identifiant de séquence, entrées, sorties, statut.
     recorder = start_run(mode=options.mode, sources=[s for s in Source if s in options.sources])
@@ -354,6 +358,7 @@ def _execute_phases(options: RunOptions, phases_to_run: list[Phase]) -> None:
             phase,
             options=options,
             recorder=recorder,
+            run_lock=run_lock,
             prerequisites=(PERIMETER_STRUCTURES,) if phase is perimeter_phase else (),
         )
         for phase in phases_to_run
@@ -395,8 +400,8 @@ def main() -> None:
 
     # Une seule exécution à la fois sur la base : deux en parallèle s'interbloquent.
     try:
-        with pipeline_lock():
-            _execute_phases(_run_options(args), phases_to_run)
+        with pipeline_lock() as run_lock:
+            _execute_phases(_run_options(args), phases_to_run, run_lock)
     except PipelineAlreadyRunningError as exc:
         print(str(exc), file=sys.stderr)
         sys.exit(1)

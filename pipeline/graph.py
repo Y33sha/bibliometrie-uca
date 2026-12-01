@@ -71,6 +71,11 @@ def in_transaction(run: Callable[[Connection, logging.Logger], PhaseMetrics]) ->
     return execute
 
 
+def qualified_task_name(phase: str | None, task: str) -> str:
+    """Renvoie le nom d'une tâche préfixé du nom de sa phase : `publishing.attach_serials`. Une tâche de l'orchestrateur, hors phase, garde son nom."""
+    return f"{phase}.{task}" if phase else task
+
+
 def overlaps(a: str, b: str) -> bool:
     """Indique si deux données se recouvrent : même table, et même colonne si les deux désignent une colonne."""
     table_a, _, column_a = a.partition(".")

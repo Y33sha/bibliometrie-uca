@@ -1,6 +1,6 @@
-"""Verrou d'exécution du pipeline : une seule exécution à la fois sur une base.
+"""Verrous du pipeline : une seule exécution à la fois sur une base, et une tâche à la fois face aux écritures de l'administration.
 
-Le verrou est dans PostgreSQL : les tests ouvrent deux sessions, comme deux exécutions lancées depuis deux conteneurs.
+Les verrous sont dans PostgreSQL : les tests ouvrent deux sessions, comme deux exécutions lancées depuis deux conteneurs, ou une exécution et l'API.
 """
 
 import os
@@ -11,10 +11,13 @@ from sqlalchemy import create_engine, text
 
 from pipeline.runtime.lock import (
     PIPELINE_LOCK_KEY,
+    TASK_LOCK_CLASS,
     PipelineAlreadyRunningError,
     _holder,
     _identity,
+    hold_tasks_shared,
     pipeline_lock,
+    task_lock_key,
 )
 from tests.integration.helpers.db import database_url
 
@@ -62,6 +65,39 @@ def test_une_execution_interrompue_rend_le_verrou(sa_engine_pipeline) -> None:  
 
     with pipeline_lock():
         pass
+
+
+def test_une_tache_en_cours_refuse_son_verrou_partage(sa_engine_pipeline) -> None:
+    with pipeline_lock() as run_lock, run_lock.hold_task("persons.resolve_persons"):
+        with sa_engine_pipeline.connect() as admin:
+            occupees = hold_tasks_shared(
+                admin, ["persons.resolve_persons", "finalize.publication_counts"]
+            )
+            admin.rollback()
+
+    assert occupees == ["persons.resolve_persons"]
+
+
+def test_la_fin_de_la_tache_rend_son_verrou_partage(sa_engine_pipeline) -> None:
+    with pipeline_lock() as run_lock:
+        with run_lock.hold_task("persons.resolve_persons"):
+            pass
+        with sa_engine_pipeline.connect() as admin:
+            assert hold_tasks_shared(admin, ["persons.resolve_persons"]) == []
+            admin.rollback()
+
+
+def test_une_transaction_qui_tient_le_verrou_partage_retarde_la_tache(sa_engine_pipeline) -> None:
+    """La tâche démarre seulement à la fin de la transaction de l'administration."""
+    key = task_lock_key("persons.resolve_persons")
+    with sa_engine_pipeline.connect() as admin, sa_engine_pipeline.connect() as pipeline:
+        assert hold_tasks_shared(admin, ["persons.resolve_persons"]) == []
+        prise = text("SELECT pg_try_advisory_lock(:cls, :key)")
+        params = {"cls": TASK_LOCK_CLASS, "key": key}
+        assert pipeline.execute(prise, params).scalar_one() is False
+        admin.commit()
+        assert pipeline.execute(prise, params).scalar_one() is True
+        pipeline.execute(text("SELECT pg_advisory_unlock(:cls, :key)"), params)
 
 
 def test_une_autre_base_du_cluster_ne_passe_pas_pour_le_detenteur(sa_engine_pipeline) -> None:
