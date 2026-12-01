@@ -44,7 +44,7 @@ def _rows(text: str) -> list[list[str]]:
                 "idHAL",
                 "IdRef",
                 "Corps",
-                "Laboratoire",
+                "Unité",
                 "Publications",
             ],
         ),
