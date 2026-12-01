@@ -54,6 +54,17 @@ from interfaces.api.filters import (
 )
 from interfaces.api.models import DeletedResponse
 from interfaces.api.params import TOP_SUBJECTS_LIMIT, SearchTerm, TopSubjectsLimit
+from interfaces.api.pipeline_guard import (
+    STRUCTURE_CREATE,
+    STRUCTURE_DELETE,
+    STRUCTURE_FILIATION_CREATE,
+    STRUCTURE_FILIATION_DELETE,
+    STRUCTURE_NAME_FORM_DELETE,
+    STRUCTURE_NAME_FORM_WRITE,
+    STRUCTURE_RELATION_WRITE,
+    STRUCTURE_UPDATE,
+    guarded,
+)
 from interfaces.api.rate_limit import ExportSlot, export_rate_limit, export_slot
 
 router = APIRouter(prefix="/api/structures", tags=["structures"])
@@ -145,7 +156,7 @@ def export_structures_csv(
     )
 
 
-@router.post("", response_model=StructureOut)
+@router.post("", response_model=StructureOut, dependencies=guarded(STRUCTURE_CREATE))
 def create_structure(
     data: StructureCreate,
     structures: StructureService = Depends(structure_service),
@@ -157,7 +168,11 @@ def create_structure(
 # ── Relations entre structures ───────────────────────────────────
 
 
-@router.post("/relations", response_model=StructureRelationOut)
+@router.post(
+    "/relations",
+    response_model=StructureRelationOut,
+    dependencies=guarded(STRUCTURE_RELATION_WRITE),
+)
 def create_relation(
     data: RelationCreate,
     structures: StructureService = Depends(structure_service),
@@ -169,7 +184,11 @@ def create_relation(
     return StructureRelationOut.model_validate(structures.create_relation(data))
 
 
-@router.put("/relations/{relation_id}", response_model=StructureRelationOut)
+@router.put(
+    "/relations/{relation_id}",
+    response_model=StructureRelationOut,
+    dependencies=guarded(STRUCTURE_RELATION_WRITE),
+)
 def update_relation(
     relation_id: int,
     data: RelationUpdate,
@@ -179,7 +198,11 @@ def update_relation(
     return StructureRelationOut.model_validate(structures.update_relation(relation_id, data))
 
 
-@router.delete("/relations/{relation_id}", response_model=DeletedResponse)
+@router.delete(
+    "/relations/{relation_id}",
+    response_model=DeletedResponse,
+    dependencies=guarded(STRUCTURE_RELATION_WRITE),
+)
 def delete_relation(
     relation_id: int,
     structures: StructureService = Depends(structure_service),
@@ -192,7 +215,11 @@ def delete_relation(
 # ── Filiations entre structures ──────────────────────────────────
 
 
-@router.post("/filiations", response_model=StructureFiliationOut)
+@router.post(
+    "/filiations",
+    response_model=StructureFiliationOut,
+    dependencies=guarded(STRUCTURE_FILIATION_CREATE),
+)
 def create_filiation(
     data: FiliationCreate,
     structures: StructureService = Depends(structure_service),
@@ -204,7 +231,11 @@ def create_filiation(
     return StructureFiliationOut.model_validate(structures.create_filiation(data))
 
 
-@router.delete("/filiations/{filiation_id}", response_model=DeletedResponse)
+@router.delete(
+    "/filiations/{filiation_id}",
+    response_model=DeletedResponse,
+    dependencies=guarded(STRUCTURE_FILIATION_DELETE),
+)
 def delete_filiation(
     filiation_id: int,
     structures: StructureService = Depends(structure_service),
@@ -218,7 +249,9 @@ def delete_filiation(
 # Une forme de nom est une écriture sous laquelle une structure se reconnaît dans le texte brut d'une adresse. La phase `affiliations` les charge toutes et les cherche dans les adresses ; ces routes les éditent.
 
 
-@router.post("/name-forms", response_model=NameFormOut)
+@router.post(
+    "/name-forms", response_model=NameFormOut, dependencies=guarded(STRUCTURE_NAME_FORM_WRITE)
+)
 def create_name_form(
     data: NameFormCreate,
     structures: StructureService = Depends(structure_service),
@@ -242,7 +275,11 @@ def get_name_form(
     return row
 
 
-@router.put("/name-forms/{form_id}", response_model=NameFormOut)
+@router.put(
+    "/name-forms/{form_id}",
+    response_model=NameFormOut,
+    dependencies=guarded(STRUCTURE_NAME_FORM_WRITE),
+)
 def update_name_form(
     form_id: int,
     data: NameFormUpdate,
@@ -252,7 +289,11 @@ def update_name_form(
     return NameFormOut.model_validate(structures.update_name_form(form_id, data))
 
 
-@router.delete("/name-forms/{form_id}", response_model=DeletedResponse)
+@router.delete(
+    "/name-forms/{form_id}",
+    response_model=DeletedResponse,
+    dependencies=guarded(STRUCTURE_NAME_FORM_DELETE),
+)
 def delete_name_form(
     form_id: int,
     structures: StructureService = Depends(structure_service),
@@ -346,7 +387,7 @@ def get_structure_deletion_impact(
     return impact
 
 
-@router.put("/{structure_id}", response_model=StructureOut)
+@router.put("/{structure_id}", response_model=StructureOut, dependencies=guarded(STRUCTURE_UPDATE))
 def update_structure(
     structure_id: int,
     data: StructureUpdate,
@@ -359,7 +400,9 @@ def update_structure(
     return StructureOut.model_validate(structures.update_structure(structure_id, data))
 
 
-@router.delete("/{structure_id}", response_model=DeletedResponse)
+@router.delete(
+    "/{structure_id}", response_model=DeletedResponse, dependencies=guarded(STRUCTURE_DELETE)
+)
 def delete_structure(
     structure_id: int,
     structures: StructureService = Depends(structure_service),

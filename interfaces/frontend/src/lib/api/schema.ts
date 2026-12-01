@@ -2690,7 +2690,7 @@ export interface paths {
          *
          *     Seuls les champs présents dans le corps de la requête sont écrits. Renvoie 404 sur une revue inconnue.
          *
-         *     Un changement de type de la revue requalifie ses publications, dans la même transaction (`requalify_publications_for_serial`). La route `type-change-impact` en donne l'ampleur avant confirmation.
+         *     Un changement de type de la revue requalifie ses publications, dans la même transaction (`requalify_publications_for_serial`). La route `type-change-impact` en donne l'ampleur avant confirmation. La garde des écritures concurrentes d'un run dépend de ce changement (`hold_pipeline`).
          */
         put: operations["update_serial_api_serials__serial_id__put"];
         post?: never;

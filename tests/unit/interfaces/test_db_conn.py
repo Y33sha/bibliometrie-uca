@@ -1,15 +1,14 @@
 """Transaction de la requête : `db_conn` commite une écriture réussie avec ses événements d'audit, annule une écriture en erreur, et une seule connexion sert toute la requête."""
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 from types import SimpleNamespace
 
 import pytest
 from fastapi.dependencies.models import Dependant
-from fastapi.routing import APIRoute
-from starlette.routing import BaseRoute
 
 from interfaces.api import deps
 from interfaces.api.app import app
+from tests.helpers.api_routes import api_routes
 
 
 class _Connection:
@@ -68,15 +67,6 @@ def test_une_lecture_ne_committe_rien(connexion):
     assert connexion.gestes == ["close"]
 
 
-def _routes(routes: Iterable[BaseRoute]) -> Iterator[APIRoute]:
-    """Parcourt les routes de l'application, y compris celles des routeurs inclus."""
-    for route in routes:
-        if isinstance(route, APIRoute):
-            yield route
-        elif (routeur := getattr(route, "original_router", None)) is not None:
-            yield from _routes(routeur.routes)
-
-
 def _dependances(dependant: Dependant) -> Iterator[Dependant]:
     for sous_dependance in dependant.dependencies:
         yield sous_dependance
@@ -87,7 +77,7 @@ def test_la_connexion_de_la_requete_est_declaree_avec_un_seul_scope() -> None:
     """Une déclaration d'un autre scope ouvrirait une seconde connexion dans la même requête, avec sa propre transaction."""
     scopes = [
         (route.path, dependance.scope)
-        for route in _routes(app.routes)
+        for route in api_routes(app.routes)
         for dependance in _dependances(route.dependant)
         if dependance.call is deps.db_conn
     ]

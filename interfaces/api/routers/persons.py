@@ -64,6 +64,17 @@ from interfaces.api.params import (
     TextParam,
     TopSubjectsLimit,
 )
+from interfaces.api.pipeline_guard import (
+    CONTRIBUTION_REJECTION,
+    DISTINCT_PERSONS,
+    PERSON_EXCLUSION,
+    PERSON_IDENTIFIER_ADD,
+    PERSON_IDENTIFIER_STATUS,
+    PERSON_MERGE,
+    PERSON_NAME,
+    PERSON_NAME_FORM_STATUS,
+    guarded,
+)
 from interfaces.api.rate_limit import ExportSlot, export_rate_limit, export_slot
 
 router = APIRouter(prefix="/api/persons", tags=["persons"])
@@ -250,7 +261,7 @@ def suspect_attributions(
     return queries.suspect_attributions(page=page, per_page=per_page)
 
 
-@router.post("/mark-distinct", response_model=OkResponse)
+@router.post("/mark-distinct", response_model=OkResponse, dependencies=guarded(DISTINCT_PERSONS))
 def mark_persons_distinct(
     body: MarkDistinctPersons,
     persons: PersonService = Depends(person_service),
@@ -266,7 +277,11 @@ def mark_persons_distinct(
 # ── Registre des identifiants ────────────────────────────────────
 
 
-@router.patch("/identifiers/{ident_id}/status", response_model=IdentifierStatusResponse)
+@router.patch(
+    "/identifiers/{ident_id}/status",
+    response_model=IdentifierStatusResponse,
+    dependencies=guarded(PERSON_IDENTIFIER_STATUS),
+)
 def update_identifier_status(
     ident_id: int,
     body: UpdateIdentifierStatus,
@@ -394,7 +409,11 @@ def name_form_contributions(
 # ── Une personne : identifiants ──────────────────────────────────
 
 
-@router.post("/{person_id}/identifiers", response_model=AddIdentifierResponse)
+@router.post(
+    "/{person_id}/identifiers",
+    response_model=AddIdentifierResponse,
+    dependencies=guarded(PERSON_IDENTIFIER_ADD),
+)
 def add_person_identifier(
     person_id: int,
     data: AddIdentifier,
@@ -421,7 +440,9 @@ def add_person_identifier(
 # ── Une personne : exclusion, renommage, fusion, distinction, détachement ─
 
 
-@router.patch("/{person_id}/exclusion", response_model=OkResponse)
+@router.patch(
+    "/{person_id}/exclusion", response_model=OkResponse, dependencies=guarded(PERSON_EXCLUSION)
+)
 def set_person_exclusion(
     person_id: int,
     body: SetPersonExclusion,
@@ -435,7 +456,7 @@ def set_person_exclusion(
     return OkResponse()
 
 
-@router.patch("/{person_id}/name", response_model=OkResponse)
+@router.patch("/{person_id}/name", response_model=OkResponse, dependencies=guarded(PERSON_NAME))
 def update_person_name(
     person_id: int,
     body: UpdatePersonName,
@@ -449,7 +470,7 @@ def update_person_name(
     return OkResponse()
 
 
-@router.post("/{person_id}/merge", response_model=MergeResponse)
+@router.post("/{person_id}/merge", response_model=MergeResponse, dependencies=guarded(PERSON_MERGE))
 def merge_persons(
     person_id: int,
     body: MergeRequest,
@@ -463,7 +484,11 @@ def merge_persons(
     return MergeResponse(merged=True, source_id=source_id, target_id=target_id)
 
 
-@router.delete("/{person_id}/distinct-persons/{other_id}", response_model=OkResponse)
+@router.delete(
+    "/{person_id}/distinct-persons/{other_id}",
+    response_model=OkResponse,
+    dependencies=guarded(DISTINCT_PERSONS),
+)
 def unmark_persons_distinct(
     person_id: int,
     other_id: int,
@@ -474,7 +499,11 @@ def unmark_persons_distinct(
     return OkResponse()
 
 
-@router.post("/{person_id}/detach-contributions", response_model=DetachContributionsResponse)
+@router.post(
+    "/{person_id}/detach-contributions",
+    response_model=DetachContributionsResponse,
+    dependencies=guarded(CONTRIBUTION_REJECTION),
+)
 def detach_contributions(
     person_id: int,
     body: DetachContributions,
@@ -486,7 +515,11 @@ def detach_contributions(
     )
 
 
-@router.patch("/{person_id}/name-forms/status", response_model=NameFormStatusResponse)
+@router.patch(
+    "/{person_id}/name-forms/status",
+    response_model=NameFormStatusResponse,
+    dependencies=guarded(PERSON_NAME_FORM_STATUS),
+)
 def update_name_form_status(
     person_id: int,
     body: UpdateNameFormStatus,

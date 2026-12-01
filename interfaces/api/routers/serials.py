@@ -31,7 +31,7 @@ from infrastructure.read_models.serials.models import (
 from infrastructure.read_models.serials.queries import SerialQueries
 from infrastructure.read_models.subjects.models import SubjectFrequency
 from interfaces.api.csv_export import csv_response
-from interfaces.api.deps import entity_detail, serial_queries, serial_service
+from interfaces.api.deps import DbConn, entity_detail, serial_queries, serial_service
 from interfaces.api.entity_detail import EntityDetail
 from interfaces.api.filters import TOGGLE_VALUES, parse_vocabulary_csv
 from interfaces.api.models import (
@@ -44,6 +44,13 @@ from interfaces.api.models import (
     TotalCountResponse,
 )
 from interfaces.api.params import TOP_SUBJECTS_LIMIT, SearchTerm, TopSubjectsLimit
+from interfaces.api.pipeline_guard import (
+    SERIAL_FIELDS,
+    SERIAL_MERGE,
+    SERIAL_REQUALIFICATION,
+    guarded,
+    hold_pipeline,
+)
 from interfaces.api.rate_limit import ExportSlot, export_rate_limit, export_slot
 
 router = APIRouter(prefix="/api/serials", tags=["serials"])
@@ -242,6 +249,7 @@ def get_serial_subjects(
 @router.post(
     "/{serial_id}/type-change-impact",
     response_model=SerialTypeChangeImpact,
+    dependencies=guarded(SERIAL_REQUALIFICATION),
 )
 def get_type_change_impact(
     serial_id: int,
@@ -262,19 +270,22 @@ def get_type_change_impact(
 def update_serial(
     serial_id: int,
     body: SerialUpdate,
+    conn: DbConn,
     serials: SerialService = Depends(serial_service),
 ) -> OkResponse:
     """Met à jour une revue, champ par champ.
 
     Seuls les champs présents dans le corps de la requête sont écrits. Renvoie 404 sur une revue inconnue.
 
-    Un changement de type de la revue requalifie ses publications, dans la même transaction (`requalify_publications_for_serial`). La route `type-change-impact` en donne l'ampleur avant confirmation.
+    Un changement de type de la revue requalifie ses publications, dans la même transaction (`requalify_publications_for_serial`). La route `type-change-impact` en donne l'ampleur avant confirmation. La garde des écritures concurrentes d'un run dépend de ce changement (`hold_pipeline`).
     """
+    requalifies = serials.requalifies(serial_id, body)
+    hold_pipeline(conn, SERIAL_REQUALIFICATION if requalifies else SERIAL_FIELDS)
     serials.update_serial(serial_id, body)
     return OkResponse()
 
 
-@router.post("/{serial_id}/merge", response_model=MergeResponse)
+@router.post("/{serial_id}/merge", response_model=MergeResponse, dependencies=guarded(SERIAL_MERGE))
 def merge(
     serial_id: int,
     body: MergeRequest,
