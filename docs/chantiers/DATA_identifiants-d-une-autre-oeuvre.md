@@ -77,6 +77,7 @@ Paires d'une même publication aux titres éloignés, revues en phase 1.
 - Les thèses ont une règle propre.
 - La règle compare l'émetteur de l'identifiant cité à l'émetteur de l'identifiant propre de l'enregistrement source : le dépôt HAL pour HAL, l'émetteur du DOI propre (Crossref ou DataCite) pour OpenAlex et ScanR. Œuvres distinctes : l'enregistrement source perd l'identifiant cité.
 - L'émetteur fait foi sur les métadonnées de son identifiant. Un agrégateur au titre éloigné de celui de l'émetteur de son DOI propre garde ce DOI.
+- Les titres secondaires HAL (`title_s`) restent hors du stockage. Ils changent la décision d'une seule situation : une traduction imprimée à d'autres pages.
 
 ## Phasage
 
@@ -87,7 +88,6 @@ Paires d'une même publication aux titres éloignés, revues en phase 1.
 - [x] DOI cités par OpenAlex : 122 paires d'une même publication, revues dans `revue_doi_openalex.csv`.
   - 116 mêmes œuvres : 39 thèses traduites, 37 preprints au titre changé, 17 fichiers d'un jeu de données, 14 traductions, 6 titres génériques ou réduits au DOI, 2 chapitres Cairn, 1 titre d'un autre article chez OpenAlex.
   - Chaque fichier d'un jeu de données a pour cible (`DATACITE_PACKAGE_PIECE`) le DOI propre de l'enregistrement OpenAlex.
-  - L'enregistrement Crossref d'une thèse theses.fr (10.70675) donne le titre dans l'autre langue en tête du résumé (`<jats:title>`).
   - 6 œuvres distinctes : 2 DOI d'infrastructure INRAE (type DataCite `Service`), 4 preprints dont 2 probables.
 - [x] Rubriques de comptes rendus de même première page que leur premier compte rendu (`rubriques.py`) : 5 rubriques, 9 paires.
   - Cairn, rubrique plus longue que le compte rendu (103-110 face à 103-107) : la dernière page distingue les deux œuvres.
@@ -104,7 +104,8 @@ Paires d'une même publication aux titres éloignés, revues en phase 1.
 
 ### Phase 2 — Titres secondaires
 
-- [ ] Stockage des titres secondaires des dépôts HAL (`title_s`) et des thèses.
+- [x] Apport des titres theses.fr de chaque langue (`titres`), mesuré par `titres_theses.py`. Ils expliquent 1 345 des 1 357 paires aux titres éloignés avec une thèse. 10 paires restent faute de payload theses.fr dans le stockage brut, 2 sont des traductions absentes de theses.fr.
+- [ ] Stockage des titres theses.fr de chaque langue.
 
 ### Phase 3 — Règles
 
