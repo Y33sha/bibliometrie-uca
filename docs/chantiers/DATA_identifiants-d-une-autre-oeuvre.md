@@ -57,7 +57,7 @@ Paires d'une même publication avec un dépôt HAL, aux titres éloignés de tou
 
 - WoS est hors du chantier : l'abonnement prend fin.
 - Les thèses ont une règle propre.
-- La règle compare l'émetteur de l'identifiant cité à l'émetteur de l'identifiant propre de l'enregistrement source : le dépôt HAL pour HAL, l'enregistrement Crossref du DOI propre pour OpenAlex et ScanR. Œuvres distinctes : l'enregistrement source perd l'identifiant cité.
+- La règle compare l'émetteur de l'identifiant cité à l'émetteur de l'identifiant propre de l'enregistrement source : le dépôt HAL pour HAL, l'émetteur du DOI propre (Crossref ou DataCite) pour OpenAlex et ScanR. Œuvres distinctes : l'enregistrement source perd l'identifiant cité.
 - L'émetteur fait foi sur les métadonnées de son identifiant. Un agrégateur au titre éloigné de celui de l'émetteur de son DOI propre garde ce DOI.
 
 ## Phasage
@@ -71,13 +71,18 @@ Paires d'une même publication avec un dépôt HAL, aux titres éloignés de tou
   - Chaque fichier d'un jeu de données a pour cible (`DATACITE_PACKAGE_PIECE`) le DOI propre de l'enregistrement OpenAlex.
   - L'enregistrement Crossref d'une thèse theses.fr (10.70675) donne le titre dans l'autre langue en tête du résumé (`<jats:title>`).
   - 6 œuvres distinctes : 2 DOI d'infrastructure INRAE (type DataCite `Service`), 4 preprints dont 2 probables.
-- [ ] Rubriques Cairn de comptes rendus de même première page que leur premier compte rendu.
-- [x] DOI DataCite cités par HAL : 68 paires d'une même publication, revues dans `revue_datacite_hal.csv`. 56 œuvres distinctes, 10 mêmes œuvres, 2 indéterminées.
+- [x] Rubriques de comptes rendus de même première page que leur premier compte rendu (`rubriques.py`) : 5 rubriques, 9 paires.
+  - Cairn, rubrique plus longue que le compte rendu (103-110 face à 103-107) : la dernière page distingue les deux œuvres.
+  - Cairn, compte rendu saisi dans HAL avec la pagination de toute la rubrique (201-221) : seul le titre de rubrique distingue les deux œuvres.
+  - OpenAlex, 3 rubriques des Classiques Garnier avec les pages d'un compte rendu. Leur DOI propre est un DOI DataCite : son suffixe donne la première page de la rubrique.
+  - 276 des 284 paires de même première page ont la même dernière page. Leurs 51 titres génériques sont surtout des chapitres Cairn titrés du nom du livre (32), des introductions ou conclusions (9) et des éditoriaux (4).
+- [x] DOI DataCite cités par HAL : 68 paires d'une même publication, revues dans `revue_datacite_hal.csv`. 56 œuvres distinctes, 12 mêmes œuvres.
   - Types de ressource DataCite autres que `Text`, `Preprint`, `Report` et `ConferencePaper` : 15 œuvres distinctes sur 15. Infrastructures (`Service`), événement, logiciel, vidéo, jeu de données, recueil de résumés.
   - Classiques Garnier (10.15122, 10.48611) : le suffixe du DOI donne la première page (`.p.0341`). Autre première page que le dépôt HAL : 16 œuvres distinctes sur 16. Même première page : 3 mêmes œuvres, et une rubrique « Comptes rendus ».
   - Classiques Garnier : un numéro de revue a le type `Book`. Face à un article, 5 œuvres distinctes sur 5.
   - arXiv : 5 mêmes œuvres, preprints au titre changé. 7 œuvres distinctes, dont 5 sans auteur commun : preprints cités en référence.
   - 17 des 56 paires d'œuvres distinctes sont sans auteur commun.
+  - Un seul DOI aux titres éloignés résout vers le dépôt HAL qui le cite, sans titre secondaire : l'agence DOI reste la référence.
 
 ### Phase 2 — Titres secondaires
 
