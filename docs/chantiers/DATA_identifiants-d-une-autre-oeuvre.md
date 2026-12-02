@@ -33,6 +33,7 @@ Identifiants actifs d'un enregistrement source, hors rôle `related`, face à le
 
 - Les titres éloignés de WoS et des thèses sont surtout des traductions. WoS donne un titre anglais. Une thèse a un titre français et un titre anglais.
 - 289 des 3 000 dépôts HAL d'un échantillon de payloads bruts ont plusieurs titres (`title_s`), le plus souvent l'original et sa traduction. La normalisation garde le premier. Ces titres secondaires expliquent environ 40 % des titres éloignés d'une paire avec un dépôt HAL.
+- Dans une même publication, les titres secondaires HAL expliquent 484 paires d'un identifiant HAL ou d'un DOI. 175 ont la même première page, 296 sont sans pagination, 8 se chevauchent ou se contiennent. 482 ont un auteur commun. Les 5 paires aux paginations disjointes sont deux situations : une traduction imprimée à d'autres pages, et une pagination Crossref « 0-0 ».
 
 Paires d'une même publication avec un dépôt HAL, aux titres éloignés de tous les titres du dépôt, par pagination du dépôt face à l'autre enregistrement source. Une pagination réduite à un nombre (nombre de pages, numéro d'article) compte comme absente.
 
@@ -52,6 +53,23 @@ Paires d'une même publication avec un dépôt HAL, aux titres éloignés de tou
 - 122 des 166 dépôts HAL sans pagination de ces paires sont sans `page_s`. Les autres ont une pagination non numérique (« S40-S51 ») ou un nombre seul.
 - Un conteneur typé comme son contenu échappe aux règles de conteneur : rubrique ou session typée article par Crossref, partie d'ouvrage typée chapitre.
 - 32 enregistrements sources OpenAlex ou ScanR contiennent les identifiants de plusieurs dépôts HAL aux titres éloignés du leur, pour 73 dépôts. Le plus gros réunit 7 dépôts.
+
+### Signaux mesurés
+
+Paires d'une même publication aux titres éloignés, revues en phase 1.
+
+| Signal | Verdict | Paires revues |
+|---|---|---|
+| Dépôt HAL compris dans la pagination de l'autre enregistrement source | Œuvres distinctes | 40 sur 40 |
+| Paginations disjointes | Œuvres distinctes | 15 sur 18 ; traduction imprimée ailleurs dans le même numéro |
+| Même première page | Même œuvre | 27 sur 28 ; recueil de résumés chez OpenAlex, avec les pages d'une communication |
+| Titre de rubrique (« comptes rendus », « recensions ») | Œuvres distinctes | 40 sur 40, parmi 57 paires |
+| Type de ressource DataCite autre que `Text`, `Preprint`, `Report`, `ConferencePaper` | Œuvres distinctes | 15 sur 15 |
+| Première page du suffixe d'un DOI des Classiques Garnier, autre que celle du dépôt HAL | Œuvres distinctes | 16 sur 16 |
+| Numéro de revue des Classiques Garnier (type DataCite `Book`) face à un article | Œuvres distinctes | 5 sur 5 |
+| Aucun auteur commun | Œuvres distinctes | 23 sur 24 ; 23 des 114 paires d'œuvres distinctes |
+| DOI de preprint | Même œuvre | 43 sur 54 ; titre changé, pagination absente |
+| Titre générique ou réduit au DOI (« OUP accepted manuscript ») | Même œuvre | 7 sur 7 |
 
 ## Décisions
 
@@ -90,9 +108,10 @@ Paires d'une même publication avec un dépôt HAL, aux titres éloignés de tou
 
 ### Phase 3 — Règles
 
-- [ ] Identifiant d'une autre œuvre : identifiant HAL, DOI Crossref ou DataCite, face à l'émetteur. Signaux : titres éloignés de tous les titres de l'émetteur, pagination comprise dans celle de l'autre ou disjointe.
+- [ ] Identifiant d'une autre œuvre : identifiant HAL, DOI Crossref ou DataCite, face à l'émetteur. Candidats : titres éloignés de tous les titres de l'émetteur. Décision : signaux mesurés.
+- [ ] DOI à cible : comparaison à l'émetteur de la cible.
 - [ ] Thèses.
-- [ ] Titre Crossref réduit au DOI, hors comparaison.
+- [ ] Titre réduit au DOI ou générique, hors comparaison.
 - [ ] Forme secondaire DataCite : vérification ouvrage/chapitre (116411).
 - [ ] Effet sur le stock : publications scindées, revue d'un échantillon.
 
@@ -104,3 +123,4 @@ Paires d'une même publication avec un dépôt HAL, aux titres éloignés de tou
 
 - Mesure de la distance des titres : part de mots communs (`distant_titles`) ou distance de Jaro-Winkler.
 - Contenu d'une rubrique ou d'une session : son seul DOI est celui du conteneur.
+- DOI de preprint hors comparaison : 11 œuvres distinctes sur 54 paires revues, dont 5 preprints arXiv sans auteur commun.
