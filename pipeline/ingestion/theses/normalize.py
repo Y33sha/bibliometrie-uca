@@ -33,6 +33,7 @@ from pipeline.ingestion.theses.payload import (
     awaits_diffusion,
     derive_theses_doc_type,
     intranet_only,
+    thesis_titles,
 )
 
 
@@ -74,6 +75,9 @@ def _build_source_extras(thesis: Mapping[str, JsonValue]) -> dict[str, JsonValue
         source_extras[SourceExtra.DATE_SOUTENANCE] = ds
     if di:
         source_extras[SourceExtra.DATE_INSCRIPTION] = di
+
+    if titles := thesis_titles(thesis):
+        source_extras[SourceExtra.TITLES] = titles
 
     institution = as_mapping(thesis.get("etabSoutenance"))
     if intranet_only(thesis):

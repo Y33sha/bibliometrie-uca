@@ -105,7 +105,8 @@ Paires d'une même publication aux titres éloignés, revues en phase 1.
 ### Phase 2 — Titres secondaires
 
 - [x] Apport des titres theses.fr de chaque langue (`titres`), mesuré par `titres_theses.py`. Ils expliquent 1 345 des 1 357 paires aux titres éloignés avec une thèse. 10 paires restent faute de payload theses.fr dans le stockage brut, 2 sont des traductions absentes de theses.fr.
-- [ ] Stockage des titres theses.fr de chaque langue.
+- [x] Stockage des titres theses.fr de chaque langue : clé `titles` de `source_extras`, écrite par la normalisation theses.fr.
+- [ ] Titres du stock : oneshot `write_theses_titles`, 5 975 thèses. Les 50 thèses sans payload dans le stockage brut attendent `fetch_stale`.
 
 ### Phase 3 — Règles
 

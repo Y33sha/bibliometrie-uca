@@ -54,6 +54,8 @@ class SourceExtra(StrEnum):
     """Partenaires de recherche (theses.fr)."""
     INTRANET_ONLY = "intranet_only"
     """Thèse réservée à l'intranet de son établissement, cas de diffusion STAR 5 et 6 (theses.fr)."""
+    TITLES = "titles"
+    """Titres de la thèse, par code de langue (theses.fr)."""
     PATENT_APPLICATIONS = "patent_applications"
     """Demandes de la famille de brevets, avec leurs numéros et leurs dates (OPS)."""
     PATENT_APPLICANTS = "patent_applicants"

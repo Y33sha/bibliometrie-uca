@@ -72,6 +72,12 @@ class TestBuildSourceMeta:
         meta = _build_source_extras({"dateSoutenance": "15/03/2024"})
         assert meta == {"date_soutenance": "2024-03-15"}
 
+    def test_titles_by_language(self):
+        meta = _build_source_extras(
+            {"titres": {"fr": "La science en mouvement", "en": "Science in motion", "es": " "}}
+        )
+        assert meta == {"titles": {"fr": "La science en mouvement", "en": "Science in motion"}}
+
     def test_etablissement(self):
         meta = _build_source_extras(
             {

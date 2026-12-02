@@ -12,7 +12,7 @@ from domain.contributions.contribution_roles import (
     merge_roles,
 )
 from domain.persons.contributor_name import ContributorName
-from domain.types import JsonValue, as_mapping, as_sequence, as_str
+from domain.types import JsonValue, as_mapping, as_sequence, as_str, as_text
 from pipeline.ingestion.common.source_contributions import contributor_identifiers
 
 _INTERNET_CASES = frozenset({"cas1", "cas2", "cas3", "cas4"})
@@ -29,6 +29,15 @@ def awaits_diffusion(thesis: Mapping[str, JsonValue]) -> bool:
 def intranet_only(thesis: Mapping[str, JsonValue]) -> bool:
     """Vrai pour une thèse réservée à l'intranet de son établissement (cas 5 et 6)."""
     return as_str(thesis.get("cas")) in ("cas5", "cas6")
+
+
+def thesis_titles(thesis: Mapping[str, JsonValue]) -> dict[str, str]:
+    """Renvoie les titres de la thèse par code de langue (`titres`), sans les titres vides."""
+    return {
+        language: title
+        for language, value in as_mapping(thesis.get("titres")).items()
+        if (title := as_text(value))
+    }
 
 
 def derive_theses_doc_type(defense_date: str | None) -> str:
