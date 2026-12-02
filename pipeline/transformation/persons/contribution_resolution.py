@@ -5,9 +5,10 @@ Les épinglages s'appliquent d'abord : une contribution à contribution source �
 Sont décidées :
 
 - les contributions sans personne du périmètre, ou ayant une contribution source épinglée, ou une contribution source à identifiant fiable d'attribution confirmée ou authentifiée, à une personne non marquée hors périmètre ;
-- les contributions non manuelles de la file.
+- les contributions non manuelles de la file ;
+- à chaque passage, les contributions non manuelles hors du périmètre, d'une publication à indice de la publication seule ou rattachées par le nom.
 
-Une contribution de la file garde sa personne si sa décision la désigne encore, et la perd sinon. `--rebuild-persons` met en file toutes les contributions rattachées hors épinglage. Les contributions se décident par lots de publications, contre l'index chargé en début de tâche. Le contexte d'une contribution départage les personnes candidates d'une forme de nom ambiguë (`decide_with_tie_break`). Les contributions du périmètre au nom inconnu sont traitées ensuite, une à une, contre l'index tenu à jour. Chacune rejoint une personne créée dans le même passage, ou fonde la sienne (`create_persons`).
+Une contribution décidée garde sa personne si sa décision la désigne encore, et la perd sinon. `--rebuild-persons` met en file toutes les contributions rattachées hors épinglage. Les contributions se décident par lots de publications, contre l'index chargé en début de tâche. Le contexte d'une contribution départage les personnes candidates d'une forme de nom ambiguë (`decide_with_tie_break`). Les contributions du périmètre au nom inconnu sont traitées ensuite, une à une, contre l'index tenu à jour. Chacune rejoint une personne créée dans le même passage, ou fonde la sienne (`create_persons`).
 """
 
 from collections import Counter, defaultdict
@@ -61,6 +62,7 @@ from pipeline.runtime.observability.log_format import (
 from pipeline.runtime.observability.logging_scope import ScopedOrPlainLogger
 from pipeline.runtime.observability.progress import Progress, track_progress, waiting
 from pipeline.transformation.persons.first_names import complete_reduced_first_names
+from pipeline.transformation.persons.metrics import IDENTIFIED_KEY
 from pipeline.transformation.persons.person_writes import add_identifiers_from_contributions
 from pipeline.transformation.persons.populate_person_name_forms import (
     populate as populate_person_name_forms,
@@ -196,6 +198,7 @@ _WRITE_SQL = text("""
         AS u(id, person_id, mode)
     WHERE g.id = u.id
       AND (g.person_id, g.resolution_mode::text) IS DISTINCT FROM (u.person_id, u.mode)
+    RETURNING g.id, old.person_id IS DISTINCT FROM new.person_id AS person_changed
 """)
 """Seules les contributions dont la personne ou le mode change sont écrites."""
 
@@ -405,19 +408,22 @@ def release_contributions(conn: Connection, decisions: dict[int, ContributionDec
     ).rowcount
 
 
-def write_decisions(conn: Connection, decisions: dict[int, ContributionDecision]) -> int:
-    """Écrit la personne et le mode des contributions rattachées, quand ils changent. Renvoie le nombre de contributions écrites."""
+def write_decisions(
+    conn: Connection, decisions: dict[int, ContributionDecision]
+) -> tuple[int, set[int]]:
+    """Écrit la personne et le mode des contributions rattachées, quand ils changent. Renvoie le nombre de contributions écrites, et celles dont la personne change."""
     matched = [
         (contribution_id, d.person_id, str(d.reason))
         for contribution_id, d in decisions.items()
         if d.outcome == ContributionOutcome.MATCH
     ]
     if not matched:
-        return 0
+        return 0, set()
     ids, persons, modes = zip(*matched, strict=True)
-    return conn.execute(
+    rows = conn.execute(
         _WRITE_SQL, {"ids": list(ids), "persons": list(persons), "modes": list(modes)}
-    ).rowcount
+    ).all()
+    return len(rows), {row.id for row in rows if row.person_changed}
 
 
 def attribute_identifiers(
@@ -549,16 +555,23 @@ _MODE_LABELS: dict[ContributionMatchReason, str] = {
 """Libellés des modes de rattachement dans le journal."""
 
 
-def _log_identified(
-    logger: ScopedOrPlainLogger, decisions: dict[int, ContributionDecision], pinned: int
-) -> None:
-    """Journalise les contributions identifiées par mode de rattachement, nombres alignés à droite. Les épinglages appliqués avant la décision comptent dans le mode `manual`."""
+def identified_by_mode(
+    decisions: dict[int, ContributionDecision], changed: set[int], pinned: int
+) -> Counter[ContributionMatchReason]:
+    """Compte les contributions dont la personne change, par mode de rattachement. Les épinglages appliqués avant la décision comptent dans le mode `manual`."""
     by_mode: Counter[ContributionMatchReason] = Counter(
         d.reason
-        for d in decisions.values()
-        if d.outcome == ContributionOutcome.MATCH and isinstance(d.reason, ContributionMatchReason)
+        for contribution_id, d in decisions.items()
+        if contribution_id in changed
+        and d.outcome == ContributionOutcome.MATCH
+        and isinstance(d.reason, ContributionMatchReason)
     )
     by_mode[ContributionMatchReason.MANUAL] += pinned
+    return by_mode
+
+
+def _log_identified(logger: ScopedOrPlainLogger, by_mode: Counter[ContributionMatchReason]) -> None:
+    """Journalise les contributions dont la personne change, par mode de rattachement, nombres alignés à droite."""
     total = sum(by_mode.values())
     breakdown(
         logger,
@@ -619,6 +632,7 @@ def resolve_contributions(
     to_create: Candidates = {}
     taken_to_create: dict[int, frozenset[int]] = {}
     released = written = 0
+    changed: set[int] = set()
     with track_progress(total, BRANCH.rstrip(), logger, count_kept=True) as progress:
         for batch in candidate_batches(publication_ids):
             candidates = load_candidate_contributions(conn, batch)
@@ -630,7 +644,9 @@ def resolve_contributions(
                 progress,
             )
             released += release_contributions(conn, batch_decisions)
-            written += write_decisions(conn, batch_decisions)
+            batch_written, batch_changed = write_decisions(conn, batch_decisions)
+            written += batch_written
+            changed |= batch_changed
             attribute_identifiers(conn, candidates, batch_decisions)
             unidentified += unidentified_orphans(candidates, batch_decisions)
             for publication_id, by_contribution in candidates.items():
@@ -641,7 +657,8 @@ def resolve_contributions(
                     to_create[publication_id] = by_contribution
                     taken_to_create[publication_id] = taken.get(publication_id, frozenset())
             decisions |= batch_decisions
-    _log_identified(logger, decisions, pinned)
+    identified = identified_by_mode(decisions, changed, pinned)
+    _log_identified(logger, identified)
 
     # Les noms des contributions rattachées dans ce passage deviennent des formes de nom de leur personne avant la création.
     with waiting(f"{BRANCH}formes de nom des contributions rattachées", logger) as line:
@@ -677,4 +694,5 @@ def resolve_contributions(
         "created": created,
         "released": released,
         **counts,
+        **{f"{IDENTIFIED_KEY}:{mode}": count for mode, count in identified.items()},
     }
