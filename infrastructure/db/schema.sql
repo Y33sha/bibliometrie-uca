@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict ux0x7i964fFMH8dLogkAIP6UAIY8RNGyoKJMGCGK0xHQbg3vYqbTZ7coBIRXCQ3
+\restrict wcQ44S1zIoPTtHTzHhz5ByHKLBMH1wTYmmTvRutcaWHvc4X1NLnJra6d5pFnU2a
 
 -- Dumped from database version 18.7 (Ubuntu 18.7-1.pgdg22.04+5)
 -- Dumped by pg_dump version 19.0 (Ubuntu 19.0-2.pgdg22.04+1)
@@ -3898,21 +3898,21 @@ CREATE TABLE sources.doi_targets (
 -- Name: TABLE doi_targets; Type: COMMENT; Schema: sources; Owner: -
 --
 
-COMMENT ON TABLE sources.doi_targets IS 'Cible du DOI d''une forme secondaire, réécrite par la correction par DOI partagé. La cible tient lieu du DOI pour la réconciliation et la consolidation.';
+COMMENT ON TABLE sources.doi_targets IS 'Cible d''un DOI, réécrite par la tâche `doi_targets`. La cible tient lieu du DOI pour la réconciliation et la consolidation.';
 
 
 --
 -- Name: COLUMN doi_targets.doi; Type: COMMENT; Schema: sources; Owner: -
 --
 
-COMMENT ON COLUMN sources.doi_targets.doi IS 'DOI d''une version, d''une variante ou d''une pièce de dataset.';
+COMMENT ON COLUMN sources.doi_targets.doi IS 'DOI d''une version, d''une copie de repository ou d''une pièce de dataset.';
 
 
 --
 -- Name: COLUMN doi_targets.target_doi; Type: COMMENT; Schema: sources; Owner: -
 --
 
-COMMENT ON COLUMN sources.doi_targets.target_doi IS 'DOI de l''œuvre principale, présent en base.';
+COMMENT ON COLUMN sources.doi_targets.target_doi IS 'DOI de la publication, présent en base : concept, version publiée ou dataset parent.';
 
 
 --
@@ -7158,5 +7158,5 @@ ALTER TABLE ONLY structures.structure_relations
 -- PostgreSQL database dump complete
 --
 
-\unrestrict ux0x7i964fFMH8dLogkAIP6UAIY8RNGyoKJMGCGK0xHQbg3vYqbTZ7coBIRXCQ3
+\unrestrict wcQ44S1zIoPTtHTzHhz5ByHKLBMH1wTYmmTvRutcaWHvc4X1NLnJra6d5pFnU2a
 
