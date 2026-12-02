@@ -250,7 +250,7 @@ export const PHASE_VIEWS: Record<string, PhaseView> = {
       rows: [
         { key: "correct_source_records", label: "Corrections à l'unité" },
         { key: "doi_targets", label: "Cibles des DOI de formes secondaires" },
-        { key: "remove_misplaced_identifiers", label: "Retraits des identifiants d'un autre document" },
+        { key: "remove_misplaced_identifiers", label: "Retrait des identifiants mal attribués" },
         { key: "decide_matchability", label: "Mise à l'écart de la réconciliation" },
       ],
     },

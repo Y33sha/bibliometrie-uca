@@ -4,7 +4,7 @@ Tâches (`pipeline.graph`), dans l'ordre du graphe :
 
 - **correct_source_records** applique à chaque enregistrement source les règles de correction (`correct_source_record`). Il retire les identifiants et les liens des dépôts HAL introuvables, et les DOI inconnus de doi.org.
 - **doi_targets** donne une cible au DOI des formes secondaires DataCite d'une œuvre présente en base.
-- **remove_misplaced_identifiers** retire l'identifiant HAL, le DOI ou le NNT cité par un enregistrement source quand son émetteur décrit un autre document.
+- **remove_misplaced_identifiers** retire les identifiants mal attribués : identifiant HAL, DOI ou NNT de rôle `secondary` dont l'émetteur décrit un autre document.
 - **decide_matchability** écarte de la réconciliation des enregistrements sources (`is_matchable`), d'après les valeurs corrigées.
 
 Chaque tâche renvoie ses éléments examinés (`total`), mis à jour (`updated`), et son décompte par règle (`extras`).
@@ -104,7 +104,7 @@ _CHILDREN = (
     ),
     Task(
         "remove_misplaced_identifiers",
-        summary="Retire les identifiants cités qui désignent un autre document que leur enregistrement source.",
+        summary="Retire les identifiants mal attribués aux enregistrements sources.",
         reads=(
             *(
                 f"source_records.{column}"
@@ -134,7 +134,7 @@ _CHILDREN = (
             "source_record_keys_queue",
         ),
         previous_runs=("source_records", "source_record_identifiers"),
-        section="Retraits des identifiants d'un autre document",
+        section="Retrait des identifiants mal attribués",
         run=in_transaction(misplaced_identifiers.run),
     ),
     Task(

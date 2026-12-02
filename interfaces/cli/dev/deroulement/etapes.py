@@ -208,7 +208,7 @@ NODES: list[Node] = [
             step(
                 "s4-2",
                 "Nettoyage des identifiants",
-                "Relie le DOI d'une forme secondaire à celui de l'œuvre, et retire les identifiants cités qui désignent un autre document.",
+                "Relie le DOI d'une forme secondaire à celui de l'œuvre, et retire les identifiants mal attribués.",
                 [
                     group(
                         phase(
