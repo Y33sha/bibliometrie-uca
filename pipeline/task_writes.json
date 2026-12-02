@@ -826,17 +826,11 @@
    "source_record_keys_queue"
   ]
  },
- "metadata_correction.remove_identifiers": {
-  "label": "Correction des enregistrements sources",
-  "writes": [
-   "source_record_identifiers.removed_by",
-   "source_record_keys_queue"
-  ]
- },
  "metadata_correction.remove_misplaced_identifiers": {
   "label": "Correction des enregistrements sources",
   "writes": [
    "source_record_identifiers.removed_by",
+   "source_record_identifiers.added_by",
    "source_record_keys_queue"
   ]
  },

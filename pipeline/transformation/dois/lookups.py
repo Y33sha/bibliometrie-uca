@@ -71,7 +71,7 @@ _KNOWN_DOIS = f"""
     UNION
     SELECT {unversioned_doi_sql("doi")} FROM known_dois WHERE {unversioned_doi_sql("doi")} IS NOT NULL
 """
-"""DOI connus (vue `known_dois` : DOI actifs des enregistrements sources, cibles des relations), DOI retirés des enregistrements sources, et forme sans version de chaque DOI connu à suffixe de version. Un DOI retiré parce qu'inconnu de doi.org (`UNRESOLVED_DOI_TO_NULL`) est ainsi interrogé de nouveau : enregistré entre-temps, il revient sur ses enregistrements sources au passage suivant de `remove_identifiers`. `fetch_missing` cherche aussi les formes sans version."""
+"""DOI connus (vue `known_dois` : DOI actifs des enregistrements sources, cibles des relations), DOI retirés des enregistrements sources, et forme sans version de chaque DOI connu à suffixe de version. Un DOI retiré parce qu'inconnu de doi.org (`UNRESOLVED_DOI_TO_NULL`) est ainsi interrogé de nouveau : enregistré entre-temps, il revient sur ses enregistrements sources au passage suivant de `correct_source_records`. `fetch_missing` cherche aussi les formes sans version."""
 
 _PUBLICATION_DOIS = "SELECT DISTINCT doi FROM publications WHERE doi IS NOT NULL"
 """DOI des publications."""

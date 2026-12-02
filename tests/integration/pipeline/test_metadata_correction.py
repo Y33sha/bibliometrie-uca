@@ -11,7 +11,7 @@ from domain.source_records.identifiers import (
     SourceIdentifierType,
 )
 from domain.source_records.metadata_correction.misplaced_identifier import (
-    IDENTIFIER_OF_ANOTHER_WORK,
+    IDENTIFIER_OF_ANOTHER_DOCUMENT,
 )
 from infrastructure.db.queues import Queue
 from infrastructure.db.source_record_identifiers import source_record_doi_sql
@@ -24,7 +24,7 @@ from pipeline.transformation.publications.correction.doi_targets import (
     compute_doi_targets,
     run as run_doi_targets,
 )
-from pipeline.transformation.publications.correction.remove_identifiers import compute_updates
+from pipeline.transformation.publications.correction.misplaced_identifiers import plan
 from tests.integration.helpers.queues import clear, queued
 from tests.integration.helpers.serials import (
     insert_doi_prefix,
@@ -52,9 +52,11 @@ def _seed_serial(conn, serial_type: str, namespace: str | None = None) -> int:
 
 def _apply(conn) -> int:
     """Joue la correction unaire sans valider la transaction."""
-    rows = SourceRecordCorrectionStore(conn).fetch_for_unary_correction()
-    updates = [u for r in rows if (u := compute_update(r)) is not None]
-    return SourceRecordCorrectionStore(conn).persist_corrections(updates)
+    store = SourceRecordCorrectionStore(conn)
+    unknown = store.fetch_unknown_identifiers()
+    rows = store.fetch_for_unary_correction()
+    updates = [u for r in rows if (u := compute_update(r, unknown=unknown)) is not None]
+    return store.persist_corrections(updates)
 
 
 def _apply_serial_by_doi(conn) -> int:
@@ -117,8 +119,8 @@ def test_serial_by_doi_reads_a_doi_unknown_to_doi_org(sa_sync_conn):
     )
 
 
-def test_serial_by_doi_ignores_the_doi_of_another_work(sa_sync_conn):
-    """Un DOI retiré parce qu'il appartient à une autre œuvre désigne une revue étrangère à l'enregistrement source."""
+def test_serial_by_doi_ignores_the_doi_of_another_document(sa_sync_conn):
+    """Un DOI retiré parce qu'il désigne un autre document désigne une revue étrangère à l'enregistrement source."""
     conn = sa_sync_conn
     _seed_serial(conn, "journal", namespace="10.5194/acp-")
     _source_record(
@@ -130,7 +132,7 @@ def test_serial_by_doi_ignores_the_doi_of_another_work(sa_sync_conn):
                 SourceIdentifierType.DOI,
                 "10.5194/acp-20-1-2020",
                 SourceIdentifierRole.SECONDARY,
-                IDENTIFIER_OF_ANOTHER_WORK,
+                IDENTIFIER_OF_ANOTHER_DOCUMENT,
             )
         ],
     )
@@ -342,14 +344,43 @@ def test_thesis_with_serial_corrected_and_deconflated(sa_sync_conn):
     ]
 
 
-# ── Tâches `doi_targets` et `remove_identifiers` : ouvrage/chapitre au même DOI ──
+# ── Correction unaire : DOI inconnu de doi.org ──
 
 
-def _apply_cluster(conn) -> int:
-    """Joue les tâches `doi_targets` puis `remove_identifiers`. Renvoie le nombre d'enregistrements sources corrigés."""
+def test_un_doi_inconnu_de_doi_org_est_retire_puis_restaure(sa_sync_conn):
+    """Un DOI inconnu de doi.org, comme le DOI factice `10.1364/ao.xx.xxxxxx`, est retiré de ses enregistrements sources, puis restauré quand doi.org le connaît."""
+    conn = sa_sync_conn
+    first = _typed_source_record(
+        conn, source_id="h1", doi="10.1364/ao.xx.xxxxxx", doc_type="article"
+    )
+    second = _typed_source_record(
+        conn, source_id="h2", doi="10.1364/ao.xx.xxxxxx", doc_type="article"
+    )
+    conn.execute(
+        text(
+            "INSERT INTO dois (doi, registered, resolved_at)"
+            " VALUES ('10.1364/ao.xx.xxxxxx', FALSE, now())"
+        )
+    )
+
+    assert _apply(conn) == 2
+    assert _doi_statuses(conn, first) == {"10.1364/ao.xx.xxxxxx": "UNRESOLVED_DOI_TO_NULL"}
+
+    # doi.org connaît le DOI au run suivant : les enregistrements sources le retrouvent.
+    conn.execute(text("UPDATE dois SET registered = TRUE"))
+    assert _apply(conn) == 2
+    for source_record in (first, second):
+        assert _doi_statuses(conn, source_record) == {"10.1364/ao.xx.xxxxxx": None}
+
+
+# ── Tâches `doi_targets` et `remove_misplaced_identifiers` ──
+
+
+def _apply_identifier_tasks(conn) -> int:
+    """Joue les tâches `doi_targets` puis `remove_misplaced_identifiers`. Renvoie le nombre d'enregistrements sources corrigés."""
     run_doi_targets(conn, logging.getLogger("test"))
     store = SourceRecordCorrectionStore(conn)
-    return store.persist_doi_corrections(compute_updates(store.fetch_doi_cluster_candidates()))
+    return store.persist_identifiers(plan(store).updates)
 
 
 def _doi_statuses(conn, source_record: int) -> dict[str, str | None]:
@@ -370,150 +401,7 @@ def _targets(conn) -> dict[str, str]:
     return dict(conn.execute(text("SELECT doi, target_doi FROM doi_targets")).all())
 
 
-def test_chapter_loses_doi_of_its_book(sa_sync_conn):
-    conn = sa_sync_conn
-    book = _typed_source_record(
-        conn,
-        source_id="b1",
-        doi="10.1/x",
-        doc_type="book",
-        title="Le livre",
-        title_normalized="le livre",
-    )
-    chapter = _typed_source_record(conn, source_id="c1", doi="10.1/x", doc_type="book_chapter")
-
-    assert _apply_cluster(conn) == 1  # seul le chapitre
-
-    assert _doi_statuses(conn, book) == {"10.1/x": None}
-    assert _doi_statuses(conn, chapter) == {"10.1/x": "OUVRAGE_VS_CHAPITRE"}
-
-
-def test_idempotent_and_self_heals_when_book_retyped(sa_sync_conn):
-    conn = sa_sync_conn
-    book = _typed_source_record(
-        conn,
-        source_id="b1",
-        doi="10.1/x",
-        doc_type="book",
-        title="Le livre",
-        title_normalized="le livre",
-    )
-    chapter = _typed_source_record(conn, source_id="c1", doi="10.1/x", doc_type="book_chapter")
-    assert _apply_cluster(conn) == 1
-    assert _apply_cluster(conn) == 0  # idempotent
-
-    # L'ouvrage est retypé en article : le chapitre retrouve son DOI.
-    conn.execute(
-        text("UPDATE source_records SET doc_type = 'article' WHERE id = :id"), {"id": book}
-    )
-    assert _apply_cluster(conn) == 1
-    assert _doi_statuses(conn, chapter) == {"10.1/x": None}
-
-
-def test_chapters_same_title_untouched(sa_sync_conn):
-    # Deux enregistrements du même chapitre (même titre normalisé) au même DOI : aucune correction.
-    conn = sa_sync_conn
-    insert_source_record(
-        conn,
-        source="openalex",
-        source_id="c1",
-        title="T",
-        title_normalized="introduction",
-        doi="10.1/y",
-        doc_type="book_chapter",
-    )
-    insert_source_record(
-        conn,
-        source="openalex",
-        source_id="c2",
-        title="T",
-        title_normalized="introduction",
-        doi="10.1/y",
-        doc_type="book_chapter",
-    )
-    assert _apply_cluster(conn) == 0
-
-
-def test_chapters_distinct_titles_both_lose_doi(sa_sync_conn):
-    # Deux chapitres distincts au même DOI, sans ouvrage : tous deux perdent le DOI.
-    conn = sa_sync_conn
-    c1 = insert_source_record(
-        conn,
-        source="openalex",
-        source_id="c1",
-        title="T",
-        title_normalized="geographie de l environnement",
-        doi="10.1/z",
-        doc_type="book_chapter",
-    )
-    c2 = insert_source_record(
-        conn,
-        source="openalex",
-        source_id="c2",
-        title="T",
-        title_normalized="nommer et representer les processus biophysiques",
-        doi="10.1/z",
-        doc_type="book_chapter",
-    )
-    assert _apply_cluster(conn) == 2
-    for source_record in (c1, c2):
-        assert _doi_statuses(conn, source_record) == {"10.1/z": "CHAPITRES_TITRES_DIFFERENTS"}
-
-
-def test_chapters_number_prefix_same_chapter_untouched(sa_sync_conn):
-    # « chapitre 14 X » et « X » désignent le même chapitre, numéro retiré : aucune correction.
-    conn = sa_sync_conn
-    insert_source_record(
-        conn,
-        source="openalex",
-        source_id="c1",
-        title="T",
-        title_normalized="chapitre 14 les limnosystemes",
-        doi="10.1/w",
-        doc_type="book_chapter",
-    )
-    insert_source_record(
-        conn,
-        source="openalex",
-        source_id="c2",
-        title="T",
-        title_normalized="les limnosystemes",
-        doi="10.1/w",
-        doc_type="book_chapter",
-    )
-    assert _apply_cluster(conn) == 0
-
-
-# ── Tâches `doi_targets` et `remove_identifiers` : DOI inconnu de doi.org ──
-
-
-def test_un_doi_inconnu_de_doi_org_est_nulle_puis_restaure(sa_sync_conn):
-    """Un DOI inconnu de doi.org, comme le DOI factice `10.1364/ao.xx.xxxxxx`, est retiré de ses enregistrements sources, puis restauré quand doi.org le connaît."""
-    conn = sa_sync_conn
-    first = _typed_source_record(
-        conn, source_id="h1", doi="10.1364/ao.xx.xxxxxx", doc_type="article"
-    )
-    second = _typed_source_record(
-        conn, source_id="h2", doi="10.1364/ao.xx.xxxxxx", doc_type="article"
-    )
-    conn.execute(
-        text(
-            "INSERT INTO dois (doi, registered, resolved_at)"
-            " VALUES ('10.1364/ao.xx.xxxxxx', FALSE, now())"
-        )
-    )
-
-    assert _apply_cluster(conn) == 2
-    assert _doi_statuses(conn, first) == {"10.1364/ao.xx.xxxxxx": "UNRESOLVED_DOI_TO_NULL"}
-
-    # doi.org connaît le DOI au run suivant : les enregistrements sources le retrouvent.
-    conn.execute(text("UPDATE dois SET registered = TRUE"))
-    assert _apply_cluster(conn) == 2
-    for source_record in (first, second):
-        assert _doi_statuses(conn, source_record) == {"10.1364/ao.xx.xxxxxx": None}
-
-
-# ── Tâches `doi_targets` et `remove_identifiers` : copies de repository et versions (IsVariantFormOf, IsVersionOf) ──
+# ── Tâches `doi_targets` et `remove_misplaced_identifiers` : copies de repository et versions (IsVariantFormOf, IsVersionOf) ──
 
 
 def _seed_datacite(conn, *, source_id, doi, doc_type, relations, corrections=None):
@@ -554,7 +442,7 @@ def test_la_regle_lit_le_type_de_l_enregistrement_source_qui_mentionne_la_cible(
         relations=[("IsVariantFormOf", "10.48550/arxiv.1")],
     )
     oa = _typed_source_record(conn, source_id="oa", doi="10.18154/rwth-1", doc_type="article")
-    assert _apply_cluster(conn) == 0
+    assert _apply_identifier_tasks(conn) == 0
     assert (_doi(conn, wp), _doi(conn, oa)) == ("10.18154/rwth-1", "10.18154/rwth-1")
     assert _targets(conn) == {}
 
@@ -570,7 +458,7 @@ def test_le_doi_d_une_copie_de_l_article_a_pour_cible_l_article(sa_sync_conn):
         relations=[("IsVariantFormOf", "10.1007/article")],
     )
     oa = _typed_source_record(conn, source_id="oa", doi="10.3204/pubdb-1", doc_type="article")
-    assert _apply_cluster(conn) == 0
+    assert _apply_identifier_tasks(conn) == 0
     assert (_doi(conn, copie), _doi(conn, oa)) == ("10.3204/pubdb-1", "10.3204/pubdb-1")
     assert _targets(conn) == {"10.3204/pubdb-1": "10.1007/article"}
 
@@ -584,7 +472,7 @@ def test_le_doi_d_une_copie_de_l_article_absent_de_la_base_n_a_pas_de_cible(sa_s
         doc_type="article",
         relations=[("IsVariantFormOf", "10.1007/article")],
     )
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
     assert _targets(conn) == {}
 
 
@@ -605,7 +493,7 @@ def test_une_cible_inconnue_de_doi_org_n_est_pas_une_cible(sa_sync_conn):
             " VALUES ('10.1103/inconnu', FALSE, now())"
         )
     )
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
     assert "10.15120/gsi-1" not in _targets(conn)
 
 
@@ -625,7 +513,7 @@ def test_un_doi_inconnu_de_doi_org_n_a_pas_de_cible(sa_sync_conn):
             " VALUES ('10.5281/zenodo.20', FALSE, now())"
         )
     )
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
     assert _targets(conn) == {}
 
 
@@ -641,7 +529,7 @@ def test_la_version_prime_sur_la_variante(sa_sync_conn):
         doc_type="software",
         relations=[("IsVariantFormOf", "10.5281/zenodo.1"), ("IsVersionOf", "10.5281/zenodo.9")],
     )
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
     assert conn.execute(text("SELECT doi, target_doi, rule FROM doi_targets")).all() == [
         ("10.5281/zenodo.20", "10.5281/zenodo.9", "DATACITE_VERSION_TO_CONCEPT")
     ]
@@ -653,7 +541,7 @@ def test_les_versions_d_un_preprint_ont_pour_cible_la_plus_recente(sa_sync_conn)
     _typed_source_record(conn, source_id="W1", doi="10.21203/rs.3.rs-1/v1")
     _typed_source_record(conn, source_id="W2", doi="10.21203/rs.3.rs-1/v2")
 
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
 
     assert _targets(conn) == {"10.21203/rs.3.rs-1/v1": "10.21203/rs.3.rs-1/v2"}
 
@@ -663,7 +551,7 @@ def test_les_versions_ont_pour_cible_le_doi_concept_moissonne(sa_sync_conn):
     _seed_work(conn, source_id="concept", doi="10.6084/m9.figshare.1")
     _typed_source_record(conn, source_id="W1", doi="10.6084/m9.figshare.1.v1")
 
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
 
     assert _targets(conn) == {"10.6084/m9.figshare.1.v1": "10.6084/m9.figshare.1"}
 
@@ -682,7 +570,7 @@ def test_les_versions_ont_pour_cible_le_doi_concept_derive_d_openalex(sa_sync_co
     )
     _seed_work(conn, source_id="v1", doi="10.6084/m9.figshare.c.1.v1")
 
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
 
     assert _targets(conn) == {"10.6084/m9.figshare.c.1.v1": "10.6084/m9.figshare.c.1"}
 
@@ -753,11 +641,11 @@ def test_un_changement_de_cible_marque_les_enregistrements_sources_du_doi(sa_syn
     hal = _typed_source_record(conn, source_id="hal-1", doi="10.5281/zenodo.20")
     clear(conn, Queue.SOURCE_RECORD_KEYS)
 
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
     assert {version, hal} <= queued(conn, Queue.SOURCE_RECORD_KEYS)
 
     clear(conn, Queue.SOURCE_RECORD_KEYS)
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
     assert queued(conn, Queue.SOURCE_RECORD_KEYS) == set()
 
 
@@ -778,11 +666,11 @@ def test_le_concept_present_comme_doi_lie_ne_compte_pas(sa_sync_conn):
         ),
         {"id": version},
     )
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
     assert _targets(conn) == {}
 
 
-# ── Tâches `doi_targets` et `remove_identifiers` : pièce d'un dataset → dataset parent (IsPartOf) ──
+# ── Tâches `doi_targets` et `remove_misplaced_identifiers` : pièce d'un dataset → dataset parent (IsPartOf) ──
 
 
 def _seed_datacite_piece(conn, *, source_id, doi, parent_doi, doc_type="dataset", title="Piece"):
@@ -810,7 +698,7 @@ def test_dataset_piece_doi_targets_the_present_dataset_parent(sa_sync_conn):
         conn, source_id="oa-piece", doi="10.9002/file1", doc_type="dataset"
     )
 
-    assert _apply_cluster(conn) == 0
+    assert _apply_identifier_tasks(conn) == 0
     assert (_doi(conn, piece), _doi(conn, sibling)) == ("10.9002/file1", "10.9002/file1")
     assert _targets(conn) == {"10.9002/file1": "10.9001/set"}
 
@@ -820,7 +708,7 @@ def test_dataset_piece_without_target_when_parent_is_article(sa_sync_conn):
     conn = sa_sync_conn
     _typed_source_record(conn, source_id="art", doi="10.9004/paper", doc_type="article")
     _seed_datacite_piece(conn, source_id="d-piece", doi="10.9002/data", parent_doi="10.9004/paper")
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
     assert _targets(conn) == {}
 
 
@@ -828,11 +716,11 @@ def test_dataset_piece_without_target_when_parent_absent(sa_sync_conn):
     # Parent non moissonné : la pièce reste sans cible jusqu'à un run ultérieur.
     conn = sa_sync_conn
     _seed_datacite_piece(conn, source_id="d-piece", doi="10.9002/data", parent_doi="10.9003/set")
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
     assert _targets(conn) == {}
 
 
-# ── Tâches `doi_targets` et `remove_identifiers` : fichier complémentaire figshare → collection de l'article ──
+# ── Tâches `doi_targets` et `remove_misplaced_identifiers` : fichier complémentaire figshare → collection de l'article ──
 
 
 def _seed_figshare(
@@ -883,7 +771,7 @@ def test_figshare_additional_file_targets_the_collection_of_same_title(sa_sync_c
         title_normalized=f"additional file 1 of {_ARTICLE}",
     )
 
-    assert _apply_cluster(conn) == 0
+    assert _apply_identifier_tasks(conn) == 0
     assert _doi(conn, piece) == _doi(conn, sibling) == "10.6084/m9.figshare.23538907"
     assert _targets(conn) == {"10.6084/m9.figshare.23538907": "10.6084/m9.figshare.c.6702115"}
 
@@ -911,7 +799,7 @@ def test_figshare_additional_file_targets_the_collection_whatever_its_source_and
         doc_type="media",
     )
 
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
     assert set(_targets(conn)) == {_doi(conn, openalex_only), _doi(conn, media)}
 
 
@@ -927,7 +815,7 @@ def test_figshare_additional_file_without_number_targets_the_collection(sa_sync_
         doi="10.6084/m9.figshare.23538907",
         title_normalized=f"additional file of {_ARTICLE}",
     )
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
     assert _targets(conn) == {"10.6084/m9.figshare.23538907": "10.6084/m9.figshare.c.6702115"}
 
 
@@ -963,7 +851,7 @@ def test_figshare_additional_file_targets_the_collection_present_with_its_versio
         doi="10.6084/m9.figshare.23538907",
         title_normalized=f"additional file 1 of {_ARTICLE}",
     )
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
     assert _targets(conn)["10.6084/m9.figshare.23538907"] == "10.6084/m9.figshare.c.6702115"
 
 
@@ -985,7 +873,7 @@ def test_figshare_additional_file_targets_the_versioned_doi_of_the_collection(sa
         doi="10.6084/m9.figshare.23538907",
         title_normalized=f"additional file 1 of {_ARTICLE}",
     )
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
     assert _targets(conn) == {"10.6084/m9.figshare.23538907": "10.6084/m9.figshare.c.6702115.v1"}
 
 
@@ -997,7 +885,7 @@ def test_figshare_additional_file_stays_without_collection(sa_sync_conn):
         doi="10.6084/m9.figshare.23538907",
         title_normalized=f"additional file 1 of {_ARTICLE}",
     )
-    assert _apply_cluster(conn) == 0
+    assert _apply_identifier_tasks(conn) == 0
     assert _doi(conn, piece) == "10.6084/m9.figshare.23538907"
 
 
@@ -1011,7 +899,7 @@ def test_figshare_additional_file_stays_when_two_collections_share_the_title(sa_
         doi="10.6084/m9.figshare.23538907",
         title_normalized=f"additional file 1 of {_ARTICLE}",
     )
-    assert _apply_cluster(conn) == 0
+    assert _apply_identifier_tasks(conn) == 0
     assert _doi(conn, piece) == "10.6084/m9.figshare.23538907"
 
 
@@ -1030,7 +918,7 @@ def test_figshare_additional_file_stays_when_collection_year_differs(sa_sync_con
         doi="10.6084/m9.figshare.23538907",
         title_normalized=f"additional file 1 of {_ARTICLE}",
     )
-    assert _apply_cluster(conn) == 0
+    assert _apply_identifier_tasks(conn) == 0
     assert _doi(conn, piece) == "10.6084/m9.figshare.23538907"
 
 
@@ -1047,5 +935,5 @@ def test_dataset_piece_target_idempotent_and_self_heals_when_parent_retyped(sa_s
     conn.execute(
         text("UPDATE source_records SET doc_type = 'article' WHERE id = :id"), {"id": parent}
     )
-    _apply_cluster(conn)
+    _apply_identifier_tasks(conn)
     assert _targets(conn) == {}

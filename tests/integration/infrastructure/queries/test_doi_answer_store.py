@@ -10,7 +10,7 @@ from domain.source_records.identifiers import (
     SourceIdentifierRole,
     SourceIdentifierType,
 )
-from domain.source_records.metadata_correction.shared_doi import DoiClusterCase
+from domain.source_records.metadata_correction.rules import MetadataCorrectionRule
 from infrastructure.db.queues import Queue
 from pipeline.transformation.dois.lookups import DOI_ORG, UNPAYWALL, Answer, DoiAnswerStore
 from tests.integration.helpers.publications import insert_publication
@@ -113,7 +113,7 @@ class TestKnownDois:
                 "UPDATE source_record_identifiers SET removed_by = :case"
                 " WHERE source_record_id = :record"
             ),
-            {"case": DoiClusterCase.UNRESOLVED_DOI_TO_NULL, "record": record},
+            {"case": MetadataCorrectionRule.UNRESOLVED_DOI_TO_NULL, "record": record},
         )
 
         assert "10.1/tardif" in _to_query(sa_sync_conn, DOI_ORG)

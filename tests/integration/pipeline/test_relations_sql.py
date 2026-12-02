@@ -178,7 +178,7 @@ class TestRelationsDeMemeOeuvre:
             publication,
             doi="10.48550/arxiv.1",
             cible="10.1007/article",
-            removed_by="ACTES_VS_COMMUNICATION",
+            removed_by="IDENTIFIANT_D_UN_AUTRE_DOCUMENT",
         )
         sources = [
             s

@@ -1,11 +1,13 @@
-"""Identifiant cité qui désigne une autre œuvre : choix des paires candidates et signaux d'œuvres distinctes. Les cas viennent de la revue des paires du chantier."""
+"""Identifiant cité qui désigne un autre document : choix des paires candidates, signaux de documents distincts, DOI du document corrigé. Les cas viennent de la revue des paires du chantier."""
 
 from dataclasses import replace
 
 from domain.source_records.metadata_correction.misplaced_identifier import (
-    DistinctWorkSignal,
+    DistinctDocumentSignal,
     IssuerRecord,
-    distinct_work_signals,
+    corrected_document_doi,
+    distant_titles,
+    distinct_document_signals,
     is_candidate,
     page_span,
 )
@@ -132,17 +134,19 @@ class TestIsCandidate:
         assert not is_candidate(deposit, erratum)
 
 
-class TestDistinctWorkSignals:
+class TestDistinctDocumentSignals:
     def test_same_first_page_is_the_same_work(self):
         french = replace(_FRENCH, pages=(58, 65), author_names=frozenset({"vorilhon", "cambon"}))
         english = replace(_ENGLISH, pages=(58, 64), author_names=frozenset({"vorilhon"}))
-        assert distinct_work_signals(french, english) == []
+        assert distinct_document_signals(french, english) == []
 
     def test_same_first_page_without_common_author(self):
-        """Dépôt HAL au DOI d'une autre œuvre, avec la pagination recopiée de ce DOI."""
+        """Dépôt HAL au DOI d'un autre document, avec la pagination recopiée de ce DOI."""
         article = replace(_FRENCH, pages=(109, 110), author_names=frozenset({"martin"}))
         deposit = replace(_ENGLISH, pages=(109, 110), author_names=frozenset({"dupont"}))
-        assert distinct_work_signals(article, deposit) == [DistinctWorkSignal.NO_COMMON_AUTHOR]
+        assert distinct_document_signals(article, deposit) == [
+            DistinctDocumentSignal.NO_COMMON_AUTHOR
+        ]
 
     def test_container_title_overrides_the_same_first_page(self):
         rubric = _record("recensions", source="crossref", doc_type="book_review", pages=(103, 110))
@@ -152,7 +156,7 @@ class TestDistinctWorkSignals:
             doc_type="book_review",
             pages=(103, 107),
         )
-        assert distinct_work_signals(rubric, review) == [DistinctWorkSignal.CONTAINER_TITLE]
+        assert distinct_document_signals(rubric, review) == [DistinctDocumentSignal.CONTAINER_TITLE]
 
     def test_disjoint_pages(self):
         older = _record("un modele d analyse de l activite des enseignants", pages=(47, 69))
@@ -161,7 +165,7 @@ class TestDistinctWorkSignals:
             id=2,
             pages=(135, 142),
         )
-        assert distinct_work_signals(older, newer) == [DistinctWorkSignal.DISJOINT_PAGES]
+        assert distinct_document_signals(older, newer) == [DistinctDocumentSignal.DISJOINT_PAGES]
 
     def test_non_text_datacite_type_facing_an_article(self):
         facility = _record(
@@ -171,8 +175,8 @@ class TestDistinctWorkSignals:
             raw_doc_type="Service",
             doc_type="other",
         )
-        assert distinct_work_signals(facility, _ENGLISH) == [
-            DistinctWorkSignal.NON_TEXT_DATACITE_TYPE
+        assert distinct_document_signals(facility, _ENGLISH) == [
+            DistinctDocumentSignal.NON_TEXT_DATACITE_TYPE
         ]
 
     def test_non_text_datacite_type_facing_a_software(self):
@@ -184,7 +188,7 @@ class TestDistinctWorkSignals:
             doc_type="software",
         )
         hal_software = _record("micropython urdflib", id=2, doc_type="software")
-        assert distinct_work_signals(software, hal_software) == []
+        assert distinct_document_signals(software, hal_software) == []
 
     def test_garnier_page_outside_the_facing_pagination(self):
         rubric = _record(
@@ -199,7 +203,7 @@ class TestDistinctWorkSignals:
             doc_type="book_review",
             pages=(183, 185),
         )
-        assert distinct_work_signals(rubric, review) == [DistinctWorkSignal.GARNIER_PAGE]
+        assert distinct_document_signals(rubric, review) == [DistinctDocumentSignal.GARNIER_PAGE]
 
     def test_garnier_page_inside_the_facing_pagination(self):
         editorial = _record(
@@ -211,7 +215,7 @@ class TestDistinctWorkSignals:
         presentation = _record(
             "presentation de la base philosophie clandestine", id=2, pages=(10, 16)
         )
-        assert distinct_work_signals(editorial, presentation) == []
+        assert distinct_document_signals(editorial, presentation) == []
 
     def test_garnier_volume_facing_an_article(self):
         volume = _record(
@@ -221,7 +225,7 @@ class TestDistinctWorkSignals:
             doc_type="book",
         )
         article = _record("l aventure editoriale de l homme foudroye", id=2, doc_type="article")
-        assert DistinctWorkSignal.GARNIER_VOLUME in distinct_work_signals(volume, article)
+        assert DistinctDocumentSignal.GARNIER_VOLUME in distinct_document_signals(volume, article)
 
     def test_container_type_facing_a_content_type(self):
         book = _record(
@@ -232,7 +236,7 @@ class TestDistinctWorkSignals:
             id=2,
             doc_type="conference_paper",
         )
-        assert distinct_work_signals(paper, book) == [DistinctWorkSignal.CONTAINER_TYPE]
+        assert distinct_document_signals(paper, book) == [DistinctDocumentSignal.CONTAINER_TYPE]
 
     def test_book_facing_a_chapter_typed_other(self):
         book = _record(
@@ -241,7 +245,7 @@ class TestDistinctWorkSignals:
         chapter = _record(
             "sato tate groups of abelian threefolds", id=2, source="crossref", doc_type="other"
         )
-        assert distinct_work_signals(chapter, book) == [DistinctWorkSignal.CONTAINER_TYPE]
+        assert distinct_document_signals(chapter, book) == [DistinctDocumentSignal.CONTAINER_TYPE]
 
     def test_doi_container_overrides_the_same_first_page(self):
         """Dépôt HAL d'une communication au DOI du volume d'actes, avec la pagination recopiée de ce DOI."""
@@ -259,7 +263,9 @@ class TestDistinctWorkSignals:
             pages=(1, 250),
             author_names=frozenset({"boissy"}),
         )
-        assert distinct_work_signals(paper, proceedings) == [DistinctWorkSignal.CONTAINER_TYPE]
+        assert distinct_document_signals(paper, proceedings) == [
+            DistinctDocumentSignal.CONTAINER_TYPE
+        ]
 
     def test_hal_container_with_the_same_first_page_is_the_same_work(self):
         """Dépôt HAL typé ouvrage d'un article, à la même pagination."""
@@ -272,7 +278,7 @@ class TestDistinctWorkSignals:
             source="crossref",
             pages=(7, 19),
         )
-        assert distinct_work_signals(deposit, article) == []
+        assert distinct_document_signals(deposit, article) == []
 
     def test_erratum_facing_the_corrected_article(self):
         erratum = _record(
@@ -281,7 +287,7 @@ class TestDistinctWorkSignals:
             doc_type="erratum",
         )
         article = _record("an enhanced view on the mediterranean sea crust", id=2)
-        assert distinct_work_signals(article, erratum) == [DistinctWorkSignal.NOTICE]
+        assert distinct_document_signals(article, erratum) == [DistinctDocumentSignal.NOTICE]
 
     def test_journal_issue_facing_an_issue_typed_other(self):
         issue = _record("language and enaction issues", doc_type="journal_issue")
@@ -292,20 +298,65 @@ class TestDistinctWorkSignals:
             source_id="10.18145/x",
             doc_type="other",
         )
-        assert distinct_work_signals(issue, datacite) == []
+        assert distinct_document_signals(issue, datacite) == []
 
     def test_peer_review(self):
         reply = _record("reply on rc1", source="crossref", doc_type="peer_review")
         preprint = _record(
             "climatic weather and socio economic conditions", id=2, doc_type="preprint"
         )
-        assert distinct_work_signals(reply, preprint) == [DistinctWorkSignal.PEER_REVIEW]
+        assert distinct_document_signals(reply, preprint) == [DistinctDocumentSignal.PEER_REVIEW]
 
     def test_no_common_author(self):
         cited = replace(_FRENCH, author_names=frozenset({"hofer", "brasselet"}))
         own = replace(_ENGLISH, author_names=frozenset({"dupraz", "zomer"}))
-        assert distinct_work_signals(cited, own) == [DistinctWorkSignal.NO_COMMON_AUTHOR]
+        assert distinct_document_signals(cited, own) == [DistinctDocumentSignal.NO_COMMON_AUTHOR]
 
     def test_authors_unknown_on_one_side(self):
         own = replace(_ENGLISH, author_names=frozenset({"dupraz", "zomer"}))
-        assert distinct_work_signals(_FRENCH, own) == []
+        assert distinct_document_signals(_FRENCH, own) == []
+
+
+class TestDistantTitles:
+    def test_translation(self):
+        assert distant_titles(_FRENCH.titles[0], _ENGLISH.titles[0])
+
+    def test_shared_words_of_the_shorter_title(self):
+        assert not distant_titles(
+            "test of lepton universality", "addendum test of lepton universality"
+        )
+
+    def test_title_without_retained_word(self):
+        assert not distant_titles("a b", _ENGLISH.titles[0])
+
+
+_ADDENDUM = _record(
+    "addendum test of lepton universality",
+    source="crossref",
+    source_id="10.1038/s41567-023-02095-3",
+    doc_type="erratum",
+    corrected_doi="10.1038/s41567-021-01478-8",
+)
+
+
+class TestCorrectedDocumentDoi:
+    """Cas réel : le dépôt HAL de l'article porte le DOI de l'addendum, qui déclare corriger l'article."""
+
+    def test_deposit_of_the_corrected_article(self):
+        article = _record("test of lepton universality", id=2)
+        signals = distinct_document_signals(_ADDENDUM, article)
+        assert corrected_document_doi(_ADDENDUM, article, signals) == "10.1038/s41567-021-01478-8"
+
+    def test_deposit_of_another_article(self):
+        """Cas réel : le dépôt HAL d'un article porte le DOI du corrigendum d'un autre article."""
+        other = _record(
+            "impact of antenatal corticosteroids on head circumference of full term newborns", id=2
+        )
+        signals = distinct_document_signals(_ADDENDUM, other)
+        assert corrected_document_doi(_ADDENDUM, other, signals) is None
+
+    def test_notice_on_the_holder_side(self):
+        """L'enregistrement source de l'avis perd l'identifiant HAL de l'article, sans ajout."""
+        article = _record("test of lepton universality", id=2)
+        signals = distinct_document_signals(article, _ADDENDUM)
+        assert corrected_document_doi(article, _ADDENDUM, signals) is None

@@ -1,22 +1,22 @@
-"""Identifiant cité par un enregistrement source qui désigne une autre œuvre.
+"""Identifiant cité par un enregistrement source qui désigne un autre document.
 
 Un enregistrement source cite en rôle `secondary` l'identifiant d'une autre source : identifiant HAL, DOI, NNT. L'émetteur de cet identifiant est comparé à l'émetteur de l'identifiant propre de l'enregistrement source : l'enregistrement source lui-même, ou pour un agrégateur l'émetteur de son identifiant propre (`OWN_ISSUER_PRIORITY`). `IssuerRecord` décrit chacun des deux émetteurs.
 
-Une paire est jugée quand ses titres sont éloignés, ou quand ses types suffisent : erratum face à un autre document, conteneur face à un contenu (`is_candidate`). Une même première page désigne la même œuvre, sauf exceptions. Sinon, un seul signal d'œuvres distinctes suffit (`distinct_work_signals`) : l'enregistrement source perd l'identifiant cité (`IDENTIFIER_OF_ANOTHER_WORK`).
+Une paire est jugée quand ses titres sont éloignés, ou quand ses types suffisent : erratum face à un autre document, conteneur face à un contenu (`is_candidate`). Une même première page désigne le même document, sauf exceptions. Sinon, un seul signal de documents distincts suffit (`distinct_document_signals`) : l'enregistrement source perd l'identifiant cité (`IDENTIFIER_OF_ANOTHER_DOCUMENT`). Un enregistrement source qui perd le DOI d'un avis Crossref reçoit le DOI du document corrigé (`corrected_document_doi`).
 """
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from enum import StrEnum
 
 from domain.documents.doc_types import DocType
 from domain.source_records.identifiers import SourceIdentifierType
-from domain.source_records.metadata_correction.shared_doi import distant_titles
 from domain.sources.registry import Source
 
-IDENTIFIER_OF_ANOTHER_WORK = "IDENTIFIANT_D_UNE_AUTRE_OEUVRE"
-"""Motif du retrait d'un identifiant cité qui désigne une autre œuvre. Inscrit dans `source_record_identifiers.removed_by`."""
+IDENTIFIER_OF_ANOTHER_DOCUMENT = "IDENTIFIANT_D_UN_AUTRE_DOCUMENT"
+"""Règle de retrait d'un identifiant cité qui désigne un autre document, et d'ajout du DOI du document corrigé. Inscrite dans `source_record_identifiers.removed_by` et `added_by`."""
 
 ISSUER_SOURCES: dict[SourceIdentifierType, tuple[Source, ...]] = {
     SourceIdentifierType.HAL_ID: (Source.HAL,),
@@ -37,8 +37,8 @@ EXCLUDED_HOLDER_SOURCES = frozenset({Source.WOS})
 """Sources dont les identifiants cités restent hors de la règle."""
 
 
-class DistinctWorkSignal(StrEnum):
-    """Signal d'œuvres distinctes entre deux émetteurs."""
+class DistinctDocumentSignal(StrEnum):
+    """Signal de documents distincts entre deux émetteurs."""
 
     CONTAINER_TITLE = "container_title"
     """Titre de conteneur d'un seul côté : rubrique de comptes rendus, dossier, recueil de résumés, actes, sommaire, pages liminaires."""
@@ -76,6 +76,8 @@ class IssuerRecord:
     """Première et dernière page (`page_span`)."""
     author_names: frozenset[str] = frozenset()
     """Noms de famille normalisés des contributions sources individuelles."""
+    corrected_doi: str | None = None
+    """Pour un avis Crossref, DOI du document corrigé (`corrected_work_doi`)."""
 
 
 _CONTAINER_TITLE = re.compile(
@@ -167,6 +169,22 @@ def page_span(first_page: str | None, last_page: str | None) -> tuple[int, int] 
     return (first, last) if 0 < first <= last else None
 
 
+_SHARED_TITLE_WORDS_MIN = 0.35
+_TITLE_WORD_MIN_LENGTH = 3
+
+
+def distant_titles(a: str | None, b: str | None) -> bool:
+    """Vrai si moins de 35 % des mots du plus court des deux titres normalisés sont présents dans l'autre (`_SHARED_TITLE_WORDS_MIN`).
+
+    Seuls comptent les mots de 3 lettres ou plus : les mots grammaticaux et les restes de formules mathématiques sont ignorés. Un titre sans mot retenu n'est éloigné d'aucun autre.
+    """
+    words_a = {w for w in (a or "").split() if len(w) >= _TITLE_WORD_MIN_LENGTH}
+    words_b = {w for w in (b or "").split() if len(w) >= _TITLE_WORD_MIN_LENGTH}
+    if not words_a or not words_b:
+        return False
+    return len(words_a & words_b) / min(len(words_a), len(words_b)) < _SHARED_TITLE_WORDS_MIN
+
+
 def _comparable(title: str) -> bool:
     return bool(title) and title not in GENERIC_TITLES and not _DOI_TITLE.match(title)
 
@@ -230,34 +248,36 @@ def _has_container_title(record: IssuerRecord) -> bool:
     return any(_CONTAINER_TITLE.match(t) for t in record.titles)
 
 
-def _datacite_signals(record: IssuerRecord, other: IssuerRecord) -> list[DistinctWorkSignal]:
+def _datacite_signals(record: IssuerRecord, other: IssuerRecord) -> list[DistinctDocumentSignal]:
     """Renvoie les signaux d'un émetteur DataCite face à l'émetteur d'en face : type non textuel, DOI des Classiques Garnier."""
     if record.source != Source.DATACITE:
         return []
     signals = []
     if record.raw_doc_type in NON_TEXT_DATACITE_TYPES and other.doc_type not in NON_TEXT_DOC_TYPES:
-        signals.append(DistinctWorkSignal.NON_TEXT_DATACITE_TYPE)
+        signals.append(DistinctDocumentSignal.NON_TEXT_DATACITE_TYPE)
     if (part := _GARNIER_PART.match(record.source_id)) and other.pages:
         if not other.pages[0] <= int(part.group(1)) <= other.pages[1]:
-            signals.append(DistinctWorkSignal.GARNIER_PAGE)
+            signals.append(DistinctDocumentSignal.GARNIER_PAGE)
     if _GARNIER_VOLUME.match(record.source_id) and other.doc_type == DocType.ARTICLE:
-        signals.append(DistinctWorkSignal.GARNIER_VOLUME)
+        signals.append(DistinctDocumentSignal.GARNIER_VOLUME)
     return signals
 
 
-def distinct_work_signals(cited: IssuerRecord, own: IssuerRecord) -> list[DistinctWorkSignal]:
-    """Renvoie les signaux d'œuvres distinctes des deux émetteurs d'une paire candidate. Vide pour une même œuvre.
+def distinct_document_signals(
+    cited: IssuerRecord, own: IssuerRecord
+) -> list[DistinctDocumentSignal]:
+    """Renvoie les signaux de documents distincts des deux émetteurs d'une paire candidate. Vide pour un même document.
 
-    Une même première page désigne la même œuvre, sauf face à un titre de conteneur, sans auteur commun, ou face à un conteneur Crossref ou DataCite. Un dépôt HAL au DOI erroné recopie souvent la pagination de ce DOI.
+    Une même première page désigne le même document, sauf face à un titre de conteneur, sans auteur commun, ou face à un conteneur Crossref ou DataCite. Un dépôt HAL au DOI erroné recopie souvent la pagination de ce DOI.
     """
-    signals: dict[DistinctWorkSignal, None] = {}
+    signals: dict[DistinctDocumentSignal, None] = {}
     no_common_author = bool(
         cited.author_names and own.author_names and not cited.author_names & own.author_names
     )
     container = _container(cited, own)
     doi_container = container is not None and container.source in _DOI_ISSUERS
     if _has_container_title(cited) != _has_container_title(own):
-        signals[DistinctWorkSignal.CONTAINER_TITLE] = None
+        signals[DistinctDocumentSignal.CONTAINER_TITLE] = None
     elif (
         cited.pages
         and own.pages
@@ -271,15 +291,29 @@ def distinct_work_signals(cited: IssuerRecord, own: IssuerRecord) -> list[Distin
         and own.pages
         and (cited.pages[1] < own.pages[0] or own.pages[1] < cited.pages[0])
     ):
-        signals[DistinctWorkSignal.DISJOINT_PAGES] = None
+        signals[DistinctDocumentSignal.DISJOINT_PAGES] = None
     for record, other in ((cited, own), (own, cited)):
         signals.update(dict.fromkeys(_datacite_signals(record, other)))
     if container is not None:
-        signals[DistinctWorkSignal.CONTAINER_TYPE] = None
+        signals[DistinctDocumentSignal.CONTAINER_TYPE] = None
     if _notice_pair(cited, own):
-        signals[DistinctWorkSignal.NOTICE] = None
+        signals[DistinctDocumentSignal.NOTICE] = None
     if (cited.doc_type == DocType.PEER_REVIEW) != (own.doc_type == DocType.PEER_REVIEW):
-        signals[DistinctWorkSignal.PEER_REVIEW] = None
+        signals[DistinctDocumentSignal.PEER_REVIEW] = None
     if no_common_author:
-        signals[DistinctWorkSignal.NO_COMMON_AUTHOR] = None
+        signals[DistinctDocumentSignal.NO_COMMON_AUTHOR] = None
     return list(signals)
+
+
+def corrected_document_doi(
+    cited: IssuerRecord, own: IssuerRecord, signals: Collection[DistinctDocumentSignal]
+) -> str | None:
+    """Renvoie le DOI du document corrigé, ajouté à l'enregistrement source qui perd le DOI d'un avis Crossref. Son titre est proche de celui de l'avis : c'est le document corrigé, déposé au DOI de l'avis. `None` sinon."""
+    if (
+        DistinctDocumentSignal.NOTICE not in signals
+        or cited.source != Source.CROSSREF
+        or cited.doc_type not in NOTICE_DOC_TYPES
+        or all(distant_titles(a, b) for a in cited.titles for b in own.titles)
+    ):
+        return None
+    return cited.corrected_doi

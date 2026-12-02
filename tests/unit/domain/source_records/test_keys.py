@@ -43,7 +43,7 @@ class TestDoi:
             SourceIdentifier(T.DOI, "10.1/article", R.DERIVED),
             SourceIdentifier(T.DOI, "10.48550/arxiv.1", R.SECONDARY),
             SourceIdentifier(T.DOI, "10.9/lie", R.RELATED),
-            SourceIdentifier(T.DOI, "10.9/retire", R.SECONDARY, "OUVRAGE_VS_CHAPITRE"),
+            SourceIdentifier(T.DOI, "10.9/retire", R.SECONDARY, "IDENTIFIANT_D_UN_AUTRE_DOCUMENT"),
         ]
         assert _keys(identifiers).doi == DoiKeys(
             frozenset({"10.1/article"}), frozenset({"10.48550/arxiv.1"})

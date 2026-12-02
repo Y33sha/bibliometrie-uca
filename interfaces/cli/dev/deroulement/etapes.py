@@ -202,14 +202,21 @@ NODES: list[Node] = [
             step(
                 "s4-1",
                 "Correction des enregistrements",
-                "Corrige le type de document, et retire les identifiants des dépôts HAL introuvables.",
+                "Corrige le type de document, et retire les identifiants des dépôts HAL introuvables et les DOI inconnus de doi.org.",
                 [group(phase("metadata_correction", only=("correct_source_records",)))],
             ),
             step(
                 "s4-2",
-                "Nettoyage des DOI",
-                "Relie le DOI d'une forme secondaire à celui de l'œuvre, et retire les DOI partagés par des œuvres distinctes ou inconnus de doi.org.",
-                [group(phase("metadata_correction", only=("doi_targets", "remove_identifiers")))],
+                "Nettoyage des identifiants",
+                "Relie le DOI d'une forme secondaire à celui de l'œuvre, et retire les identifiants cités qui désignent un autre document.",
+                [
+                    group(
+                        phase(
+                            "metadata_correction",
+                            only=("doi_targets", "remove_misplaced_identifiers"),
+                        )
+                    )
+                ],
             ),
             step(
                 "s4-3",

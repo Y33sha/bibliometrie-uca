@@ -26,8 +26,9 @@ from domain.source_records.identifiers import (
 )
 from domain.source_records.metadata_correction.misplaced_identifier import (
     EXCLUDED_HOLDER_SOURCES,
-    IDENTIFIER_OF_ANOTHER_WORK,
+    IDENTIFIER_OF_ANOTHER_DOCUMENT,
     ISSUER_SOURCES,
+    NOTICE_DOC_TYPES,
     OWN_ISSUER_PRIORITY,
     IssuerRecord,
     page_span,
@@ -41,19 +42,21 @@ from domain.source_records.metadata_correction.serial_by_doi import (
     namespace_dois,
 )
 from domain.source_records.metadata_correction.shared_doi import (
-    CLUSTER_CANDIDATE_DOC_TYPES,
     DATACITE_DIRECT_CONVERGENCE,
     DATACITE_PACKAGE_PIECE_RELATION,
     FIGSHARE_ADDITIONAL_FILE_TITLE_PATTERN,
     FIGSHARE_COLLECTION_DOI_PREFIX,
     FIGSHARE_ITEM_DOI_PATTERN,
-    DoiClusterCase,
     DoiTarget,
     DoiTargetRule,
     SecondaryFormDeclaration,
 )
-from domain.source_records.metadata_correction.unary import UnaryCorrection
-from domain.source_records.notices import CROSSREF_WITHDRAWAL_UPDATE, withdrawn_original_doi
+from domain.source_records.metadata_correction.unary import UnaryCorrection, UnknownIdentifiers
+from domain.source_records.notices import (
+    CROSSREF_WITHDRAWAL_UPDATE,
+    corrected_work_doi,
+    withdrawn_original_doi,
+)
 from domain.source_records.source_extras import SourceExtra, titles_by_language
 from domain.sources.registry import AGGREGATOR_SOURCES, Source
 from domain.types import JsonValue
@@ -140,32 +143,6 @@ class SecondaryFormRow(NamedTuple):
     declaration: SecondaryFormDeclaration
 
 
-class DoiClusterRow(NamedTuple):
-    """Enregistrement source membre d'un groupe candidat au retrait de DOI.
-
-    Le groupe réunit les enregistrements sources ayant le DOI `shared_doi`, de rôle autre que `related`, quel que soit son statut. Un enregistrement source appartient à un groupe par DOI.
-    """
-
-    id: int
-    doc_type: str | None
-    title_normalized: str | None
-    """Sert à comparer deux chapitres."""
-    shared_doi: str
-    unresolved: bool = False
-    """Vrai si `shared_doi` est inconnu de doi.org (`dois.registered`)."""
-    has_target: bool = False
-    """Vrai si `shared_doi` a une cible dans `doi_targets`."""
-    identifiers: tuple[SourceIdentifier, ...] = ()
-    source: str = ""
-
-
-class DoiCorrectionUpdate(NamedTuple):
-    """Mise à jour du retrait de DOI par groupe : identifiants de l'enregistrement source aux statuts recalculés."""
-
-    id: int
-    identifiers: tuple[SourceIdentifier, ...]
-
-
 class CitedIdentifierPair(NamedTuple):
     """Identifiant cité par un enregistrement source, avec les deux émetteurs à comparer (`misplaced_identifier`)."""
 
@@ -179,8 +156,8 @@ class CitedIdentifierPair(NamedTuple):
     """Émetteur de l'identifiant propre : pour un agrégateur, l'émetteur de son identifiant propre (`OWN_ISSUER_PRIORITY`), à défaut l'enregistrement source qui cite."""
 
 
-class IdentifierStatusUpdate(NamedTuple):
-    """Identifiants d'un enregistrement source aux statuts recalculés."""
+class IdentifierUpdate(NamedTuple):
+    """Identifiants d'un enregistrement source aux statuts recalculés, avec les identifiants ajoutés par la correction (`added_by`)."""
 
     id: int
     identifiers: tuple[SourceIdentifier, ...]
@@ -194,10 +171,6 @@ _DATACITE_CASE_SQL = (
         for relation, case in DATACITE_DIRECT_CONVERGENCE.items()
     )
     + " END"
-)
-_CLUSTER_CASES_SQL = ", ".join(f"'{case.value}'" for case in DoiClusterCase)
-_CLUSTER_CANDIDATE_DOC_TYPES_SQL = ", ".join(
-    f"'{doc_type}'" for doc_type in sorted(CLUSTER_CANDIDATE_DOC_TYPES)
 )
 _DATACITE_DIRECT_RELATIONS_SQL = (
     "(" + ", ".join(f"'{relation}'" for relation in DATACITE_DIRECT_CONVERGENCE) + ")"
@@ -256,8 +229,6 @@ _INSERT_ADDED = text(f"""
     ON CONFLICT ON CONSTRAINT source_record_identifiers_pkey DO NOTHING
 """)
 """Insère les identifiants ajoutés par la correction. Un identifiant déjà présent reste tel quel."""
-
-_NOTICE_DOC_TYPES = frozenset({DocType.ERRATUM, DocType.RETRACTION})
 
 
 def _persist_statuses(
@@ -376,7 +347,8 @@ _CITED_IDENTIFIER_PAIRS = text(f"""
         LEFT JOIN doi_targets t ON i.id_type = '{SourceIdentifierType.DOI.value}' AND t.doi = i.id_value
         WHERE i.role = '{SourceIdentifierRole.SECONDARY.value}'
           AND i.id_type IN {in_clause(ISSUER_SOURCES)}
-          AND (i.removed_by IS NULL OR i.removed_by = '{IDENTIFIER_OF_ANOTHER_WORK}')
+          AND (i.removed_by IS NULL OR i.removed_by = '{IDENTIFIER_OF_ANOTHER_DOCUMENT}')
+          AND i.added_by IS DISTINCT FROM '{IDENTIFIER_OF_ANOTHER_DOCUMENT}'
           AND h.source NOT IN {in_clause(EXCLUDED_HOLDER_SOURCES)}
     ),
     issued AS ({_CITED_ISSUERS_SQL}
@@ -393,11 +365,12 @@ _CITED_IDENTIFIER_PAIRS = text(f"""
         LIMIT 1
     ) o ON s.holder_source IN {in_clause(AGGREGATOR_SOURCES)}
 """)  # noqa: S608 — listes construites depuis les énumérations
-"""Identifiants cités jugés par `misplaced_identifier`, avec l'émetteur de chacun et l'émetteur de l'identifiant propre de l'enregistrement source qui cite. Un identifiant retiré par une autre règle reste hors de la sélection."""
+"""Identifiants cités jugés par `misplaced_identifier`, avec l'émetteur de chacun et l'émetteur de l'identifiant propre de l'enregistrement source qui cite. Un identifiant retiré par une autre règle, ou ajouté par cette règle, reste hors de la sélection."""
 
 _ISSUER_RECORDS = text(f"""
     SELECT sr.id, sr.source::text AS source, sr.source_id, sr.doc_type::text AS doc_type,
            sr.raw_doc_type, sr.title_normalized, {source_extra_json(SourceExtra.TITLES)} AS titles,
+           {source_extra_json(SourceExtra.UPDATE_TO)} AS update_to,
            sr.biblio ->> '{BiblioKey.FIRST_PAGE}' AS first_page,
            sr.biblio ->> '{BiblioKey.LAST_PAGE}' AS last_page
     FROM source_records sr
@@ -472,15 +445,16 @@ class SourceRecordCorrectionStore:
             self._conn, [{"id": u.id, **u.corrected.columns._asdict()} for u in updates]
         )
 
-    def fetch_missing_hal_ids(self) -> frozenset[str]:
-        """Renvoie les identifiants des dépôts HAL introuvables dans HAL (`failed_lookups`). HAL attribue les identifiants HAL : l'échec est définitif."""
-        rows = self._conn.execute(
+    def fetch_unknown_identifiers(self) -> UnknownIdentifiers:
+        """Renvoie les dépôts HAL introuvables dans HAL (`failed_lookups`) et les DOI inconnus de doi.org (`dois.registered`). HAL attribue les identifiants HAL : l'échec est définitif."""
+        hal_ids = self._conn.execute(
             text(f"""
                 SELECT id_value FROM failed_lookups
                 WHERE source = '{Source.HAL.value}' AND id_type = '{SourceIdentifierType.HAL_ID.value}'
             """)
         )
-        return frozenset(rows.scalars())
+        dois = self._conn.execute(text(_UNRESOLVED_DOIS_SQL))
+        return UnknownIdentifiers(frozenset(hal_ids.scalars()), frozenset(dois.scalars()))
 
     def delete_missing_hal_locations(self) -> int:
         """Supprime les localisations à lien retiré des `urls` de leur enregistrement source par la correction unaire (dépôt HAL introuvable). La normalisation réécrit les localisations, donc la suppression se rejoue à chaque passage. Renvoie le nombre de localisations supprimées."""
@@ -673,7 +647,7 @@ class SourceRecordCorrectionStore:
                 present_dois AS (
                     SELECT DISTINCT id_value AS d FROM source_record_identifiers
                     WHERE {non_related_doi_sql("source_record_identifiers")}
-                      AND (removed_by IS NULL OR removed_by IN ({_CLUSTER_CASES_SQL}))
+                      AND (removed_by IS NULL OR removed_by = '{IDENTIFIER_OF_ANOTHER_DOCUMENT}')
                 ),
                 -- DOI `primary` de chaque enregistrement source DataCite, son DOI propre.
                 datacite_dois AS (
@@ -763,58 +737,6 @@ class SourceRecordCorrectionStore:
             for row in rows
         ]
 
-    def fetch_doi_cluster_candidates(self) -> list[DoiClusterRow]:
-        """Renvoie les membres des groupes de même DOI candidats au retrait du DOI.
-
-        Un groupe réunit les enregistrements sources ayant son DOI, de rôle autre que `related`, quel que soit son statut. Un groupe est candidat si :
-
-        - il contient un type de `CLUSTER_CANDIDATE_DOC_TYPES` : livre, chapitre, volume d'actes, numéro de revue, erratum, avis de rétractation ;
-        - son DOI est inconnu de doi.org ;
-        - il contient un enregistrement source déjà corrigé, à réévaluer.
-        """
-        rows = self._conn.execute(
-            text(f"""
-                WITH record_dois AS ({_RECORD_DOIS_SQL}),
-                unresolved_dois AS ({_UNRESOLVED_DOIS_SQL}),
-                candidate_dois AS (
-                    SELECT d.doi AS d FROM record_dois d JOIN source_records sr ON sr.id = d.id
-                    WHERE sr.doc_type IN ({_CLUSTER_CANDIDATE_DOC_TYPES_SQL})
-                    UNION
-                    SELECT d.doi AS d FROM record_dois d
-                    WHERE EXISTS (
-                        SELECT 1 FROM source_record_identifiers i
-                        WHERE i.source_record_id = d.id
-                          AND (i.removed_by IN ({_CLUSTER_CASES_SQL})
-                               OR i.added_by IN ({_CLUSTER_CASES_SQL}))
-                    )
-                    UNION
-                    SELECT d FROM unresolved_dois
-                )
-                SELECT sr.id, sr.doc_type, sr.title_normalized,
-                       sr.source::text AS source,
-                       {identifiers_json_sql("sr.id")} AS identifiers,
-                       m.doi AS shared_doi,
-                       m.doi IN (SELECT d FROM unresolved_dois) AS unresolved,
-                       EXISTS (SELECT 1 FROM doi_targets t WHERE t.doi = m.doi) AS has_target
-                FROM candidate_dois c
-                JOIN record_dois m ON m.doi = c.d
-                JOIN source_records sr ON sr.id = m.id
-            """)
-        ).all()
-        return [
-            DoiClusterRow(
-                id=row.id,
-                doc_type=row.doc_type,
-                title_normalized=row.title_normalized,
-                shared_doi=row.shared_doi,
-                unresolved=row.unresolved,
-                has_target=row.has_target,
-                identifiers=parse_identifiers(row.identifiers),
-                source=row.source,
-            )
-            for row in rows
-        ]
-
     def replace_doi_targets(self, targets: list[DoiTarget]) -> int:
         """Réécrit `doi_targets` avec les cibles données. Les enregistrements sources à DOI de cible changée sont marqués pour la réconciliation. Renvoie le nombre de DOI à cible changée."""
         current = {
@@ -850,23 +772,8 @@ class SourceRecordCorrectionStore:
         )
         return len(changed)
 
-    def fetch_crossref_notice_extras(self, dois: list[str]) -> dict[str, dict[str, JsonValue]]:
-        """Renvoie les champs propres des enregistrements sources Crossref d'erratum ou d'avis de ces DOI, par DOI."""
-        if not dois:
-            return {}
-        rows = self._conn.execute(
-            text(f"""
-                SELECT source_id, source_extras FROM source_records
-                WHERE source = 'crossref' AND source_id = ANY(:dois)
-                  AND doc_type::text IN {in_clause(sorted(_NOTICE_DOC_TYPES))}
-                  AND source_extras IS NOT NULL
-            """),  # noqa: S608 — liste construite depuis l'énumération des types
-            {"dois": dois},
-        ).all()
-        return {r.source_id: r.source_extras for r in rows}
-
-    def persist_doi_corrections(self, updates: list[DoiCorrectionUpdate]) -> int:
-        """Écrit en lot les statuts des identifiants et les identifiants ajoutés par la correction (`added_by`). Un identifiant ajouté absent de la mise à jour est supprimé. Marque les enregistrements sources pour la réconciliation : leurs identifiants sont des clés. Renvoie le nombre de lignes."""
+    def persist_identifiers(self, updates: list[IdentifierUpdate]) -> int:
+        """Écrit en lot les statuts des identifiants et les identifiants ajoutés par la correction (`added_by`). Un identifiant ajouté absent de la mise à jour est supprimé. Marque les enregistrements sources pour la réconciliation : leurs identifiants sont des clés. Renvoie le nombre d'enregistrements sources."""
         _persist_statuses(self._conn, {u.id: u.identifiers for u in updates})
         added = [
             {
@@ -907,6 +814,11 @@ class SourceRecordCorrectionStore:
                 doc_type=row.doc_type,
                 raw_doc_type=row.raw_doc_type,
                 pages=page_span(row.first_page, row.last_page),
+                corrected_doi=corrected_work_doi(
+                    {SourceExtra.UPDATE_TO: row.update_to}, row.source_id
+                )
+                if row.source == Source.CROSSREF and row.doc_type in NOTICE_DOC_TYPES
+                else None,
             )
         return records
 
@@ -917,14 +829,14 @@ class SourceRecordCorrectionStore:
             for row in self._conn.execute(_AUTHOR_NAMES, {"ids": sorted(ids)})
         }
 
-    def fetch_ids_with_removals(self, rule: str) -> set[int]:
-        """Renvoie les enregistrements sources dont un identifiant est retiré par la règle `rule`."""
+    def fetch_ids_corrected_by(self, rule: str) -> set[int]:
+        """Renvoie les enregistrements sources dont un identifiant est retiré ou ajouté par la règle `rule`."""
         return {
             row.source_record_id
             for row in self._conn.execute(
                 text(
                     "SELECT DISTINCT source_record_id FROM source_record_identifiers"
-                    " WHERE removed_by = :rule"
+                    " WHERE removed_by = :rule OR added_by = :rule"
                 ),
                 {"rule": rule},
             )
@@ -933,8 +845,3 @@ class SourceRecordCorrectionStore:
     def fetch_identifiers(self, ids: Collection[int]) -> dict[int, tuple[SourceIdentifier, ...]]:
         """Renvoie les identifiants des enregistrements sources `ids`, avec leur statut."""
         return fetch_identifiers(self._conn, sorted(ids))
-
-    def persist_identifier_statuses(self, updates: list[IdentifierStatusUpdate]) -> int:
-        """Écrit les statuts des identifiants, et marque les enregistrements sources pour la réconciliation : leurs identifiants sont des clés. Renvoie le nombre d'enregistrements sources."""
-        _persist_statuses(self._conn, {u.id: u.identifiers for u in updates})
-        return _persist_updates(self._conn, [{"id": u.id} for u in updates])

@@ -7,7 +7,6 @@ from domain.source_records.metadata_correction.unary import CorrectedSourceRecor
 from infrastructure.db.tables import source_records
 from pipeline.transformation.publications.correction.correction_store import (
     _UPDATE,
-    DoiCorrectionUpdate,
     SerialCorrectionUpdate,
     _persist_updates,
 )
@@ -21,11 +20,7 @@ def _compile(columns: list[str]) -> str:
 
 def test_champs_des_mises_a_jour_sont_des_colonnes():
     columns = {c.name for c in source_records.c}
-    for fields in (
-        CorrectedSourceRecord._fields,
-        SerialCorrectionUpdate._fields[1:],
-        tuple(f for f in DoiCorrectionUpdate._fields[1:] if f != "identifiers"),
-    ):
+    for fields in (CorrectedSourceRecord._fields, SerialCorrectionUpdate._fields[1:]):
         assert set(fields) <= columns
         _compile(list(fields))
 

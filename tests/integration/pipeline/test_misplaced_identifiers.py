@@ -1,4 +1,4 @@
-"""Tâche `remove_misplaced_identifiers` : un identifiant cité qui désigne une autre œuvre est retiré, puis rendu actif quand sa paire désigne de nouveau une même œuvre."""
+"""Tâche `remove_misplaced_identifiers` : un identifiant cité qui désigne un autre document est retiré, puis rendu actif quand sa paire désigne de nouveau un même document."""
 
 from sqlalchemy import text
 
@@ -8,7 +8,7 @@ from domain.source_records.identifiers import (
     SourceIdentifierType,
 )
 from domain.source_records.metadata_correction.misplaced_identifier import (
-    IDENTIFIER_OF_ANOTHER_WORK,
+    IDENTIFIER_OF_ANOTHER_DOCUMENT,
 )
 from infrastructure.db.queues import Queue
 from pipeline.transformation.publications.correction.correction_store import (
@@ -25,7 +25,7 @@ _DOI = "10.1/x"
 def _apply(conn) -> int:
     """Joue la tâche sans valider la transaction. Renvoie le nombre d'enregistrements sources mis à jour."""
     store = SourceRecordCorrectionStore(conn)
-    return store.persist_identifier_statuses(plan(store).updates)
+    return store.persist_identifiers(plan(store).updates)
 
 
 def _record(conn, *, source, source_id, title_normalized, authors=(), **kwargs) -> int:
@@ -83,7 +83,7 @@ def _status(conn, source_record: int, id_type: SourceIdentifierType, value: str)
     ).scalar_one()
 
 
-def test_un_identifiant_hal_d_une_autre_oeuvre_est_retire_puis_rendu_actif(sa_sync_conn):
+def test_un_identifiant_hal_d_un_autre_document_est_retire_puis_rendu_actif(sa_sync_conn):
     conn = sa_sync_conn
     deposit = _hal_deposit(
         conn,
@@ -98,7 +98,10 @@ def test_un_identifiant_hal_d_une_autre_oeuvre_est_retire_puis_rendu_actif(sa_sy
     clear(conn, Queue.SOURCE_RECORD_KEYS)
 
     assert _apply(conn) == 1
-    assert _status(conn, citing, SourceIdentifierType.HAL_ID, _HAL_ID) == IDENTIFIER_OF_ANOTHER_WORK
+    assert (
+        _status(conn, citing, SourceIdentifierType.HAL_ID, _HAL_ID)
+        == IDENTIFIER_OF_ANOTHER_DOCUMENT
+    )
     assert citing in queued(conn, Queue.SOURCE_RECORD_KEYS)
 
     conn.execute(
@@ -166,7 +169,7 @@ def test_une_rubrique_de_meme_premiere_page_perd_le_doi(sa_sync_conn):
     )
 
     assert _apply(conn) == 1
-    assert _status(conn, review, SourceIdentifierType.DOI, _DOI) == IDENTIFIER_OF_ANOTHER_WORK
+    assert _status(conn, review, SourceIdentifierType.DOI, _DOI) == IDENTIFIER_OF_ANOTHER_DOCUMENT
 
 
 def test_les_titres_de_chaque_langue_d_une_these_ecartent_la_paire(sa_sync_conn):
@@ -204,7 +207,7 @@ def test_les_titres_de_chaque_langue_d_une_these_ecartent_la_paire(sa_sync_conn)
 
 
 def test_un_agregateur_derive_d_un_depot_hal_est_compare_au_depot(sa_sync_conn):
-    """L'enregistrement OpenAlex reprend le titre du DOI cité : son dépôt HAL d'origine décrit une autre œuvre."""
+    """L'enregistrement OpenAlex reprend le titre du DOI cité : son dépôt HAL d'origine décrit un autre document."""
     conn = sa_sync_conn
     _hal_deposit(
         conn, "coccinelle un systeme d elevage laitier de montagne eco citoyen", doc_type="poster"
@@ -231,7 +234,7 @@ def test_un_agregateur_derive_d_un_depot_hal_est_compare_au_depot(sa_sync_conn):
     )
 
     assert _apply(conn) == 1
-    assert _status(conn, openalex, SourceIdentifierType.DOI, _DOI) == IDENTIFIER_OF_ANOTHER_WORK
+    assert _status(conn, openalex, SourceIdentifierType.DOI, _DOI) == IDENTIFIER_OF_ANOTHER_DOCUMENT
 
 
 def test_un_identifiant_retire_par_une_autre_regle_reste_retire(sa_sync_conn):
@@ -255,3 +258,57 @@ def test_un_identifiant_retire_par_une_autre_regle_reste_retire(sa_sync_conn):
         _status(conn, citing, SourceIdentifierType.HAL_ID, _HAL_ID)
         == "HAL_DEPOSIT_MISSING_TO_REMOVED"
     )
+
+
+_NOTICE_DOI = "10.1038/s41567-023-02095-3"
+_ARTICLE_DOI = "10.1038/s41567-021-01478-8"
+
+
+def _dois(conn, source_record: int) -> dict[str, tuple[str | None, str | None]]:
+    """Renvoie la règle de retrait et la règle d'ajout de chaque DOI de l'enregistrement source."""
+    rows = conn.execute(
+        text("""
+            SELECT id_value, removed_by, added_by FROM source_record_identifiers
+            WHERE source_record_id = :id AND id_type = 'doi'
+        """),
+        {"id": source_record},
+    )
+    return {r.id_value: (r.removed_by, r.added_by) for r in rows}
+
+
+def test_le_depot_d_un_article_au_doi_de_son_addendum_recoit_le_doi_de_l_article(sa_sync_conn):
+    """Cas réel : le dépôt HAL de l'article porte le DOI de l'addendum, qui déclare corriger l'article."""
+    conn = sa_sync_conn
+    _record(
+        conn,
+        source="crossref",
+        source_id=_NOTICE_DOI,
+        title_normalized="addendum test of lepton universality in beauty quark decays",
+        doc_type="erratum",
+        doi=_NOTICE_DOI,
+        source_extras={"update_to": [{"type": "addendum", "doi": _ARTICLE_DOI}]},
+    )
+    deposit = _record(
+        conn,
+        source="hal",
+        source_id=_HAL_ID,
+        title_normalized="test of lepton universality in beauty quark decays",
+        identifiers=[
+            SourceIdentifier(SourceIdentifierType.HAL_ID, _HAL_ID, SourceIdentifierRole.PRIMARY),
+            SourceIdentifier(SourceIdentifierType.DOI, _NOTICE_DOI, SourceIdentifierRole.SECONDARY),
+        ],
+    )
+
+    assert _apply(conn) == 1
+    assert _dois(conn, deposit) == {
+        _NOTICE_DOI: (IDENTIFIER_OF_ANOTHER_DOCUMENT, None),
+        _ARTICLE_DOI: (None, IDENTIFIER_OF_ANOTHER_DOCUMENT),
+    }
+    assert _apply(conn) == 0
+
+    conn.execute(
+        text("UPDATE source_records SET doc_type = 'article' WHERE source_id = :doi"),
+        {"doi": _NOTICE_DOI},
+    )
+    assert _apply(conn) == 1
+    assert _dois(conn, deposit) == {_NOTICE_DOI: (None, None)}

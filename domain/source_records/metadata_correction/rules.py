@@ -115,6 +115,8 @@ class MetadataCorrectionRule(StrEnum):
     DOI_FIGSHARE_COLLECTION_TO_DATASET = "DOI_FIGSHARE_COLLECTION_TO_DATASET"
     SCANR_FROM_HAL_TO_HAL_TYPE = "SCANR_FROM_HAL_TO_HAL_TYPE"
     HAL_DEPOSIT_MISSING_TO_REMOVED = "HAL_DEPOSIT_MISSING_TO_REMOVED"
+    UNRESOLVED_DOI_TO_NULL = "UNRESOLVED_DOI_TO_NULL"
+    """DOI inconnu de doi.org (`dois.registered`), de rôle autre que `related` : retiré."""
 
 
 class Correction(NamedTuple):
