@@ -108,7 +108,7 @@ def crossref_updates(entries: JsonValue) -> list[JsonValue]:
 
 
 def extract_crossref_updates(msg: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
-    """Renvoie les mises à jour déclarées par l'œuvre (`update-to`) et les mises à jour de l'œuvre (`updated-by`), par clé de `source_extras`."""
+    """Renvoie les mises à jour déclarées par le document (`update-to`) et les mises à jour du document (`updated-by`), par clé de `source_extras`."""
     return {
         key: updates
         for key, field in (

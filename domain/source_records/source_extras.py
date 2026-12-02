@@ -17,7 +17,7 @@ class SourceExtra(StrEnum):
     RELATION = "relation"
     """Relations déclarées, par type de relation (Crossref)."""
     UPDATE_TO = "update_to"
-    """Œuvres mises à jour par l'enregistrement source, erratum ou avis : DOI, type de mise à jour et origine de la déclaration (Crossref)."""
+    """Documents mis à jour par l'enregistrement source, erratum ou avis : DOI, type de mise à jour et origine de la déclaration (Crossref)."""
     UPDATED_BY = "updated_by"
     """Mises à jour de l'enregistrement source, errata ou avis : DOI, type de mise à jour et origine de la déclaration (Crossref)."""
     CONFERENCE = "conference"
@@ -54,6 +54,8 @@ class SourceExtra(StrEnum):
     """Partenaires de recherche (theses.fr)."""
     INTRANET_ONLY = "intranet_only"
     """Thèse réservée à l'intranet de son établissement, cas de diffusion STAR 5 et 6 (theses.fr)."""
+    TITLES = "titles"
+    """Titres de la thèse, par code de langue (theses.fr)."""
     PATENT_APPLICATIONS = "patent_applications"
     """Demandes de la famille de brevets, avec leurs numéros et leurs dates (OPS)."""
     PATENT_APPLICANTS = "patent_applicants"
@@ -69,9 +71,17 @@ class SourceExtra(StrEnum):
 
 
 CROSSREF_PREPRINT_OF = "is-preprint-of"
-"""Type de relation Crossref d'un enregistrement source qui est le preprint d'une autre œuvre."""
+"""Type de relation Crossref d'un enregistrement source qui est le preprint d'un autre document."""
 
 
 def declares_conference(source_extras: Mapping[str, JsonValue] | None) -> bool:
     """Vrai si l'enregistrement source nomme son congrès."""
     return SourceExtra.CONFERENCE in (source_extras or {})
+
+
+def titles_by_language(source_extras: Mapping[str, JsonValue] | None) -> list[str]:
+    """Renvoie les titres de la thèse de chaque langue (`SourceExtra.TITLES`)."""
+    titles = (source_extras or {}).get(SourceExtra.TITLES)
+    if not isinstance(titles, Mapping):
+        return []
+    return [title for title in titles.values() if isinstance(title, str) and title]

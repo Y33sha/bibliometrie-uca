@@ -282,7 +282,7 @@ _CORPUS_RELATION_TYPES = frozenset(
         "HasPart",
     }
 )
-"""`relationType` DataCite d'un document à rapatrier : même œuvre (versions, formes) ou œuvre étroitement liée (parties, suppléments). Les citations (Cites, IsCitedBy, References, IsReferencedBy) restent hors de la liste : la phase `fetch_missing` rapatrierait toute la bibliographie citée. `source_extras.related_identifiers` garde toutes les relations."""
+"""`relationType` DataCite d'un document à rapatrier : version ou copie, ou document étroitement lié (parties, suppléments). Les citations (Cites, IsCitedBy, References, IsReferencedBy) restent hors de la liste : la phase `fetch_missing` rapatrierait toute la bibliographie citée. `source_extras.related_identifiers` garde toutes les relations."""
 
 
 def extract_related_dois(attributes: Mapping[str, JsonValue], self_doi: str) -> list[str]:

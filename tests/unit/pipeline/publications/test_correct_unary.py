@@ -11,6 +11,7 @@ from domain.source_records.metadata_correction.rules import MetadataForCorrectio
 from domain.source_records.metadata_correction.unary import (
     CorrectedSourceRecord,
     UnaryCorrection,
+    UnknownIdentifiers,
 )
 from pipeline.transformation.publications.correction.correct_unary import (
     compute_update,
@@ -146,14 +147,14 @@ def test_real_thesis_without_serial_id_untouched():
     assert _update(_source_record(doc_type="thesis", serial_id=None)) is None
 
 
-def test_retrait_par_cluster_garde():
-    """La correction unaire garde le retrait d'identifiants noté par le retrait par groupe : aucune mise à jour."""
-    identifiers = (*_hal("hal-1", removed_by="ACTES_VS_COMMUNICATION"), *_hal("hal-2"))
+def test_retrait_par_une_autre_tache_garde():
+    """La correction unaire garde le retrait d'identifiants noté par une autre tâche : aucune mise à jour."""
+    identifiers = (*_hal("hal-1", removed_by="IDENTIFIANT_D_UN_AUTRE_DOCUMENT"), *_hal("hal-2"))
     row = _source_record(identifiers=identifiers)
     assert _update(row) is None
 
 
-def test_retrait_par_cluster_compose_avec_la_conflation_these():
+def test_retrait_par_une_autre_tache_compose_avec_la_conflation_these():
     upd = _update(
         _source_record(
             doc_type="thesis",
@@ -161,7 +162,7 @@ def test_retrait_par_cluster_compose_avec_la_conflation_these():
             doi="10.1016/j.ex.2020.01.001",
             identifiers=(
                 *_hal("tel-01", "hal-99"),
-                *_hal("hal-5", removed_by="ACTES_VS_COMMUNICATION"),
+                *_hal("hal-5", removed_by="IDENTIFIANT_D_UN_AUTRE_DOCUMENT"),
             ),
         )
     )
@@ -170,7 +171,7 @@ def test_retrait_par_cluster_compose_avec_la_conflation_these():
     assert [i.removed_by for i in upd.corrected.identifiers] == [
         "THESIS_WITH_SERIAL_TO_ARTICLE",
         None,
-        "ACTES_VS_COMMUNICATION",
+        "IDENTIFIANT_D_UN_AUTRE_DOCUMENT",
     ]
 
 
@@ -280,21 +281,23 @@ def test_null_doc_type_left_null_when_no_rule():
 
 
 def test_preserves_unmanaged_corrections_keys():
-    # La clé `doi`, gérée par le retrait des DOI par groupe, survit à la correction unaire.
+    # La clé `serial_id`, gérée par le rattachement de la revue par le DOI, survit à la correction unaire.
     source_record = _source_record(
         doc_type="article",
         urls=["https://theses.fr/2020ABCD"],
-        corrections={"doi": {"raw": "10.1/book", "corrected_by": "OUVRAGE_VS_CHAPITRE"}},
+        corrections={"serial_id": {"raw": None, "corrected_by": "SERIAL_BY_DOI_NAMESPACE"}},
     )
     upd = _update(source_record)
     assert upd is not None
     assert upd.corrected.columns.corrections == {
-        "doi": {"raw": "10.1/book", "corrected_by": "OUVRAGE_VS_CHAPITRE"},
+        "serial_id": {"raw": None, "corrected_by": "SERIAL_BY_DOI_NAMESPACE"},
         "doc_type": {"raw": "article", "corrected_by": "THESES_FR_URL_TO_THESIS"},
     }
 
 
 # Dépôts HAL introuvables
+
+_MISSING = UnknownIdentifiers(hal_ids=frozenset({"hal-03178520"}))
 
 
 def test_depot_hal_introuvable_retire_des_identifiants_et_des_liens():
@@ -306,7 +309,7 @@ def test_depot_hal_introuvable_retire_des_identifiants_et_des_liens():
         ),
         urls=["https://hal.science/hal-03178520", "https://hal.inrae.fr/hal-03263588/document"],
     )
-    upd = compute_update(row, missing_hal_ids={"hal-03178520"})
+    upd = compute_update(row, unknown=_MISSING)
     assert upd is not None
     assert _active(upd.corrected.identifiers) == {"hal_id": ["hal-03263588"], "pmid": ["1"]}
     assert upd.corrected.columns.urls == ["https://hal.inrae.fr/hal-03263588/document"]
@@ -320,7 +323,7 @@ def test_depot_hal_introuvable_retire_des_identifiants_et_des_liens():
         urls=upd.corrected.columns.urls,
         corrections=upd.corrected.columns.corrections,
     )
-    assert compute_update(corrected, missing_hal_ids={"hal-03178520"}) is None
+    assert compute_update(corrected, unknown=_MISSING) is None
 
 
 def test_dernier_depot_hal_introuvable_vide_les_liens():
@@ -328,7 +331,7 @@ def test_dernier_depot_hal_introuvable_vide_les_liens():
         identifiers=_hal("hal-03178520"),
         urls=["https://hal.science/hal-03178520"],
     )
-    upd = compute_update(row, missing_hal_ids={"hal-03178520"})
+    upd = compute_update(row, unknown=_MISSING)
     assert upd is not None
     assert _active(upd.corrected.identifiers) == {}
     assert upd.corrected.columns.urls is None
@@ -358,7 +361,7 @@ def test_scanr_from_hal_takes_corrected_hal_type():
     hal = _source_record(id=1, source="hal", source_id="hal-04565713", doc_type="poster")
     scanr = _source_record(id=2, source="scanr", source_id="halhal-04565713", doc_type="other")
 
-    updates = compute_updates([hal, scanr], {"hal-04565713": hal}, frozenset(), [])
+    updates = compute_updates([hal, scanr], {"hal-04565713": hal}, UnknownIdentifiers(), [])
 
     (scanr_update,) = [u for u in updates if u.id == 2]
     assert scanr_update.corrected.columns.doc_type == "poster"
@@ -370,13 +373,15 @@ def test_scanr_from_hal_takes_corrected_hal_type():
 
 def test_scanr_without_hal_deposit_keeps_its_type():
     scanr = _source_record(id=2, source="scanr", source_id="halhal-04565713", doc_type="other")
-    assert compute_updates([scanr], {}, frozenset(), []) == []
+    assert compute_updates([scanr], {}, UnknownIdentifiers(), []) == []
 
 
 def test_scanr_from_another_origin_keeps_its_type():
     scanr = _source_record(id=2, source="scanr", source_id="doi10.1/x", doc_type="other")
     hal = _source_record(id=1, source="hal", source_id="hal-04565713", doc_type="poster")
-    assert [u.id for u in compute_updates([scanr], {"hal-04565713": hal}, frozenset(), [])] == []
+    assert [
+        u.id for u in compute_updates([scanr], {"hal-04565713": hal}, UnknownIdentifiers(), [])
+    ] == []
 
 
 # Enregistrements sources au DOI d'un erratum Crossref
@@ -400,7 +405,7 @@ def test_copy_of_a_crossref_notice_takes_its_type():
         doi="10.1016/j.kint.2018.08.009",
         title="Predicting timing of clinical outcomes",
     )
-    updates = compute_updates([crossref, copy, article], {}, frozenset(), [crossref])
+    updates = compute_updates([crossref, copy, article], {}, UnknownIdentifiers(), [crossref])
     assert {u.id: u.corrected.columns.doc_type for u in updates} == {1: "erratum", 2: "erratum"}
 
 

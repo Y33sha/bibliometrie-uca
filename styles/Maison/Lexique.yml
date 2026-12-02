@@ -6,7 +6,11 @@ level: warning
 ignorecase: true
 exceptions:
   - "notices? (du )?Sudoc"
+  - "mise en œuvre"
+  - "œuvres complètes"
 swap:
+  "œuvres?": "publication (entité réconciliée) ou document (décrit par un enregistrement source)"
+  "formes? secondaires?": "version, copie de repository ou pièce de dataset"
   "notices?": "enregistrement source"
   "authorships?": "contribution"
   "identités?": "informations du contributeur"

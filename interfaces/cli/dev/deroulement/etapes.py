@@ -202,19 +202,26 @@ NODES: list[Node] = [
             step(
                 "s4-1",
                 "Correction des enregistrements",
-                "Corrige le type de document, et retire les identifiants des dépôts HAL introuvables.",
+                "Corrige le type de document, et retire les identifiants des dépôts HAL introuvables et les DOI inconnus de doi.org.",
                 [group(phase("metadata_correction", only=("correct_source_records",)))],
             ),
             step(
                 "s4-2",
-                "Nettoyage des DOI",
-                "Relie le DOI d'une forme secondaire à celui de l'œuvre, et retire les DOI partagés par des œuvres distinctes ou inconnus de doi.org.",
-                [group(phase("metadata_correction", only=("doi_targets", "remove_identifiers")))],
+                "Nettoyage des identifiants",
+                "Relie le DOI d'une version, d'une copie de repository ou d'une pièce de dataset au DOI de la publication, et retire les identifiants mal attribués.",
+                [
+                    group(
+                        phase(
+                            "metadata_correction",
+                            only=("doi_targets", "remove_misplaced_identifiers"),
+                        )
+                    )
+                ],
             ),
             step(
                 "s4-3",
                 "Admission à la résolution",
-                "Écarte de la résolution des publications les paratextes, les doublons retirés par l'éditeur, les formes secondaires et les enregistrements OpenAlex ou ScanR sans identifiant ni URL de copie.",
+                "Écarte de la résolution des publications les paratextes, les doublons retirés par l'éditeur, les versions, copies et pièces de dataset à DOI cible et les enregistrements OpenAlex ou ScanR sans identifiant ni URL de copie.",
                 [group(phase("metadata_correction", only=("decide_matchability",)))],
             ),
         ],

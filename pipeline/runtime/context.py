@@ -15,6 +15,7 @@ from sqlalchemy import Connection
 from domain.sources.registry import DEFAULT_SOURCES
 from pipeline.runtime.config import YearRange
 from pipeline.runtime.modes import MODES, ModePolicy
+from pipeline.runtime.task_locks import no_task_lock
 
 # Fabrique de transaction gérée en context-manager : commit en sortie de bloc si succès, rollback sur exception. Une phase ouvre une transaction par tâche.
 OpenTransaction = Callable[[], AbstractContextManager[Connection]]
@@ -24,6 +25,9 @@ CredentialsMissing = Callable[[str], str | None]
 
 # Débit consenti à une source, en requêtes par seconde, ou `None` sans plafond.
 RequestBudget = Callable[[str], float | None]
+
+# Verrou d'une tâche, désignée par son nom qualifié, tenu pendant son exécution (`pipeline.runtime.lock.RunLock.hold_task`).
+HoldTask = Callable[[str], AbstractContextManager[None]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,5 +65,8 @@ class PhaseContext:
     """Lance `VACUUM` et `ANALYZE` sur une table, hors transaction."""
     credentials_missing: CredentialsMissing
     request_budget: RequestBudget
+    hold_task: HoldTask = no_task_lock
+    phase: str | None = None
+    """Phase en cours, qui qualifie le nom de ses tâches (`qualified_task_name`). `None` pour une tâche de l'orchestrateur."""
     task_durations: dict[str, float] = field(default_factory=dict)
     """Durée en secondes de chaque tâche exécutée, par nom de tâche, écrite par l'exécuteur des tâches (`execute_tasks`)."""

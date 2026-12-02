@@ -65,7 +65,7 @@ class TestFindMissingHalIds:
                     SourceIdentifierType.HAL_ID,
                     "hal-aaa",
                     SourceIdentifierRole.SECONDARY,
-                    "ACTES_VS_COMMUNICATION",
+                    "IDENTIFIANT_D_UN_AUTRE_DOCUMENT",
                 )
             ],
         )

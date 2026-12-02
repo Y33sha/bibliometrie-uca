@@ -43,13 +43,13 @@ class TestDoi:
             SourceIdentifier(T.DOI, "10.1/article", R.DERIVED),
             SourceIdentifier(T.DOI, "10.48550/arxiv.1", R.SECONDARY),
             SourceIdentifier(T.DOI, "10.9/lie", R.RELATED),
-            SourceIdentifier(T.DOI, "10.9/retire", R.SECONDARY, "OUVRAGE_VS_CHAPITRE"),
+            SourceIdentifier(T.DOI, "10.9/retire", R.SECONDARY, "IDENTIFIANT_D_UN_AUTRE_DOCUMENT"),
         ]
         assert _keys(identifiers).doi == DoiKeys(
             frozenset({"10.1/article"}), frozenset({"10.48550/arxiv.1"})
         )
 
-    def test_target_replaces_the_doi_of_a_secondary_form(self):
+    def test_target_replaces_the_doi(self):
         identifiers = [SourceIdentifier(T.DOI, "10.5281/zenodo.10", R.SECONDARY)]
         keys = _keys(identifiers, doi_targets={"10.5281/zenodo.10": "10.5281/zenodo.1"})
         assert keys.doi == DoiKeys(frozenset(), frozenset({"10.5281/zenodo.1"}))

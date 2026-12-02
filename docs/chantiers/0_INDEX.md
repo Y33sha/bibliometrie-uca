@@ -12,10 +12,10 @@
 - [Dashboard, point d'entrée de la vue Statistiques](UI_dashboard-point-d-entree.md)
 - [Financements](DATA_financements.md)
 - [Gestion des publications dans l'administration](METIER_gestion-admin-des-publications.md)
-- [Identifiants d'une autre œuvre](DATA_identifiants-d-une-autre-oeuvre.md)
 
 ## Chantiers archivés
 
+- 2026-12-02 — [Identifiants d'un autre document](archived/2026-12-02_DATA_identifiants-d-un-autre-document.md)
 - 2026-12-01 — [Adresses décalées chez OpenAlex](archived/2026-12-01_DATA_adresses-decalees-openalex.md)
 - 2026-11-30 — [Source ScanR](archived/2026-11-30_DATA_source-scanr.md)
 - 2026-11-30 — [Historisation des structures](archived/2026-11-30_DATA_historisation-des-structures.md)

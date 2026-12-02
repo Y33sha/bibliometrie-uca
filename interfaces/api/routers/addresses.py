@@ -43,6 +43,7 @@ from interfaces.api.models import (
     SetCountry,
 )
 from interfaces.api.params import SearchTerm
+from interfaces.api.pipeline_guard import ADDRESS_COUNTRY, ADDRESS_STRUCTURE_REVIEW, guarded
 
 router = APIRouter(prefix="/api/addresses", tags=["addresses"])
 
@@ -125,7 +126,11 @@ def address_stats(
     return queries.address_stats(structure_id)
 
 
-@router.post("/batch-review", response_model=BatchUpdatedResponse)
+@router.post(
+    "/batch-review",
+    response_model=BatchUpdatedResponse,
+    dependencies=guarded(ADDRESS_STRUCTURE_REVIEW),
+)
 def batch_review(
     data: BatchReviewAction,
     bg: BackgroundTasks,
@@ -165,7 +170,11 @@ def get_address_publications(
     )
 
 
-@router.post("/{addr_id}/review", response_model=AddressReviewResponse)
+@router.post(
+    "/{addr_id}/review",
+    response_model=AddressReviewResponse,
+    dependencies=guarded(ADDRESS_STRUCTURE_REVIEW),
+)
 def review_address(
     addr_id: int,
     action: ReviewAction,
@@ -213,7 +222,9 @@ def list_addresses_countries(
     return queries.addresses_countries(filters=filters, page=page, per_page=per_page)
 
 
-@router.post("/batch-country", response_model=BatchCountryResponse)
+@router.post(
+    "/batch-country", response_model=BatchCountryResponse, dependencies=guarded(ADDRESS_COUNTRY)
+)
 def batch_set_country(
     body: BatchSetCountry,
     bg: BackgroundTasks,
@@ -234,7 +245,7 @@ def batch_set_country(
     return BatchCountryResponse(updated=len(modified_ids))
 
 
-@router.post("/{addr_id}/country", response_model=OkResponse)
+@router.post("/{addr_id}/country", response_model=OkResponse, dependencies=guarded(ADDRESS_COUNTRY))
 def set_address_country(
     addr_id: int,
     body: SetCountry,

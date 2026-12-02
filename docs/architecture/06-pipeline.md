@@ -34,10 +34,12 @@ Le module de chaque phase déclare la phase (`PHASE`) et ses tâches : lectures,
 
 Un verrou PostgreSQL limite chaque base à une exécution du pipeline à la fois. Les phases commitent par lots ([transactions](04-infrastructure.md#transactions)).
 
+Chaque tâche tient aussi son propre verrou pendant son exécution. Une écriture de l'administration prend le verrou partagé des tâches qui écrivent ses données, et renvoie 423 si l'une d'elles s'exécute (`interfaces/api/pipeline_guard.py`). L'API lit les écritures des tâches dans `pipeline/task_writes.json`, régénéré par `uv run python -m pipeline.task_writes`.
+
 ## Accès aux sources
 
 Le module `adapter.py` du paquet de chaque source (`pipeline/ingestion/<source>/`) déclare les implémentations utilisées par les tâches. Tout appel à une API tierce passe par `access_source`, qui saute l'étape quand les identifiants de la source manquent. Un circuit-breaker par source coupe les requêtes d'une source en panne : la phase passe en avertissement, et le run suivant reprend les éléments non traités.
 
 ## Recalculs déclenchés par l'API
 
-Certaines éditions de l'administration déclenchent un recalcul ciblé, par exemple celui des publications d'une revue retypée. `application/ports/pipeline/` déclare chaque recalcul comme port. `pipeline/public.py` exporte les classes du pipeline qui les implémentent, et `interfaces/api/deps.py` les remet aux services.
+Certaines éditions de l'administration déclenchent un recalcul ciblé, par exemple celui des publications d'une revue retypée. `application/ports/pipeline/` déclare chaque recalcul comme port. `pipeline/public.py` exporte les classes du pipeline qui les implémentent, avec leurs écritures (`Writes`). `interfaces/api/deps.py` les remet aux services.

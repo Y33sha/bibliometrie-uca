@@ -44,9 +44,9 @@ export const relationTypeLabel: Record<string, string> = {
 };
 
 /** Niveau de signalement d'une relation, vu depuis la publication courante : décide sa couleur et son ordre dans le bandeau du header (le plus critique en premier).
- *  - `danger`    : rétractation — l'œuvre est invalidée (rouge) ;
+ *  - `danger`    : rétractation — la publication est invalidée (rouge) ;
  *  - `warning`   : correction/erratum, avis de préoccupation — à lire avec réserve (ambre) ;
- *  - `parent`    : la publi est une pièce rattachée à une œuvre principale (préprint, supplément, partie, traduction…) — teal ;
+ *  - `parent`    : la publication est une pièce rattachée à une publication principale (préprint, supplément, partie, traduction…) — teal ;
  *  - `secondary` : pièces dépendantes (la publi a un préprint, des données…) et apparentées — gris.
  * Les types absents tombent en `secondary`. */
 export type RelationTier = 'danger' | 'warning' | 'parent' | 'secondary';

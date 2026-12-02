@@ -66,7 +66,7 @@ def _source_record_from_row(
     """Construit le `SourceRecord` d'une ligne de `source_records`, tableaux convertis en tuples.
 
     Args:
-        doi_targets: cible du DOI de chaque forme secondaire.
+        doi_targets: cible de chaque DOI à cible.
     """
     return SourceRecord(
         id=row.id,
@@ -98,7 +98,7 @@ def _source_record_from_row(
 def source_records_of(
     conn: Connection, publication_ids: Sequence[int]
 ) -> dict[int, list[SourceRecord]]:
-    """Renvoie les enregistrements sources de chaque publication, pour l'agrégation, dans l'ordre d'arrivée : il départage deux enregistrements sources d'une même source. Le DOI d'une forme secondaire est remplacé par sa cible (`doi_targets`). Une publication sans enregistrement source est absente de la réponse."""
+    """Renvoie les enregistrements sources de chaque publication, pour l'agrégation, dans l'ordre d'arrivée : il départage deux enregistrements sources d'une même source. Un DOI à cible est remplacé par sa cible (`doi_targets`). Une publication sans enregistrement source est absente de la réponse."""
     result = conn.execute(
         text(f"""
             SELECT sr.publication_id, sr.id, sr.source::text AS source, sr.source_id,
@@ -193,7 +193,7 @@ def consolidate(conn: Connection, publication_ids: Sequence[int]) -> Consolidati
 
     Une publication absente de la base (`ABSENT`), sans enregistrement source (`NO_SOURCE`), ou de `doc_type` résolu dans `OUT_OF_SCOPE_DOC_TYPES` (`INADMISSIBLE_TYPE`) reste hors de `saved`. Le module du cycle de vie supprime les deux dernières.
 
-    Chaque publication reçoit les données de ses seuls enregistrements sources, de sa revue, de son DOI et de son préfixe. La réconciliation décide quels enregistrements sources forment une même œuvre.
+    Chaque publication reçoit les données de ses seuls enregistrements sources, de sa revue, de son DOI et de son préfixe. La réconciliation décide quels enregistrements sources forment une même publication.
     """
     publications = PublicationStore(conn).find_by_ids(publication_ids)
     verdicts = dict.fromkeys(publication_ids, RefreshVerdict.ABSENT)

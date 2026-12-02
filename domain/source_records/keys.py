@@ -1,6 +1,6 @@
 """Clés de confirmation d'un enregistrement source : les valeurs par lesquelles deux enregistrements sources désignent le même document.
 
-- DOI : tous ses DOI actifs de rôle autre que `related`, chacun remplacé par sa cible quand c'est le DOI d'une forme secondaire (`DoiKeys`).
+- DOI : tous ses DOI actifs de rôle autre que `related`, chacun remplacé par sa cible quand il en a une (`DoiKeys`).
 - Identifiants : l'identifiant actif de rôle le plus fort de chaque type de `CONFIRMATION_ID_TYPES`.
 - Identifiants à plusieurs valeurs : tous les identifiants actifs de rôle autre que `related` des types de `MULTI_VALUED_CONFIRMATION_ID_TYPES`.
 - Bloc de métadonnées : `<type de document>|<titre normalisé>|<année>`, pour un titre assez long. Le type de document dans la clé impose l'égalité des types.
@@ -185,7 +185,7 @@ def project_confirmation_keys(
 
     Args:
         identifiers: identifiants de l'enregistrement source, avec leur rôle et leur statut.
-        doi_targets: cible du DOI de chaque forme secondaire.
+        doi_targets: cible de chaque DOI à cible.
     """
     identifiers = list(identifiers)
     single_valued = confirmation_identifiers(identifiers)

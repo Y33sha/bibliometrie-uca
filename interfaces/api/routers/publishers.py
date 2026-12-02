@@ -32,6 +32,7 @@ from interfaces.api.models import (
     PublisherMergeBlockedResponse,
 )
 from interfaces.api.params import TOP_SUBJECTS_LIMIT, SearchTerm, TopSubjectsLimit
+from interfaces.api.pipeline_guard import PUBLISHER_MERGE, PUBLISHER_UPDATE, guarded
 from interfaces.api.rate_limit import ExportSlot, export_rate_limit, export_slot
 
 router = APIRouter(prefix="/api/publishers", tags=["publishers"])
@@ -144,7 +145,7 @@ def get_publisher_subjects(
     return queries.get_publisher_subjects(publisher_id, limit=limit)
 
 
-@router.put("/{publisher_id}", response_model=OkResponse)
+@router.put("/{publisher_id}", response_model=OkResponse, dependencies=guarded(PUBLISHER_UPDATE))
 def update_publisher(
     publisher_id: int,
     body: PublisherUpdate,
@@ -162,6 +163,7 @@ def update_publisher(
     "/{publisher_id}/merge",
     response_model=MergeResponse,
     responses={409: {"model": PublisherMergeBlockedResponse}},
+    dependencies=guarded(PUBLISHER_MERGE),
 )
 def merge(
     publisher_id: int,

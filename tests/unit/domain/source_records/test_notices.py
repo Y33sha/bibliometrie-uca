@@ -2,15 +2,15 @@
 
 from domain.source_records.notices import (
     CorrectedArticle,
-    corrected_work_doi,
+    declared_corrected_doi,
     notice_doc_type,
     withdrawn_original_doi,
     wos_corrected_article,
 )
 
 
-class TestCorrectedWorkDoi:
-    def test_single_declared_work(self):
+class TestDeclaredCorrectedDoi:
+    def test_single_declared_document(self):
         extras = {
             "update_to": [
                 {"doi": "10.1/article", "type": "addendum", "source": "publisher"},
@@ -18,21 +18,21 @@ class TestCorrectedWorkDoi:
                 {"doi": "10.1/notice", "type": "retraction", "source": "publisher"},
             ]
         }
-        assert corrected_work_doi(extras, "10.1/notice") == "10.1/article"
+        assert declared_corrected_doi(extras, "10.1/notice") == "10.1/article"
 
-    def test_several_declared_works(self):
+    def test_several_declared_documents(self):
         extras = {
             "update_to": [
                 {"doi": "10.1/a", "type": "erratum", "source": "publisher"},
                 {"doi": "10.1/b", "type": "erratum", "source": "publisher"},
             ]
         }
-        assert corrected_work_doi(extras, "10.1/notice") is None
+        assert declared_corrected_doi(extras, "10.1/notice") is None
 
     def test_other_updates(self):
         extras = {"update_to": [{"doi": "10.1/a", "type": "new_version", "source": "publisher"}]}
-        assert corrected_work_doi(extras, "10.1/notice") is None
-        assert corrected_work_doi(None, "10.1/notice") is None
+        assert declared_corrected_doi(extras, "10.1/notice") is None
+        assert declared_corrected_doi(None, "10.1/notice") is None
 
 
 class TestWithdrawnOriginalDoi:

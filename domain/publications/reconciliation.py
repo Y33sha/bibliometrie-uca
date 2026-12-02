@@ -1,6 +1,6 @@
 """Réconciliation des publications : rattachement, fusion et scission, en une seule décision.
 
-Les enregistrements sources du voisinage se répartissent en partitions : composantes connexes de clés de confirmation, coupées par leurs clés de partition. Une clé de partition est un DOI (`partition_dois`) ou une œuvre : un enregistrement source d'une source à œuvres distinctes (`DISTINCT_WORK_SOURCES`), comme une famille de brevets OPS. Une composante à une clé de partition au plus reste entière. Dans une composante à plusieurs clés de partition, un enregistrement source d'œuvre est sa propre clé de partition. Un autre enregistrement source rejoint la partition de son DOI `primary` ou `derived`, à défaut celle de l'unique clé de partition parmi ses DOI `secondary` (`doi_among`). Un enregistrement source dérivé suit la clé de partition de son parent, l'enregistrement source dont l'identifiant primaire est son identifiant dérivé. Les enregistrements sources restants forment des sous-composantes par leurs clés de confirmation partagées. Une sous-composante reliée à une seule clé de partition rejoint sa partition. Une sous-composante reliée à plusieurs clés de partition fait le pont entre elles : elle rejoint l'unique partition de même type de document, à défaut elle forme sa propre partition.
+Les enregistrements sources du voisinage se répartissent en partitions : composantes connexes de clés de confirmation, coupées par leurs clés de partition. Une clé de partition est un DOI (`partition_dois`) ou un enregistrement source d'une source à publications distinctes (`DISTINCT_PUBLICATION_SOURCES`), comme une famille de brevets OPS. Une composante à une clé de partition au plus reste entière. Dans une composante à plusieurs clés de partition, un enregistrement source d'une source à publications distinctes est sa propre clé de partition. Un autre enregistrement source rejoint la partition de son DOI `primary` ou `derived`, à défaut celle de l'unique clé de partition parmi ses DOI `secondary` (`doi_among`). Un enregistrement source dérivé suit la clé de partition de son parent, l'enregistrement source dont l'identifiant primaire est son identifiant dérivé. Les enregistrements sources restants forment des sous-composantes par leurs clés de confirmation partagées. Une sous-composante reliée à une seule clé de partition rejoint sa partition. Une sous-composante reliée à plusieurs clés de partition fait le pont entre elles : elle rejoint l'unique partition de même type de document, à défaut elle forme sa propre partition.
 
 Un DOI appartient à une seule partition. Un DOI partagé par plusieurs partitions reste à celle qui l'a en rôle fort, et les enregistrements sources des autres le perdent. Un DOI fort dans aucune partition est retiré de toutes. Le voisinage se repartitionne ensuite sans ces DOI.
 
@@ -20,27 +20,27 @@ from domain.publications.scope import (
     PARTITIONED_OUT_OF_SCOPE_DOC_TYPES,
 )
 from domain.source_records.keys import Derivation, DoiKeys, doi_among, partition_dois
-from domain.sources.registry import AGGREGATOR_SOURCES, DISTINCT_WORK_SOURCES
+from domain.sources.registry import AGGREGATOR_SOURCES, DISTINCT_PUBLICATION_SOURCES
 
 MANUAL_MERGE_KEY = "manual_merge"
 """Nom de clé des jetons de fusion manuelle, valeur de clé = identifiant de la fusion manuelle."""
 
 
 class PartitionKey(NamedTuple):
-    """Clé de partition : un DOI, ou l'enregistrement source d'une œuvre. Deux clés de partition distinctes désignent deux documents distincts."""
+    """Clé de partition : un DOI, ou un enregistrement source d'une source à publications distinctes. Deux clés de partition distinctes désignent deux publications distinctes."""
 
     kind: str
-    """`doi` ou `work`."""
+    """`doi` ou `record`."""
     value: str
-    """DOI, ou clé de l'enregistrement source d'œuvre (`work_id`)."""
+    """DOI, ou clé de l'enregistrement source (`record_key`)."""
 
 
-_DOI, _WORK = "doi", "work"
+_DOI, _RECORD = "doi", "record"
 
 
-def work_id(source: str, source_id: str) -> str | None:
-    """Renvoie la clé `source:identifiant` d'un enregistrement source d'une source à œuvres distinctes (`DISTINCT_WORK_SOURCES`), `None` pour une autre source."""
-    return f"{source}:{source_id}" if source in DISTINCT_WORK_SOURCES else None
+def record_key(source: str, source_id: str) -> str | None:
+    """Renvoie la clé `source:identifiant` d'un enregistrement source d'une source à publications distinctes (`DISTINCT_PUBLICATION_SOURCES`), `None` pour une autre source."""
+    return f"{source}:{source_id}" if source in DISTINCT_PUBLICATION_SOURCES else None
 
 
 def manual_merge_tokens(manual_merge_ids: Iterable[int]) -> frozenset[tuple[str, str]]:
@@ -68,8 +68,8 @@ class ReconcileMember:
     """Clés de confirmation et jetons de fusion manuelle."""
     derivation: Derivation = Derivation()
     """Identifiants primaires et identifiant dérivé, qui relient un enregistrement source dérivé à son parent."""
-    work_id: str | None = None
-    """Clé `source:identifiant` d'un enregistrement source d'œuvre (`work_id`), `None` pour un autre."""
+    record_key: str | None = None
+    """Clé `source:identifiant` d'un enregistrement source d'une source à publications distinctes (`record_key`), `None` pour un autre."""
     in_perimeter: bool = False
     title_normalized: str | None = None
     publication_year: int | None = None
@@ -105,8 +105,8 @@ class ReconcileMember:
 
 
 @dataclass(frozen=True, slots=True)
-class WorkGroup:
-    """Œuvre : enregistrements sources à rattacher à une seule publication."""
+class PublicationGroup:
+    """Enregistrements sources à rattacher à une seule publication."""
 
     target_publication_id: int | None
     """Publication cible, ou `None` pour créer une publication."""
@@ -128,7 +128,7 @@ class DissolvedPublication:
 class ReconcilePlan:
     """Plan de réconciliation : groupes à rattacher, publications dissoutes, enregistrements sources à détacher de leur publication, DOI à retirer. Un enregistrement source se détache s'il est écarté, ou si sa partition perd sa publication sans pouvoir en fonder une, faute d'année."""
 
-    groups: tuple[WorkGroup, ...]
+    groups: tuple[PublicationGroup, ...]
     dissolved: tuple[DissolvedPublication, ...]
     detached: tuple[int, ...] = ()
     doi_removals: tuple[tuple[int, str], ...] = ()
@@ -191,9 +191,9 @@ def _bridge_partition_key(
 
 
 def _own_partition_key(member: ReconcileMember, dois: frozenset[str]) -> PartitionKey | None:
-    """Renvoie la clé de partition d'un enregistrement source : son œuvre, à défaut le DOI de `dois` rejoint (`doi_among`)."""
-    if member.work_id is not None:
-        return PartitionKey(_WORK, member.work_id)
+    """Renvoie la clé de partition d'un enregistrement source : sa clé d'enregistrement source (`record_key`), à défaut le DOI de `dois` rejoint (`doi_among`)."""
+    if member.record_key is not None:
+        return PartitionKey(_RECORD, member.record_key)
     doi = doi_among(member.doi_keys, dois)
     return PartitionKey(_DOI, doi) if doi is not None else None
 
@@ -206,7 +206,7 @@ def _partitions(
     for comp in _components(members):
         dois = partition_dois(m.doi_keys for m in comp)
         partition_keys = {PartitionKey(_DOI, d) for d in dois} | {
-            PartitionKey(_WORK, m.work_id) for m in comp if m.work_id is not None
+            PartitionKey(_RECORD, m.record_key) for m in comp if m.record_key is not None
         }
         if len(partition_keys) <= 1:
             partitions.append((next(iter(partition_keys), None), comp))
@@ -318,7 +318,7 @@ def _without_out_of_scope(
 
 
 def _doi_of(partition_key: PartitionKey | None) -> str | None:
-    """Renvoie le DOI d'une clé de partition DOI, `None` pour une œuvre ou une partition sans clé de partition."""
+    """Renvoie le DOI d'une clé de partition DOI, `None` pour une clé d'enregistrement source ou une partition sans clé de partition."""
     return partition_key.value if partition_key is not None and partition_key.kind == _DOI else None
 
 
@@ -369,7 +369,7 @@ def _claim(
 class _Award(NamedTuple):
     """Attribution des publications aux partitions."""
 
-    groups: tuple[WorkGroup, ...]
+    groups: tuple[PublicationGroup, ...]
     unfounded: tuple[int, ...]
     """Enregistrements sources des partitions privées de publication et incapables d'en fonder une, faute d'année."""
     awarded: frozenset[int]
@@ -382,7 +382,7 @@ def _award(claims: Iterable[_Claim], admitted: list[ReconcileMember]) -> _Award:
     """Attribue les publications revendiquées : revendications fortes, puis faibles, puis créations. La première à revendiquer une publication la garde. Une partition sans publication en crée une si l'un de ses enregistrements sources a une année."""
     by_id = {m.source_record_id: m for m in admitted}
     awarded: set[int] = set()
-    groups: list[WorkGroup] = []
+    groups: list[PublicationGroup] = []
     unfounded: list[int] = []
     target_of_source_record: dict[int, int | None] = {}
     for claim in sorted(
@@ -396,7 +396,7 @@ def _award(claims: Iterable[_Claim], admitted: list[ReconcileMember]) -> _Award:
             if not any(by_id[i].publication_year for i in claim.source_record_ids):
                 unfounded.extend(claim.source_record_ids)
                 continue
-        groups.append(WorkGroup(target, claim.source_record_ids, claim.doi))
+        groups.append(PublicationGroup(target, claim.source_record_ids, claim.doi))
         target_of_source_record.update(dict.fromkeys(claim.source_record_ids, target))
     return _Award(tuple(groups), tuple(unfounded), frozenset(awarded), target_of_source_record)
 

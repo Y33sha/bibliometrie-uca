@@ -33,6 +33,17 @@ def _phase(run, name: str = "persons") -> Phase:
     return Phase(name, "Libellé", (Task("essai", summary="Essai.", run=run),), Block.ENTITIES)
 
 
+class _Verrous:
+    """Verrous des tâches : retient le nom sous lequel chaque tâche est tenue."""
+
+    def __init__(self) -> None:
+        self.tenues: list[str] = []
+
+    def hold_task(self, task: str) -> nullcontext[None]:
+        self.tenues.append(task)
+        return nullcontext()
+
+
 class _FakeRecorder:
     """Journal d'observabilité : retient ce qui est consigné pour chaque phase."""
 
@@ -139,7 +150,9 @@ def _masquant(origine: BaseException) -> PendingRollbackError:
 class TestRunOnePhase:
     def _executer(self, run, recorder=None, options=_HAL):
         recorder = recorder or _FakeRecorder()
-        resultat = run_pipeline._run_one_phase(_phase(run), options=options, recorder=recorder)
+        resultat = run_pipeline._run_one_phase(
+            _phase(run), options=options, recorder=recorder, run_lock=_Verrous()
+        )
         return resultat, recorder
 
     def test_phase_reussie_consignee(self):
@@ -243,6 +256,7 @@ class TestRunOnePhase:
                 phase,
                 options=_HAL,
                 recorder=recorder,
+                run_lock=_Verrous(),
                 prerequisites=(Task("perimeter_structures", summary="Essai.", run=_en_echec),),
             )
 
@@ -317,10 +331,43 @@ class TestExecutePhases:
             _phase(lambda ctx: PhaseMetrics(), name="deux"),
         ]
 
-        run_pipeline._execute_phases(_HAL, phases)
+        run_pipeline._execute_phases(_HAL, phases, _Verrous())
 
         assert [r["phase"] for r in run_prepare.records] == ["une", "deux"]
         assert run_prepare.closed
+
+    def test_chaque_tache_tenue_sous_son_nom_qualifie(self, run_prepare, monkeypatch):
+        """Une tâche de phase est tenue sous le nom préfixé de sa phase, la tâche de l'orchestrateur sous son nom."""
+        monkeypatch.setattr(
+            run_pipeline,
+            "PERIMETER_STRUCTURES",
+            Task(
+                "perimeter_structures",
+                summary="Essai.",
+                writes=("perimeter_structures",),
+                run=lambda ctx: PhaseMetrics(),
+            ),
+        )
+        lectrice = Phase(
+            "deux",
+            "Libellé",
+            (
+                Task(
+                    "essai",
+                    summary="Essai.",
+                    reads=("perimeter_structures",),
+                    run=lambda ctx: PhaseMetrics(),
+                ),
+            ),
+            Block.ENTITIES,
+        )
+        verrous = _Verrous()
+
+        run_pipeline._execute_phases(
+            _HAL, [_phase(lambda ctx: PhaseMetrics(), name="une"), lectrice], verrous
+        )
+
+        assert verrous.tenues == ["une.essai", "perimeter_structures", "deux.essai"]
 
     def test_les_structures_des_perimetres_precedent_la_premiere_phase_qui_les_lit(
         self, run_prepare, monkeypatch
@@ -348,7 +395,7 @@ class TestExecutePhases:
             return Phase(name, "Libellé", (tache,), Block.ENTITIES)
 
         une = _phase(lambda ctx: ordre.append("une") or PhaseMetrics(), name="une")
-        run_pipeline._execute_phases(_HAL, [une, _lectrice("deux"), _lectrice("trois")])
+        run_pipeline._execute_phases(_HAL, [une, _lectrice("deux"), _lectrice("trois")], _Verrous())
 
         assert ordre == ["une", "perimeter_structures", "deux", "trois"]
         durees = {r["phase"]: r["metrics"]["task_durations_s"] for r in run_prepare.records}
@@ -370,18 +417,18 @@ class TestExecutePhases:
             ),
         )
 
-        run_pipeline._execute_phases(_HAL, [_phase(lambda ctx: PhaseMetrics())])
+        run_pipeline._execute_phases(_HAL, [_phase(lambda ctx: PhaseMetrics())], _Verrous())
 
         assert appels == []
 
     def test_wos_ecartee_des_sources_par_defaut(self, run_prepare):
         """WoS est interrogée seulement par un run qui la nomme : son crédit d'appels est limité."""
-        run_pipeline._execute_phases(RunOptions(), [])
+        run_pipeline._execute_phases(RunOptions(), [], _Verrous())
 
         assert "wos" not in run_prepare.demarrage["sources"]
 
     def test_wos_consignee_quand_elle_est_nommee(self, run_prepare):
-        run_pipeline._execute_phases(RunOptions(sources=frozenset({"hal", "wos"})), [])
+        run_pipeline._execute_phases(RunOptions(sources=frozenset({"hal", "wos"})), [], _Verrous())
 
         assert run_prepare.demarrage["sources"] == ["hal", "wos"]
 
@@ -397,7 +444,7 @@ class TestMain:
         monkeypatch.setattr(
             run_pipeline,
             "_execute_phases",
-            lambda options, phases: executees.append([phase.name for phase in phases]),
+            lambda options, phases, run_lock: executees.append([phase.name for phase in phases]),
         )
 
         def _lancer(*arguments):
@@ -447,7 +494,9 @@ class TestMain:
         recues: list = []
         monkeypatch.setattr(run_pipeline, "pipeline_lock", nullcontext)
         monkeypatch.setattr(
-            run_pipeline, "_execute_phases", lambda options, phases: recues.append(options)
+            run_pipeline,
+            "_execute_phases",
+            lambda options, phases, run_lock: recues.append(options),
         )
         monkeypatch.setattr(
             sys,

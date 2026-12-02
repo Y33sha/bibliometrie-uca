@@ -8,10 +8,12 @@ from infrastructure.repositories.merge_steps import (
     MergeStep,
     fill_empty_unique,
     merge_into,
+    merge_writes,
     transfer,
     transfer_unique,
     untouched,
 )
+from pipeline.graph import Writes
 from pipeline.transformation.publications import lifecycle
 from pipeline.transformation.publications.store import PublicationStore
 from pipeline.transformation.publishing.publication_counts import (
@@ -118,6 +120,22 @@ def merge_serials(conn: Connection, target_id: int, source_id: int) -> None:
 
 class SerialRecompute:
     """Recalculs ciblés d'une revue, exposés à l'API par `pipeline/public.py`."""
+
+    REQUALIFY_WRITES = Writes(
+        lifecycle.REFRESH_WRITES, tasks=("metadata_correction.correct_source_records",)
+    )
+    """Écritures de `requalify_publications` : corrections des enregistrements sources de la revue, puis consolidation de ses publications."""
+    MERGE_WRITES = (
+        Writes(
+            (
+                *merge_writes("serials", MERGE_STEPS),
+                "serials.publication_count",
+                "serials.publisher_id",
+            )
+        )
+        | REQUALIFY_WRITES
+    )
+    """Écritures de `merge_serials`."""
 
     def __init__(self, conn: Connection) -> None:
         self._conn = conn

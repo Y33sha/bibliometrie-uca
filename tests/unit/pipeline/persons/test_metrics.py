@@ -10,10 +10,14 @@ def _metrics():
             "first_names_completed": 1,
             "groups": 10,
             "written": 6,
-            "match:orcid": 4,
+            "match:orcid": 9,
             "match:manual": 1,
             "match:name": 1,
             "match:coauthors": 2,
+            "identified:orcid": 4,
+            "identified:manual": 3,
+            "identified:name": 1,
+            "identified:coauthors": 2,
             "skip:ambiguous_name_form": 3,
             "create": 1,
         },
@@ -22,7 +26,8 @@ def _metrics():
     )
 
 
-def test_la_table_compte_les_rattachements_par_mode_epinglages_compris():
+def test_la_table_compte_les_contributions_dont_la_personne_change():
+    """Une contribution redécidée vers sa personne compte seulement dans `match:<mode>`."""
     rows = {row["key"]: row["count"] for row in _metrics().details["table"]["rows"]}
     assert rows == {
         "manual": 3,

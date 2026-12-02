@@ -7,8 +7,8 @@ from dataclasses import replace
 
 from domain.publications.reconciliation import (
     DissolvedPublication,
+    PublicationGroup,
     ReconcileMember,
-    WorkGroup,
     plan_reconciliation,
 )
 from domain.source_records.keys import Derivation, DoiKeys
@@ -29,7 +29,7 @@ def _m(
     matchable=True,
     primary=None,
     derived=None,
-    work_id=None,
+    record_key=None,
     source=None,
 ):
     """Construit un membre du voisinage.
@@ -39,7 +39,7 @@ def _m(
         weak: DOI secondaires.
         primary: identifiant primaire, en couple (type, valeur).
         derived: identifiant dérivé, en couple (type, valeur).
-        work_id: clé d'un enregistrement source d'œuvre, comme une famille de brevets.
+        record_key: clé d'un enregistrement source d'une source à publications distinctes, comme une famille de brevets.
     """
     return ReconcileMember(
         source_record_id=source_record_id,
@@ -48,7 +48,7 @@ def _m(
         doi_keys=DoiKeys(frozenset({doi} if doi else ()), frozenset(weak)),
         tokens=frozenset(tokens),
         derivation=Derivation(primary, derived),
-        work_id=work_id,
+        record_key=record_key,
         in_perimeter=in_perimeter,
         title_normalized=tn,
         publication_year=year,
@@ -350,20 +350,20 @@ def _family(source_record_id, publication_id, family, *tokens):
         publication_id,
         tokens=[_BLOCK, *tokens],
         doc_type="patent",
-        work_id=f"ops:{family}",
+        record_key=f"ops:{family}",
     )
 
 
-class TestWorkPartitionKeys:
-    """Un enregistrement source d'œuvre, comme une famille de brevets, est une clé de partition."""
+class TestRecordPartitionKeys:
+    """Un enregistrement source d'une source à publications distinctes, comme une famille de brevets, est une clé de partition."""
 
-    def test_two_works_with_the_same_metadata_split(self):
+    def test_two_families_with_the_same_metadata_split(self):
         """Deux familles au même bloc de métadonnées : la seconde crée sa publication."""
         plan = plan_reconciliation([_family(1, 10, "A"), _family(2, 10, "B")])
 
         assert _groups(plan) == {10: (1,), None: (2,)}
 
-    def test_a_record_linked_to_one_work_joins_it(self):
+    def test_a_record_linked_to_one_family_joins_it(self):
         """Le dépôt HAL partage un numéro de publication avec la seule famille A."""
         number = ("patent_publication_number", "FR3143101")
         deposit = _m(3, 30, tokens=[number], doc_type="patent")
@@ -373,7 +373,7 @@ class TestWorkPartitionKeys:
         assert _groups(plan) == {10: (1, 3), None: (2,)}
         assert plan.dissolved == (DissolvedPublication(30, 10),)
 
-    def test_a_record_linked_to_two_works_forms_its_own_partition(self):
+    def test_a_record_linked_to_two_families_forms_its_own_partition(self):
         """Le dépôt HAL a le bloc de métadonnées des deux familles."""
         deposit = _m(3, 30, tokens=[_BLOCK], doc_type="patent")
 
@@ -381,7 +381,7 @@ class TestWorkPartitionKeys:
 
         assert _groups(plan) == {10: (1,), 30: (3,), None: (2,)}
 
-    def test_a_single_work_keeps_its_component(self):
+    def test_a_single_family_keeps_its_component(self):
         deposit = _m(3, 30, tokens=[_BLOCK], doc_type="patent")
 
         plan = plan_reconciliation([_family(1, 10, "A"), deposit])
@@ -570,8 +570,8 @@ class TestExclusion:
         assert plan.groups == ()
         assert plan.detached == ()
 
-    def test_excluded_record_does_not_bridge_two_works(self):
-        """Un enregistrement source écarté partage une clé avec deux œuvres. Les deux œuvres restent distinctes."""
+    def test_excluded_record_does_not_bridge_two_publications(self):
+        """Un enregistrement source écarté partage une clé avec deux publications. Les deux publications restent distinctes."""
         plan = plan_reconciliation(
             [
                 _m(1, 10, tokens=[("hal_id", "hal-1")]),
@@ -933,7 +933,7 @@ class TestDissolution:
         assert plan.dissolved == (DissolvedPublication(50, 30),)
 
 
-class TestWorkGroupShape:
+class TestPublicationGroupShape:
     def test_group_source_record_ids_sorted(self):
         plan = plan_reconciliation(
             [
@@ -941,7 +941,7 @@ class TestWorkGroupShape:
                 _m(2, 10, doi="10.1/x", tokens=[("doi", "10.1/x")]),
             ]
         )
-        assert plan.groups == (WorkGroup(10, (2, 7), "10.1/x"),)
+        assert plan.groups == (PublicationGroup(10, (2, 7), "10.1/x"),)
 
 
 _DATASET = "10.5281/zenodo.1"

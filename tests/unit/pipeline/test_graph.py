@@ -1,8 +1,5 @@
 """Le graphe de dépendances du pipeline (`pipeline.graph`) est cohérent avec l'ordre d'exécution."""
 
-import re
-from pathlib import Path
-
 from domain.sources.registry import (
     DOI_SEARCHABLE_SOURCES,
     HARVESTED_SOURCES,
@@ -12,6 +9,7 @@ from domain.sources.registry import (
 from pipeline.graph import Step, Task, dependencies, interface, order_violations
 from pipeline.phases import ALL_TASKS, PHASES
 from pipeline.runtime.observability.metrics import PhaseMetrics
+from tests.helpers.schema import exists_in_schema
 
 _TASKS = {phase.name: phase.tasks for phase in PHASES}
 
@@ -93,42 +91,13 @@ def test_aucune_tache_ne_lit_une_donnee_ecrite_apres_elle():
     assert order_violations(ALL_TASKS) == []
 
 
-_SCHEMA = Path(__file__).resolve().parents[3] / "infrastructure" / "db" / "schema.sql"
-
-
-def _schema() -> tuple[dict[str, set[str]], set[str]]:
-    """Renvoie les colonnes de chaque table du snapshot du schéma, et les noms des vues."""
-    columns: dict[str, set[str]] = {}
-    views: set[str] = set()
-    current: set[str] | None = None
-    for line in _SCHEMA.read_text(encoding="utf-8").splitlines():
-        if table := re.match(r"CREATE TABLE \w+\.(\w+) \($", line):
-            current = columns.setdefault(table.group(1), set())
-        elif view := re.match(r"CREATE (?:MATERIALIZED )?VIEW \w+\.(\w+) AS", line):
-            views.add(view.group(1))
-        elif current is not None:
-            if line.startswith(")"):
-                current = None
-            elif not line.lstrip().startswith("CONSTRAINT"):
-                current.add(line.split()[0].strip('"'))
-    return columns, views
-
-
 def test_chaque_donnee_declaree_existe_dans_le_schema():
-    """Une table, une vue ou une colonne déclarée lue ou écrite existe dans `infrastructure/db/schema.sql`. `<table>.id` désigne l'existence des lignes, même sans colonne `id`."""
-    columns, views = _schema()
+    """Une table, une vue ou une colonne déclarée lue ou écrite existe dans `infrastructure/db/schema.sql`."""
     unknown = sorted(
         (task.name, item)
         for task in ALL_TASKS
         for item in {*task.reads, *task.writes, *task.previous_runs}
-        if not (
-            item in views
-            or item in columns
-            or (
-                (table_column := item.partition("."))[0] in columns
-                and table_column[2] in {*columns[table_column[0]], "id"}
-            )
-        )
+        if not exists_in_schema(item)
     )
     assert unknown == []
 

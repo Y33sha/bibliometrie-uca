@@ -5,6 +5,9 @@ from collections.abc import Mapping
 from domain.persons.contribution_matching import ContributionMatchReason, ContributionOutcome
 from pipeline.runtime.observability.metrics import PhaseMetrics
 
+IDENTIFIED_KEY = "identified"
+"""Préfixe des compteurs du rattachement des contributions dont la personne change, par mode : `identified:<mode>`."""
+
 
 def build_metrics(
     *,
@@ -14,13 +17,12 @@ def build_metrics(
 ) -> PhaseMetrics:
     """Assemble les métriques de la phase depuis les compteurs du rattachement des contributions (`resolve_contributions`), de la régénération des formes de nom et de la purge.
 
-    `details.table` compte les contributions rattachées pendant le run, par mode de résolution (`ContributionMatchReason`), et celles qui fondent une personne (`created`). Le mode `manual` réunit les épinglages appliqués et les décisions par épinglage.
+    `details.table` compte les contributions dont la personne change pendant le run, par mode de résolution (`ContributionMatchReason`), et celles qui fondent une personne (`created`). Le mode `manual` réunit les épinglages appliqués et les décisions par épinglage.
     """
     attached = {
-        reason: resolution.get(f"{ContributionOutcome.MATCH}:{reason}", 0)
+        reason: resolution.get(f"{IDENTIFIED_KEY}:{reason}", 0)
         for reason in ContributionMatchReason
     }
-    attached[ContributionMatchReason.MANUAL] += resolution.get("pinned", 0)
     created = resolution.get(f"{ContributionOutcome.CREATE}:{ContributionMatchReason.NAME}", 0)
 
     metrics = PhaseMetrics()

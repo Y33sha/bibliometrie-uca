@@ -17,7 +17,7 @@ class License(StrEnum):
     CC_BY_NC_SA = "cc-by-nc-sa"
     CC_BY_NC_ND = "cc-by-nc-nd"
     PUBLIC_DOMAIN = "public-domain"
-    """Domaine public : renonciation CC0, Public Domain Mark (œuvre d'un agent fédéral américain, par exemple)."""
+    """Domaine public : renonciation CC0, Public Domain Mark (document d'un agent fédéral américain, par exemple)."""
     LICENCE_OUVERTE = "licence-ouverte"
     """Licence Ouverte Etalab."""
     OPEN_SOURCE = "open-source"

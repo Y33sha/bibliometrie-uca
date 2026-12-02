@@ -93,9 +93,19 @@
     if (isAdminSection) await goto(resolve(""));
     await loadSession(true);
   }
+
+  // Au retour sur l'onglet, une session admin expirée entre-temps mène à la page de connexion, qui ramène ensuite à la page courante. Un échec de la vérification laisse la page en l'état.
+  async function recheckSessionOnReturn() {
+    if (document.visibilityState !== "visible" || !isAdmin()) return;
+    const state = await auth.check().catch(() => null);
+    if (state === null || state.authenticated) return;
+    await loadSession(true);
+    await goto(loginUrl(page.url));
+  }
 </script>
 
 <svelte:window onkeydown={closeOnEscape} onclick={closeOnClickOutside} />
+<svelte:document onvisibilitychange={recheckSessionOnReturn} />
 
 <!-- Sous-menu de la navigation : ouvert et fermé au clic ou au clavier, ouvert au survol prolongé de la souris. -->
 {#snippet dropdown(menu: NavMenu, label: Snippet, items: Snippet, { active = false, right = false, switchLink = false } = {})}

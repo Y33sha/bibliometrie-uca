@@ -1046,7 +1046,7 @@ class TestNoticeDoiCorrection:
         assert corrected is not None and corrected.value == "erratum"
 
     def test_article_with_the_notice_doi_keeps_its_type(self):
-        """Un dépôt HAL de l'article porte le DOI de l'avis : il garde son type, et perd ce DOI (`AVIS_VS_ARTICLE`)."""
+        """Un dépôt HAL de l'article porte le DOI de l'avis : il garde son type, et perd ce DOI (`IDENTIFIANT_D_UN_AUTRE_DOCUMENT`)."""
         view = _view(doc_type="article", title="Test of lepton universality", source="hal")
         assert notice_doi_correction("article", view, self._NOTICE) is None
 

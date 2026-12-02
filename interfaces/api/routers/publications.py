@@ -45,6 +45,7 @@ from interfaces.api.models import (
     TotalCountResponse,
 )
 from interfaces.api.params import SearchTerm
+from interfaces.api.pipeline_guard import PUBLICATION_MERGE, guarded
 from interfaces.api.publication_filters import PublicationQueryFilters
 from interfaces.api.rate_limit import ExportSlot, export_rate_limit, export_slot
 
@@ -224,7 +225,11 @@ def get_merge_candidates(
     return queries.merge_candidates(publication_id, q)
 
 
-@router.post("/{publication_id}/merge-preview", response_model=PublicationMergeResult)
+@router.post(
+    "/{publication_id}/merge-preview",
+    response_model=PublicationMergeResult,
+    dependencies=guarded(PUBLICATION_MERGE),
+)
 def preview_merge(
     publication_id: int,
     body: PublicationMergeRequest,
@@ -240,7 +245,11 @@ def preview_merge(
     )
 
 
-@router.post("/{publication_id}/merge", response_model=PublicationMergeResult)
+@router.post(
+    "/{publication_id}/merge",
+    response_model=PublicationMergeResult,
+    dependencies=guarded(PUBLICATION_MERGE),
+)
 def merge(
     publication_id: int,
     body: PublicationMergeRequest,

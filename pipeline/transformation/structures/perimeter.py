@@ -10,6 +10,7 @@ from infrastructure.read_models.perimeters.queries import (
     get_persons_structure_ids_list,
 )
 from infrastructure.sql_fragments import in_clause
+from pipeline.graph import Writes
 from pipeline.runtime.context import PhaseContext
 
 
@@ -68,6 +69,9 @@ def refresh_perimeter_structures(conn: Connection) -> None:
 
 class PerimeterStructures:
     """Structures des périmètres, pour l'API : recalcul et lecture."""
+
+    REFRESH_WRITES = Writes(tasks=("perimeter_structures",))
+    """Écritures de `refresh` : celles de la tâche de l'orchestrateur."""
 
     def __init__(self, conn: Connection) -> None:
         self._conn = conn

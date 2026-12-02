@@ -2,9 +2,9 @@
 
 Tâches (`pipeline.graph`), dans l'ordre du graphe :
 
-- **correct_source_records** applique à chaque enregistrement source les règles de correction (`correct_source_record`), et retire les identifiants et les liens des dépôts HAL introuvables.
-- **doi_targets** donne une cible au DOI des formes secondaires DataCite d'une œuvre présente en base.
-- **remove_identifiers** retire le DOI partagé par des œuvres distinctes (ouvrage et chapitre, volume d'actes et communication, enregistrement source d'une autre œuvre), et le DOI inconnu de doi.org.
+- **correct_source_records** applique à chaque enregistrement source les règles de correction (`correct_source_record`). Il retire les identifiants et les liens des dépôts HAL introuvables, et les DOI inconnus de doi.org.
+- **doi_targets** donne une cible au DOI d'une version, d'une copie de repository ou d'une pièce de dataset, déclaré par un enregistrement source DataCite.
+- **remove_misplaced_identifiers** retire les identifiants mal attribués : identifiant HAL, DOI ou NNT de rôle `secondary` dont l'émetteur décrit un autre document.
 - **decide_matchability** écarte de la réconciliation des enregistrements sources (`is_matchable`), d'après les valeurs corrigées.
 
 Chaque tâche renvoie ses éléments examinés (`total`), mis à jour (`updated`), et son décompte par règle (`extras`).
@@ -20,7 +20,7 @@ from pipeline.transformation.publications.correction import (
     correct_unary,
     doi_targets,
     matchable,
-    remove_identifiers,
+    misplaced_identifiers,
 )
 
 _CHILDREN = (
@@ -53,6 +53,8 @@ _CHILDREN = (
             "source_record_identifiers",
             # Dépôts HAL introuvables dans HAL.
             "failed_lookups",
+            # DOI inconnus de doi.org.
+            "dois.registered",
         ),
         writes=(
             "source_records.doc_type",
@@ -76,7 +78,7 @@ _CHILDREN = (
     ),
     Task(
         "doi_targets",
-        summary="Relie le DOI d'une forme secondaire, comme une version Zenodo, au DOI de l'œuvre.",
+        summary="Relie le DOI d'une version, d'une copie de repository ou d'une pièce de dataset au DOI de la publication.",
         reads=(
             *(
                 f"source_records.{column}"
@@ -97,29 +99,29 @@ _CHILDREN = (
         ),
         writes=("doi_targets", "source_record_keys_queue"),
         previous_runs=("source_records", "source_record_identifiers.removed_by", "doi_targets"),
-        section="Cibles des DOI de formes secondaires",
+        section="Cibles des DOI des versions, copies et pièces de dataset",
         run=in_transaction(doi_targets.run),
     ),
     Task(
-        "remove_identifiers",
-        summary="Retire les DOI partagés par des œuvres distinctes, et les DOI inconnus de doi.org.",
+        "remove_misplaced_identifiers",
+        summary="Retire les identifiants mal attribués aux enregistrements sources.",
         reads=(
             *(
                 f"source_records.{column}"
                 for column in (
                     "id",
                     "source",
-                    "doc_type",
-                    "title_normalized",
-                    "corrections",
                     "source_id",
+                    "doc_type",
+                    "raw_doc_type",
+                    "title_normalized",
+                    "source_extras",
+                    "biblio",
                 )
             ),
             "source_record_identifiers",
             "doi_targets",
-            # DOI inconnus de doi.org.
-            "dois.registered",
-            # Noms des auteurs d'un dépôt HAL et de l'enregistrement source Crossref de son DOI.
+            # Noms des auteurs des deux émetteurs d'une paire candidate.
             "source_contributions.source_record_id",
             "source_contributions.contributor_information_id",
             "source_contributions.collective",
@@ -127,11 +129,13 @@ _CHILDREN = (
         ),
         writes=(
             "source_record_identifiers.removed_by",
+            # DOI du document corrigé, ajouté à l'enregistrement source qui perd le DOI d'un avis.
+            "source_record_identifiers.added_by",
             "source_record_keys_queue",
         ),
-        previous_runs=("source_records", "source_record_identifiers.removed_by"),
-        section="Retraits de DOI par confrontation de documents",
-        run=in_transaction(remove_identifiers.run),
+        previous_runs=("source_records", "source_record_identifiers"),
+        section="Retrait des identifiants mal attribués",
+        run=in_transaction(misplaced_identifiers.run),
     ),
     Task(
         "decide_matchability",

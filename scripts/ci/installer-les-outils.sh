@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Installe uv, Python et Node aux versions du Dockerfile, pour l'intégration continue de GitLab.
+# Installe uv, Python, Node et trivy aux versions des images, pour l'intégration continue de GitLab.
 #
-# Équivalent GitLab des actions `setup-*` de GitHub. Les versions viennent de `versions-des-images.sh`, comme dans `.github/actions/versions-de-langage`.
+# Équivalent GitLab des actions `setup-*` de GitHub. Les versions viennent de `versions-des-images.sh`, comme dans `.github/actions/versions-des-images`.
 #
-# Usage : `installer-les-outils.sh [uv] [python] [node]` ; `python` exige `uv`. Les exécutables vont dans `$OUTILS_CI/bin`, à placer dans le PATH. Les archives de uv et de Node sont vérifiées par leur empreinte SHA-256 publiée.
+# Usage : `installer-les-outils.sh [uv] [python] [node] [trivy]` ; `python` exige `uv`. Les exécutables vont dans `$OUTILS_CI/bin`, à placer dans le PATH. Les archives de uv, de Node et de trivy sont vérifiées par leur empreinte SHA-256 publiée.
 set -euo pipefail
 
 racine=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -14,8 +14,8 @@ mkdir -p "$OUTILS_CI/bin"
 telechargements=$(mktemp -d)
 
 case $(uname -m) in
-    x86_64) uv_cible=x86_64-unknown-linux-gnu node_cible=linux-x64 ;;
-    aarch64) uv_cible=aarch64-unknown-linux-gnu node_cible=linux-arm64 ;;
+    x86_64) uv_cible=x86_64-unknown-linux-gnu node_cible=linux-x64 trivy_cible=Linux-64bit ;;
+    aarch64) uv_cible=aarch64-unknown-linux-gnu node_cible=linux-arm64 trivy_cible=Linux-ARM64 ;;
     *) echo "Architecture non prise en charge : $(uname -m)" >&2; exit 1 ;;
 esac
 
@@ -51,6 +51,13 @@ for outil in "$@"; do
             mkdir -p "$OUTILS_CI/node"
             tar -xzf "$telechargements/$archive" -C "$OUTILS_CI/node" --strip-components=1
             ln -sf "$OUTILS_CI"/node/bin/* "$OUTILS_CI/bin/"
+            ;;
+        trivy)
+            depot="https://github.com/aquasecurity/trivy/releases/download/v$trivy"
+            archive="trivy_${trivy}_$trivy_cible.tar.gz"
+            empreintes=$(recuperer "$depot/trivy_${trivy}_checksums.txt")
+            telecharger "$depot/$archive" "$empreintes"
+            tar -xzf "$telechargements/$archive" -C "$OUTILS_CI/bin" trivy
             ;;
         *)
             echo "Outil inconnu : $outil" >&2

@@ -25,17 +25,17 @@
   {onclose}
   {onsubmit}
 >
-    <label>Code (unique) <input placeholder="ex: lpc, chu_clermont, site_cezeaux" bind:value={form.code} disabled={editMode} /></label>
-    <label>Nom complet <input placeholder="ex: Laboratoire de Physique de Clermont" bind:value={form.name} /></label>
-    <label>Acronyme <input placeholder="ex: LPC" bind:value={form.acronym} /></label>
+    <label>Code (unique) <input bind:value={form.code} disabled={editMode} /></label>
+    <label>Nom complet <input bind:value={form.name} /></label>
+    <label>Acronyme <input bind:value={form.acronym} /></label>
     <label>Type <select class="select" bind:value={form.type}>
       {#each STRUCTURE_TYPES as t (t.value)}
         <option value={t.value}>{t.label}</option>
       {/each}
     </select></label>
     <label>ROR ID <input placeholder="0xxxxxxxxx" bind:value={form.ror} /></label>
-    <label>Numéros RNSR <input placeholder="ex: 199412376H, 201722570N" bind:value={form.rnsr} /></label>
-    <label>Collection HAL <input placeholder="ex: INSTITUT_PASCAL" bind:value={form.hal} /></label>
+    <label>Numéros RNSR <input bind:value={form.rnsr} /></label>
+    <label>Collection HAL <input bind:value={form.hal} /></label>
     <div class="validity">
       <label>Ouverture <input type="date" bind:value={form.startDate} /></label>
       <label>Fermeture <input type="date" bind:value={form.endDate} /></label>
@@ -43,7 +43,7 @@
     <details class="api-ids-section">
       <summary>Identifiants API par source</summary>
       {#each structureIdSourceOptions() as src (src.value)}
-        <label class="api-id-label">{src.label_fr} <input placeholder="ex: id1, id2" bind:value={form.apiIds[src.value]} /></label>
+        <label class="api-id-label">{src.label_fr} <input bind:value={form.apiIds[src.value]} /></label>
       {/each}
     </details>
     {#snippet actions()}

@@ -28,6 +28,7 @@ from interfaces.api.models import (
     RejectedPairsResponse,
 )
 from interfaces.api.params import SearchTerm
+from interfaces.api.pipeline_guard import CONTRIBUTION_REJECTION, ORPHAN_ASSIGNMENT, guarded
 
 router = APIRouter(prefix="/api/contributions", tags=["contributions"])
 
@@ -73,6 +74,7 @@ def orphan_contributions_facets(
     "/orphans/assign",
     response_model=OrphanAssignResponse,
     responses={409: {"model": RejectedPairsResponse}},
+    dependencies=guarded(ORPHAN_ASSIGNMENT),
 )
 def assign_orphan_contribution(
     body: AssignOrphanContribution,
@@ -101,6 +103,7 @@ def assign_orphan_contribution(
     "/orphans/batch-assign",
     response_model=OrphanBatchAssignResponse,
     responses={409: {"model": RejectedPairsResponse}},
+    dependencies=guarded(ORPHAN_ASSIGNMENT),
 )
 def batch_assign_orphan_contributions(
     body: BatchAssignOrphanContributions,
@@ -122,7 +125,11 @@ def batch_assign_orphan_contributions(
 # ── Exclusion de contributions ──────────────────────────────────────
 
 
-@router.patch("/{contribution_id}/exclude", response_model=OkResponse)
+@router.patch(
+    "/{contribution_id}/exclude",
+    response_model=OkResponse,
+    dependencies=guarded(CONTRIBUTION_REJECTION),
+)
 def exclude_contribution(
     contribution_id: int,
     contributions: ContributionService = Depends(contribution_service),

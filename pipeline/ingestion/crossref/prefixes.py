@@ -28,7 +28,7 @@ _MEMBER_URL_RE = re.compile(r"/member/(\d+)\b")
 
 
 def parse_member_id(member: JsonValue) -> int | None:
-    """Lit un numéro de membre Crossref, sous les trois formes des réponses : l'URL `…/member/10` des préfixes, la chaîne `"10"` des œuvres, ou un entier."""
+    """Lit un numéro de membre Crossref, sous les trois formes des réponses : l'URL `…/member/10` des préfixes, la chaîne `"10"` des documents, ou un entier."""
     if isinstance(member, bool) or member is None:
         return None
     if isinstance(member, int):
@@ -95,7 +95,7 @@ async def fetch_crossref_prefix(
         return depositing
     if isinstance(depositing, NotFound) or depositing == member:
         return registered
-    # Le nom vient du profil du membre déposant : l'œuvre donne l'imprint, variable d'un dépôt à l'autre sous un même compte.
+    # Le nom vient du profil du membre déposant : le document donne l'imprint, variable d'un dépôt à l'autre sous un même compte.
     deposited_by = await member_profile(client, depositing)
     if isinstance(deposited_by, Unavailable):
         return deposited_by

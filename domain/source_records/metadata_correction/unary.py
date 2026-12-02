@@ -1,6 +1,6 @@
 """Correction unaire d'un enregistrement source : ses valeurs corrigées et la trace de ses corrections."""
 
-from collections.abc import Mapping, Sequence, Set
+from collections.abc import Mapping, Sequence
 from typing import NamedTuple
 
 from domain.documents.identifiers import HALId
@@ -13,6 +13,7 @@ from domain.source_records.corrections import (
 )
 from domain.source_records.identifiers import (
     SourceIdentifier,
+    SourceIdentifierRole,
     SourceIdentifierType,
     with_removals,
 )
@@ -46,10 +47,20 @@ class UnaryCorrection(NamedTuple):
     """Règles de la correction unaire qui s'appliquent à l'enregistrement source."""
 
 
-_UNARY_IDENTIFIER_RULES = frozenset(
+class UnknownIdentifiers(NamedTuple):
+    """Identifiants inconnus de leur émetteur, retirés par la correction unaire."""
+
+    hal_ids: frozenset[str] = frozenset()
+    """Dépôts introuvables dans HAL."""
+    dois: frozenset[str] = frozenset()
+    """DOI inconnus de doi.org."""
+
+
+UNARY_IDENTIFIER_RULES = frozenset(
     {
         MetadataCorrectionRule.THESIS_WITH_SERIAL_TO_ARTICLE.value,
         MetadataCorrectionRule.HAL_DEPOSIT_MISSING_TO_REMOVED.value,
+        MetadataCorrectionRule.UNRESOLVED_DOI_TO_NULL.value,
     }
 )
 """Règles de retrait d'identifiants de la correction unaire."""
@@ -70,19 +81,18 @@ def correct_source_record(
     corrections: Mapping[str, JsonValue],
     *,
     origin_doc_type: str | None = None,
-    missing_hal_ids: Set[str] = frozenset(),
+    unknown: UnknownIdentifiers = UnknownIdentifiers(),
     notice: NoticeOfDoi | None = None,
 ) -> UnaryCorrection | None:
     """Corrige un enregistrement source depuis ses valeurs d'avant correction, reconstruites à partir de `corrections` et de ses `identifiers`. Renvoie `None` si les valeurs courantes sont déjà les valeurs corrigées.
 
-    Une conflation thèse-article corrigée en article perd ses identifiants de thèse (`is_dissertation_identifier`). Les identifiants et les liens des dépôts de `missing_hal_ids` sont retirés.
+    Une conflation thèse-article corrigée en article perd ses identifiants de thèse (`is_dissertation_identifier`). Les identifiants inconnus de leur émetteur (`unknown`) sont retirés, avec les liens des dépôts HAL introuvables.
 
     Args:
         facts: valeurs courantes, éventuellement corrigées par un passage précédent.
         identifiers: tous les identifiants de l'enregistrement source, avec leur statut courant.
         corrections: colonne `corrections` courante.
         origin_doc_type: type corrigé du dépôt HAL d'origine de l'enregistrement source ScanR ; il prime sur son type.
-        missing_hal_ids: dépôts HAL introuvables dans HAL.
         notice: erratum ou avis Crossref de l'un des DOI propres de l'enregistrement source (`notice_doi_correction`).
     """
     before = hydrate_raw_view(facts, corrections)
@@ -111,17 +121,25 @@ def correct_source_record(
 
     urls = before.urls
     cited = {i.value for i in identifiers if i.id_type is SourceIdentifierType.HAL_ID}
-    if not missing_hal_ids.isdisjoint(cited):
+    if not unknown.hal_ids.isdisjoint(cited):
         missing_rule = MetadataCorrectionRule.HAL_DEPOSIT_MISSING_TO_REMOVED.value
-        for hal_id in cited & missing_hal_ids:
+        for hal_id in cited & unknown.hal_ids:
             removals.setdefault((SourceIdentifierType.HAL_ID, hal_id), missing_rule)
-        kept_urls = [u for u in urls or () if HALId.normalize(u) not in missing_hal_ids]
+        kept_urls = [u for u in urls or () if HALId.normalize(u) not in unknown.hal_ids]
         if len(kept_urls) != len(urls or ()):
             urls = kept_urls or None
             new_corrections[CorrectionKey.URLS] = stash_entry(before.urls, missing_rule)
             rules.add(missing_rule)
 
-    new_identifiers = with_removals(identifiers, _UNARY_IDENTIFIER_RULES, removals)
+    for identifier in identifiers:
+        if (
+            identifier.id_type is SourceIdentifierType.DOI
+            and identifier.role is not SourceIdentifierRole.RELATED
+            and identifier.value in unknown.dois
+        ):
+            removals.setdefault(identifier.key, MetadataCorrectionRule.UNRESOLVED_DOI_TO_NULL.value)
+
+    new_identifiers = with_removals(identifiers, UNARY_IDENTIFIER_RULES, removals)
     columns = CorrectedSourceRecord(doc_type, urls, new_corrections)
     if columns == (
         facts.doc_type,
@@ -129,5 +147,5 @@ def correct_source_record(
         dict(corrections),
     ) and new_identifiers == tuple(identifiers):
         return None
-    rules |= {i.removed_by for i in new_identifiers if i.removed_by in _UNARY_IDENTIFIER_RULES}
+    rules |= {i.removed_by for i in new_identifiers if i.removed_by in UNARY_IDENTIFIER_RULES}
     return UnaryCorrection(columns, new_identifiers, frozenset(rules))

@@ -5,6 +5,8 @@ Le recalcul de toutes les revues et de tous les éditeurs se fait dans la phase 
 
 from sqlalchemy import Connection, text
 
+from pipeline.graph import Writes
+
 
 def refresh_serial_publication_counts(conn: Connection, serial_id: int | None = None) -> int:
     """Recalcule le `publication_count` de chaque revue, ou de la seule revue `serial_id`. Renvoie le nombre de lignes changées."""
@@ -40,6 +42,8 @@ def _refresh(conn: Connection, table: str, column: str, entity_id: int | None) -
 
 class PublicationCountRecompute:
     """Recalcul ciblé du `publication_count` d'un éditeur, exposé à l'API par `pipeline/public.py`."""
+
+    WRITES = Writes(("publishers.publication_count",))
 
     def __init__(self, conn: Connection) -> None:
         self._conn = conn

@@ -18,6 +18,7 @@ from interfaces.api.models import (
     OkResponse,
     PerimeterCreate,
 )
+from interfaces.api.pipeline_guard import PERIMETER_DELETE, PERIMETER_WRITE, guarded
 
 router = APIRouter(prefix="/api/perimeters", tags=["perimeters"])
 
@@ -41,7 +42,7 @@ def list_perimeter_countries(
     return queries.persons_perimeter_countries()
 
 
-@router.post("", response_model=CreatedIdResponse)
+@router.post("", response_model=CreatedIdResponse, dependencies=guarded(PERIMETER_WRITE))
 def create_perimeter(
     body: PerimeterCreate,
     perimeters: PerimeterService = Depends(perimeter_service),
@@ -56,7 +57,7 @@ def create_perimeter(
     return CreatedIdResponse(id=pid)
 
 
-@router.put("/{perimeter_id}", response_model=OkResponse)
+@router.put("/{perimeter_id}", response_model=OkResponse, dependencies=guarded(PERIMETER_WRITE))
 def update_perimeter(
     perimeter_id: int,
     body: PerimeterUpdate,
@@ -70,7 +71,7 @@ def update_perimeter(
     return OkResponse()
 
 
-@router.delete("/{perimeter_id}", response_model=OkResponse)
+@router.delete("/{perimeter_id}", response_model=OkResponse, dependencies=guarded(PERIMETER_DELETE))
 def delete_perimeter(
     perimeter_id: int,
     perimeters: PerimeterService = Depends(perimeter_service),

@@ -12,7 +12,9 @@ from infrastructure.sql_fragments import (
     propagate_contribution_attributes_sql,
     source_contribution_perimeter_evidence,
 )
+from pipeline.graph import Writes
 from pipeline.transformation.publications.publication_perimeter import (
+    PublicationPerimeterRecompute,
     refresh_publications_perimeter_evidence,
 )
 
@@ -95,6 +97,15 @@ def sync_perimeter_evidence(
 
 class SourceContributionPerimeterRecompute:
     """Recalcul ciblé du périmètre après une correction d'adresse par l'administration, pour l'API."""
+
+    WRITES = Writes(
+        PublicationPerimeterRecompute.WRITES.data,
+        tasks=(
+            "affiliations.decide_source_contribution_perimeter",
+            "author_grouping.recompute_contribution_attributes",
+        ),
+    )
+    """Écritures de `recompute_perimeter`."""
 
     def __init__(self, conn: Connection) -> None:
         self._conn = conn

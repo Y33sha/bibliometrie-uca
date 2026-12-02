@@ -184,7 +184,7 @@ def build_publication_declared_edges(
 
 
 def notice_declared_targets(notices: list[NoticeRecord]) -> list[str]:
-    """Renvoie les DOI des œuvres déclarées mises à jour par les avis."""
+    """Renvoie les DOI des documents déclarés mis à jour par les avis."""
     return sorted(
         {
             doi
@@ -316,7 +316,7 @@ TASKS = (
                 )
             ),
             "source_record_identifiers",
-            # Cible d'un DOI de forme secondaire, qui désigne la publication de la cible.
+            # Cible d'un DOI, qui désigne la publication de la cible.
             "doi_targets",
             "publications.id",
             "publications.doc_type",

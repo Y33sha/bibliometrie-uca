@@ -6,13 +6,14 @@ Les revues sont typées à ce stade : la phase suit `publishing`. La correction 
 import logging
 import time
 from collections import Counter
-from collections.abc import Mapping, Set
+from collections.abc import Mapping
 
 from sqlalchemy import Connection
 
 from domain.documents.doc_types import DocType
 from domain.source_records.metadata_correction.rules import NoticeOfDoi
 from domain.source_records.metadata_correction.unary import (
+    UnknownIdentifiers,
     correct_source_record,
     corrected_doc_type,
 )
@@ -33,14 +34,13 @@ _NOTICE_DOC_TYPES = frozenset({DocType.ERRATUM, DocType.RETRACTION})
 def compute_updates(
     rows: list[UnaryCorrectionRow],
     hal_rows: Mapping[str, UnaryCorrectionRow],
-    missing_hal_ids: Set[str],
+    unknown: UnknownIdentifiers,
     crossref_rows: list[UnaryCorrectionRow],
 ) -> list[CorrectionUpdate]:
     """Calcule les mises à jour à écrire.
 
     Args:
         hal_rows: enregistrements sources HAL par identifiant, parmi lesquels les dépôts d'origine des enregistrements sources ScanR.
-        missing_hal_ids: dépôts introuvables dans HAL.
         crossref_rows: enregistrements sources Crossref, parmi lesquels les errata et avis aux DOI des enregistrements sources de `rows`.
     """
     notices = notices_by_doi(crossref_rows)
@@ -49,7 +49,7 @@ def compute_updates(
         origin = hal_rows.get(hal_id) if (hal_id := _hal_origin_id(row)) else None
         origin_doc_type = corrected_doc_type(origin.facts, origin.corrections) if origin else None
         notice = next((n for doi in sorted(row.facts.dois) if (n := notices.get(doi))), None)
-        if (update := compute_update(row, origin_doc_type, missing_hal_ids, notice)) is not None:
+        if (update := compute_update(row, origin_doc_type, unknown, notice)) is not None:
             updates.append(update)
     return updates
 
@@ -85,7 +85,7 @@ def own_dois(rows: list[UnaryCorrectionRow]) -> list[str]:
 def compute_update(
     row: UnaryCorrectionRow,
     origin_doc_type: str | None = None,
-    missing_hal_ids: Set[str] = frozenset(),
+    unknown: UnknownIdentifiers = UnknownIdentifiers(),
     notice: NoticeOfDoi | None = None,
 ) -> CorrectionUpdate | None:
     """Calcule la mise à jour de la correction unaire d'un enregistrement source (`correct_source_record`), ou `None` si rien ne change.
@@ -99,7 +99,7 @@ def compute_update(
         row.identifiers,
         row.corrections,
         origin_doc_type=origin_doc_type,
-        missing_hal_ids=missing_hal_ids,
+        unknown=unknown,
         notice=notice,
     )
     return CorrectionUpdate(row.id, corrected) if corrected is not None else None
@@ -118,8 +118,7 @@ def run(conn: Connection, logger: logging.Logger) -> PhaseMetrics:
     logger.info("%s%s %s", BRANCH, quantity(len(rows), "document"), inflect(len(rows), "examiné"))
 
     hal_rows = {row.source_id: row for row in rows if row.facts.source == "hal"}
-    missing_hal_ids = store.fetch_missing_hal_ids()
-    updates = compute_updates(rows, hal_rows, missing_hal_ids, rows)
+    updates = compute_updates(rows, hal_rows, store.fetch_unknown_identifiers(), rows)
     logger.info("%s%s à corriger", BRANCH, quantity(len(updates), "document"))
 
     written = persist_in_batches(conn, updates, store.persist_corrections)

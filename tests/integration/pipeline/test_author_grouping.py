@@ -276,7 +276,7 @@ def test_scanr_issu_d_un_depot_hal_present_s_aligne(conn):
 
 
 def test_la_file_des_fusions_suspectes_retient_les_listes_disjointes(conn):
-    """Deux œuvres réunies à tort : aucune contribution source d'auteur n'a de correspondant dans l'autre enregistrement source. La publication bien alignée reste hors de la file."""
+    """Deux publications réunies à tort : aucune contribution source d'auteur n'a de correspondant dans l'autre enregistrement source. La publication bien alignée reste hors de la file."""
     merged = insert_publication(conn)
     _source_record(conn, merged, "hal", "hal-1", [("martin", "anne"), ("petit", "bruno")])
     _source_record(conn, merged, "openalex", "W1", [("durand", "claire"), ("leroy", "denis")])

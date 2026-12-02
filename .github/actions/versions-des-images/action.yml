@@ -1,6 +1,6 @@
-name: Versions de langage
+name: Versions des images
 description: >-
-  Lit dans la description de construction de production les versions de Python, de Node et de uv, pour que l'intégration continue installe celles que l'image livre. Le `Dockerfile` les écrit en clair, l'épinglage par empreinte l'exigeant ; elles ne sont écrites nulle part ailleurs.
+  Lit les versions de Python, de Node et de uv dans la description de construction de production, et celle de trivy dans `docker-compose.yml`, pour que l'intégration continue installe celles des images. Les deux fichiers les écrivent en clair, l'épinglage par empreinte l'exigeant ; elles ne sont écrites nulle part ailleurs.
 
 outputs:
   python:
@@ -12,6 +12,9 @@ outputs:
   uv:
     description: Version de uv de l'étape qui installe les dépendances Python.
     value: ${{ steps.lire.outputs.uv }}
+  trivy:
+    description: Étiquette de la version de trivy (`v0.76.2`), au format attendu par `trivy-action`.
+    value: v${{ steps.lire.outputs.trivy }}
 
 runs:
   using: composite

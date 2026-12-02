@@ -8,7 +8,10 @@ from domain.source_records.identifiers import (
     SourceIdentifierType,
 )
 from domain.source_records.metadata_correction.rules import MetadataForCorrection
-from domain.source_records.metadata_correction.unary import correct_source_record
+from domain.source_records.metadata_correction.unary import (
+    UnknownIdentifiers,
+    correct_source_record,
+)
 
 _HAL_1 = SourceIdentifier(SourceIdentifierType.HAL_ID, "hal-1", SourceIdentifierRole.SECONDARY)
 _HAL_2 = SourceIdentifier(SourceIdentifierType.HAL_ID, "hal-2", SourceIdentifierRole.SECONDARY)
@@ -44,15 +47,27 @@ def test_retrait_par_une_autre_sous_etape_garde():
         SourceIdentifierType.HAL_ID,
         "hal-1",
         SourceIdentifierRole.SECONDARY,
-        "ACTES_VS_COMMUNICATION",
+        "IDENTIFIANT_D_UN_AUTRE_DOCUMENT",
     )
     assert correct_source_record(_facts(), (removed, _HAL_2), {}) is None
 
 
 def test_depot_hal_introuvable_retire():
-    corrected = correct_source_record(_facts(), (_HAL_1, _HAL_2), {}, missing_hal_ids={"hal-1"})
+    unknown = UnknownIdentifiers(hal_ids=frozenset({"hal-1"}))
+    corrected = correct_source_record(_facts(), (_HAL_1, _HAL_2), {}, unknown=unknown)
     assert corrected is not None
     assert [i.removed_by for i in corrected.identifiers] == ["HAL_DEPOSIT_MISSING_TO_REMOVED", None]
+
+
+def test_doi_inconnu_de_doi_org_retire_hors_role_related():
+    secondary = SourceIdentifier(SourceIdentifierType.DOI, "10.1/x", SourceIdentifierRole.SECONDARY)
+    related = SourceIdentifier(SourceIdentifierType.DOI, "10.1/z", SourceIdentifierRole.RELATED)
+    known = SourceIdentifier(SourceIdentifierType.DOI, "10.1/y", SourceIdentifierRole.PRIMARY)
+    unknown = UnknownIdentifiers(dois=frozenset({"10.1/x", "10.1/z"}))
+    corrected = correct_source_record(_facts(), (secondary, related, known), {}, unknown=unknown)
+    assert corrected is not None
+    assert [i.removed_by for i in corrected.identifiers] == ["UNRESOLVED_DOI_TO_NULL", None, None]
+    assert corrected.rules == {"UNRESOLVED_DOI_TO_NULL"}
 
 
 def test_retrait_defait_quand_la_regle_ne_s_applique_plus():

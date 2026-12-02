@@ -21,12 +21,12 @@ from typing import NamedTuple
 from sqlalchemy import Connection, text
 
 from domain.publications.reconciliation import (
+    PublicationGroup,
     ReconcileMember,
     ReconcilePlan,
-    WorkGroup,
     manual_merge_tokens,
     plan_reconciliation,
-    work_id,
+    record_key,
 )
 from domain.source_records.identifiers import (
     DOI_OF_ANOTHER_PUBLICATION,
@@ -142,7 +142,7 @@ _UNIVERSE_SQL = text(f"""
           ON oi.id_type = di.id_type AND oi.id_value = {doi_or_target_sql("di.id_value")}
              AND {_DOI_KEY_SQL.format(a="oi")}
         UNION
-        -- DOI d'une forme secondaire dont la cible est une clé DOI de `d`.
+        -- DOI dont la cible est une clé DOI de `d`.
         SELECT oi.source_record_id
         FROM dirty d
         JOIN source_record_identifiers di ON di.source_record_id = d.id AND {_DOI_KEY_SQL.format(a="di")}
@@ -356,7 +356,7 @@ def write_doi_removals(
     """Retire les DOI du plan (`ReconcilePlan.doi_removals`) des enregistrements sources du voisinage, sous le motif `DOI_OF_ANOTHER_PUBLICATION`, et rend actifs les DOI retirés sous ce motif que le plan garde. Renvoie le nombre d'identifiants modifiés.
 
     Args:
-        removals: couples (enregistrement source, DOI cible appliquée) ; un DOI retiré l'est sous toutes ses formes secondaires.
+        removals: couples (enregistrement source, DOI cible appliquée) ; un DOI retiré l'est aussi dans les DOI qui l'ont pour cible.
     """
     removed = set(removals)
     changes = [
@@ -412,7 +412,7 @@ def _member(row: ReconcileRow, doi_targets: dict[str, str]) -> ReconcileMember:
         doi_keys=keys.doi,
         tokens=keys.tokens() | manual_merge_tokens(row.manual_merge_ids),
         derivation=derivation(identifiers),
-        work_id=work_id(row.source, row.source_id),
+        record_key=record_key(row.source, row.source_id),
         in_perimeter=row.in_perimeter,
         title_normalized=row.title_normalized,
         publication_year=row.publication_year,
@@ -423,7 +423,7 @@ def _member(row: ReconcileRow, doi_targets: dict[str, str]) -> ReconcileMember:
 
 
 def _create_new_publication(
-    conn: Connection, group: WorkGroup, rows_by_source_record: dict[int, ReconcileRow]
+    conn: Connection, group: PublicationGroup, rows_by_source_record: dict[int, ReconcileRow]
 ) -> int:
     """Crée la publication d'un groupe sans publication cible (scission, ou création depuis des orphelins), d'après son enregistrement source à année de plus petit id. `lifecycle.refresh` pose ensuite les métadonnées définitives.
 
@@ -484,7 +484,7 @@ class _Planned(NamedTuple):
     plan: ReconcilePlan
     rows_by_source_record: dict[int, ReconcileRow]
     doi_targets: dict[str, str]
-    """Cible du DOI de chaque forme secondaire du voisinage."""
+    """Cible de chaque DOI à cible du voisinage."""
 
 
 def _plan(conn: Connection) -> _Planned:

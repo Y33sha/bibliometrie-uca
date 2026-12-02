@@ -1,4 +1,4 @@
-"""Empreinte de changement d'une œuvre Crossref : indifférente à la route de lecture et aux horodatages de Crossref, sensible au contenu de l'enregistrement source."""
+"""Empreinte de changement d'un document Crossref : indifférente à la route de lecture et aux horodatages de Crossref, sensible au contenu de l'enregistrement source."""
 
 import copy
 

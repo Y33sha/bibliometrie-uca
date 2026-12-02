@@ -22,10 +22,12 @@ from infrastructure.repositories.person_repository import (
     _name_forms,
 )
 from infrastructure.repositories.person_repository._merge import (
+    MERGE_WRITES as MERGE_WRITES,
     person_without_decision_sql as person_without_decision_sql,
 )
 
 __all__ = [
+    "MERGE_WRITES",
     "PgPersonRepository",
     "person_without_decision_sql",
 ]

@@ -37,7 +37,7 @@ class CrossrefClient:
         self._headers = headers()
 
     def fetch_page(self, filters: str, cursor: str | None, label: str) -> Page:
-        """Renvoie une page des œuvres désignées par `filters`, la première quand `cursor` est `None`. Une page incomplète clôt la pagination : Crossref renvoie un curseur même après la dernière page."""
+        """Renvoie une page des documents désignés par `filters`, la première quand `cursor` est `None`. Une page incomplète clôt la pagination : Crossref renvoie un curseur même après la dernière page."""
         data = as_mapping(
             http_request_with_retry(
                 "GET",

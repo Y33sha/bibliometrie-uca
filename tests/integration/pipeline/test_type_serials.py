@@ -40,7 +40,7 @@ def _typing(conn, serial_id: int):
 
 
 def test_indices_lus_en_base(conn):
-    """Le type brut est celui de la source, avant correction ; l'œuvre est la publication du run précédent."""
+    """Le type brut est celui de la source, avant correction ; l'unité de décompte est la publication du run précédent."""
     serial_id = _searched(conn, "Revue", openalex_type="book series", is_in_doaj=True)
     insert_serial_issn(conn, serial_id, issn="1234-5679", status="active")
     publication_id = insert_publication(conn)

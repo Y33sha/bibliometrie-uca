@@ -1,0 +1,1046 @@
+{
+ "perimeter_structures": {
+  "label": "Dresse la liste des structures de chaque périmètre",
+  "writes": [
+   "perimeter_structures"
+  ]
+ },
+ "harvest.hal": {
+  "label": "Moissonnage par affiliation",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "harvest.openalex": {
+  "label": "Moissonnage par affiliation",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "harvest.wos": {
+  "label": "Moissonnage par affiliation",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "harvest.scanr": {
+  "label": "Moissonnage par affiliation",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "harvest.ops": {
+  "label": "Moissonnage par affiliation",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "harvest.theses": {
+  "label": "Moissonnage par affiliation",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "harvest.datacite": {
+  "label": "Moissonnage par affiliation",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "harvest.inspire": {
+  "label": "Moissonnage par affiliation",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "harvest_by_person.hal": {
+  "label": "Moissonnage par personne",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "harvest_by_person.openalex": {
+  "label": "Moissonnage par personne",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "harvest_by_person.scanr": {
+  "label": "Moissonnage par personne",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "harvest_by_person.crossref": {
+  "label": "Moissonnage par personne",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "harvest_by_person.datacite": {
+  "label": "Moissonnage par personne",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "fetch_missing.hal_by_id": {
+  "label": "Recherche des documents trouvés dans une autre source",
+  "writes": [
+   "staging",
+   "staging_normalization_queue",
+   "failed_lookups"
+  ]
+ },
+ "fetch_missing.hal_by_nnt": {
+  "label": "Recherche des documents trouvés dans une autre source",
+  "writes": [
+   "staging",
+   "staging_normalization_queue",
+   "failed_lookups"
+  ]
+ },
+ "fetch_missing.doi.hal": {
+  "label": "Recherche des documents trouvés dans une autre source",
+  "writes": [
+   "staging",
+   "staging_normalization_queue",
+   "failed_lookups"
+  ]
+ },
+ "fetch_missing.scanr_by_hal_id": {
+  "label": "Recherche des documents trouvés dans une autre source",
+  "writes": [
+   "staging",
+   "staging_normalization_queue",
+   "failed_lookups"
+  ]
+ },
+ "fetch_missing.doi.scanr": {
+  "label": "Recherche des documents trouvés dans une autre source",
+  "writes": [
+   "staging",
+   "staging_normalization_queue",
+   "failed_lookups"
+  ]
+ },
+ "fetch_missing.theses_by_nnt": {
+  "label": "Recherche des documents trouvés dans une autre source",
+  "writes": [
+   "staging",
+   "staging_normalization_queue",
+   "failed_lookups"
+  ]
+ },
+ "fetch_missing.ops_by_number": {
+  "label": "Recherche des documents trouvés dans une autre source",
+  "writes": [
+   "staging",
+   "staging_normalization_queue",
+   "failed_lookups"
+  ]
+ },
+ "fetch_missing.doi.openalex": {
+  "label": "Recherche des documents trouvés dans une autre source",
+  "writes": [
+   "staging",
+   "staging_normalization_queue",
+   "failed_lookups"
+  ]
+ },
+ "fetch_missing.doi.wos": {
+  "label": "Recherche des documents trouvés dans une autre source",
+  "writes": [
+   "staging",
+   "staging_normalization_queue",
+   "failed_lookups"
+  ]
+ },
+ "fetch_missing.doi.crossref": {
+  "label": "Recherche des documents trouvés dans une autre source",
+  "writes": [
+   "staging",
+   "staging_normalization_queue",
+   "failed_lookups"
+  ]
+ },
+ "fetch_missing.doi.datacite": {
+  "label": "Recherche des documents trouvés dans une autre source",
+  "writes": [
+   "staging",
+   "staging_normalization_queue",
+   "failed_lookups"
+  ]
+ },
+ "fetch_stale.hal": {
+  "label": "Recherche des documents non revus par le moissonnage",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "fetch_stale.openalex": {
+  "label": "Recherche des documents non revus par le moissonnage",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "fetch_stale.wos": {
+  "label": "Recherche des documents non revus par le moissonnage",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "fetch_stale.scanr": {
+  "label": "Recherche des documents non revus par le moissonnage",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "fetch_stale.ops": {
+  "label": "Recherche des documents non revus par le moissonnage",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "fetch_stale.theses": {
+  "label": "Recherche des documents non revus par le moissonnage",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "fetch_stale.crossref": {
+  "label": "Recherche des documents non revus par le moissonnage",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "fetch_stale.datacite": {
+  "label": "Recherche des documents non revus par le moissonnage",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "fetch_stale.inspire": {
+  "label": "Recherche des documents non revus par le moissonnage",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "fetch_truncated.refetch_openalex": {
+  "label": "Complétion des listes d'auteurs OpenAlex tronquées",
+  "writes": [
+   "staging",
+   "staging_normalization_queue"
+  ]
+ },
+ "normalize.theses": {
+  "label": "Normalisation des documents bruts",
+  "writes": [
+   "staging_normalization_queue",
+   "staging.raw_data",
+   "source_records",
+   "source_record_identifiers",
+   "source_record_locations",
+   "embargoes",
+   "subjects",
+   "source_record_subjects",
+   "platforms",
+   "source_contributions",
+   "source_contribution_addresses",
+   "source_contribution_rors",
+   "source_contribution_hal_structures",
+   "contributor_information",
+   "addresses.id",
+   "address_candidates_queue",
+   "address_country_candidates",
+   "publication_contributions_queue",
+   "source_contribution_countries_queue",
+   "source_record_keys_queue",
+   "contribution_attributes_queue"
+  ]
+ },
+ "normalize.ops": {
+  "label": "Normalisation des documents bruts",
+  "writes": [
+   "staging_normalization_queue",
+   "staging.raw_data",
+   "source_records",
+   "source_record_identifiers",
+   "source_record_locations",
+   "embargoes",
+   "subjects",
+   "source_record_subjects",
+   "platforms",
+   "source_contributions",
+   "source_contribution_addresses",
+   "source_contribution_rors",
+   "source_contribution_hal_structures",
+   "contributor_information",
+   "addresses.id",
+   "address_candidates_queue",
+   "address_country_candidates",
+   "publication_contributions_queue",
+   "source_contribution_countries_queue",
+   "source_record_keys_queue",
+   "contribution_attributes_queue"
+  ]
+ },
+ "normalize.crossref": {
+  "label": "Normalisation des documents bruts",
+  "writes": [
+   "staging_normalization_queue",
+   "staging.raw_data",
+   "source_records",
+   "source_record_identifiers",
+   "source_record_locations",
+   "embargoes",
+   "subjects",
+   "source_record_subjects",
+   "platforms",
+   "source_contributions",
+   "source_contribution_addresses",
+   "source_contribution_rors",
+   "source_contribution_hal_structures",
+   "contributor_information",
+   "addresses.id",
+   "address_candidates_queue",
+   "address_country_candidates",
+   "publication_contributions_queue",
+   "source_contribution_countries_queue",
+   "source_record_keys_queue",
+   "contribution_attributes_queue"
+  ]
+ },
+ "normalize.datacite": {
+  "label": "Normalisation des documents bruts",
+  "writes": [
+   "staging_normalization_queue",
+   "staging.raw_data",
+   "source_records",
+   "source_record_identifiers",
+   "source_record_locations",
+   "embargoes",
+   "subjects",
+   "source_record_subjects",
+   "platforms",
+   "source_contributions",
+   "source_contribution_addresses",
+   "source_contribution_rors",
+   "source_contribution_hal_structures",
+   "contributor_information",
+   "addresses.id",
+   "address_candidates_queue",
+   "address_country_candidates",
+   "publication_contributions_queue",
+   "source_contribution_countries_queue",
+   "source_record_keys_queue",
+   "contribution_attributes_queue"
+  ]
+ },
+ "normalize.hal": {
+  "label": "Normalisation des documents bruts",
+  "writes": [
+   "staging_normalization_queue",
+   "staging.raw_data",
+   "source_records",
+   "source_record_identifiers",
+   "source_record_locations",
+   "embargoes",
+   "subjects",
+   "source_record_subjects",
+   "platforms",
+   "source_contributions",
+   "source_contribution_addresses",
+   "source_contribution_rors",
+   "source_contribution_hal_structures",
+   "contributor_information",
+   "addresses.id",
+   "address_candidates_queue",
+   "address_country_candidates",
+   "publication_contributions_queue",
+   "source_contribution_countries_queue",
+   "source_record_keys_queue",
+   "contribution_attributes_queue"
+  ]
+ },
+ "normalize.inspire": {
+  "label": "Normalisation des documents bruts",
+  "writes": [
+   "staging_normalization_queue",
+   "staging.raw_data",
+   "source_records",
+   "source_record_identifiers",
+   "source_record_locations",
+   "embargoes",
+   "subjects",
+   "source_record_subjects",
+   "platforms",
+   "source_contributions",
+   "source_contribution_addresses",
+   "source_contribution_rors",
+   "source_contribution_hal_structures",
+   "contributor_information",
+   "addresses.id",
+   "address_candidates_queue",
+   "address_country_candidates",
+   "publication_contributions_queue",
+   "source_contribution_countries_queue",
+   "source_record_keys_queue",
+   "contribution_attributes_queue"
+  ]
+ },
+ "normalize.openalex": {
+  "label": "Normalisation des documents bruts",
+  "writes": [
+   "staging_normalization_queue",
+   "staging.raw_data",
+   "source_records",
+   "source_record_identifiers",
+   "source_record_locations",
+   "embargoes",
+   "subjects",
+   "source_record_subjects",
+   "platforms",
+   "source_contributions",
+   "source_contribution_addresses",
+   "source_contribution_rors",
+   "source_contribution_hal_structures",
+   "contributor_information",
+   "addresses.id",
+   "address_candidates_queue",
+   "address_country_candidates",
+   "publication_contributions_queue",
+   "source_contribution_countries_queue",
+   "source_record_keys_queue",
+   "contribution_attributes_queue"
+  ]
+ },
+ "normalize.scanr": {
+  "label": "Normalisation des documents bruts",
+  "writes": [
+   "staging_normalization_queue",
+   "staging.raw_data",
+   "source_records",
+   "source_record_identifiers",
+   "source_record_locations",
+   "embargoes",
+   "subjects",
+   "source_record_subjects",
+   "platforms",
+   "source_contributions",
+   "source_contribution_addresses",
+   "source_contribution_rors",
+   "source_contribution_hal_structures",
+   "contributor_information",
+   "addresses.id",
+   "address_candidates_queue",
+   "address_country_candidates",
+   "publication_contributions_queue",
+   "source_contribution_countries_queue",
+   "source_record_keys_queue",
+   "contribution_attributes_queue"
+  ]
+ },
+ "normalize.wos": {
+  "label": "Normalisation des documents bruts",
+  "writes": [
+   "staging_normalization_queue",
+   "staging.raw_data",
+   "source_records",
+   "source_record_identifiers",
+   "source_record_locations",
+   "embargoes",
+   "subjects",
+   "source_record_subjects",
+   "platforms",
+   "source_contributions",
+   "source_contribution_addresses",
+   "source_contribution_rors",
+   "source_contribution_hal_structures",
+   "contributor_information",
+   "addresses.id",
+   "address_candidates_queue",
+   "address_country_candidates",
+   "publication_contributions_queue",
+   "source_contribution_countries_queue",
+   "source_record_keys_queue",
+   "contribution_attributes_queue"
+  ]
+ },
+ "normalize.withhold_openalex_authors": {
+  "label": "Normalisation des documents bruts",
+  "writes": [
+   "source_contributions.id",
+   "source_contribution_addresses",
+   "source_contribution_rors",
+   "source_contribution_hal_structures",
+   "aligned_source_contributions",
+   "confirmed_source_contributions",
+   "source_records.authors_hash",
+   "source_records.author_count",
+   "source_records.distinct_author_count",
+   "publication_contributions_queue"
+  ]
+ },
+ "normalize.prune_disappeared": {
+  "label": "Normalisation des documents bruts",
+  "writes": [
+   "source_records.id",
+   "source_record_identifiers",
+   "source_record_locations",
+   "embargoes",
+   "source_record_subjects",
+   "source_record_keys_queue",
+   "publication_contributions_queue",
+   "source_contributions.id",
+   "source_contribution_addresses",
+   "source_contribution_rors",
+   "source_contribution_hal_structures",
+   "confirmed_source_contributions",
+   "rejected_contributions"
+  ]
+ },
+ "normalize.cleanup_orphan_contributor_information": {
+  "label": "Normalisation des documents bruts",
+  "writes": [
+   "contributor_information.id"
+  ]
+ },
+ "normalize.cleanup_orphan_addresses": {
+  "label": "Normalisation des documents bruts",
+  "writes": [
+   "addresses.id",
+   "address_structures"
+  ]
+ },
+ "normalize.arbitrate_identifiers": {
+  "label": "Normalisation des documents bruts",
+  "writes": [
+   "source_contributions.neutralized_identifiers",
+   "publication_contributions_queue",
+   "contribution_resolution_queue",
+   "person_identifiers"
+  ]
+ },
+ "structures.refresh_ror": {
+  "label": "Référentiels ROR et HAL",
+  "writes": [
+   "ror_organizations",
+   "ror_relations",
+   "ror_dump_imports",
+   "source_contribution_countries_queue"
+  ]
+ },
+ "structures.refresh_hal_structures": {
+  "label": "Référentiels ROR et HAL",
+  "writes": [
+   "hal_structures",
+   "hal_structure_relations",
+   "hal_structure_aliases",
+   "source_contribution_countries_queue"
+  ]
+ },
+ "dois.resolve_prefixes": {
+  "label": "Référentiel des DOI",
+  "writes": [
+   "doi_prefixes.id",
+   "doi_prefixes.ra"
+  ]
+ },
+ "dois.resolve_dois": {
+  "label": "Référentiel des DOI",
+  "writes": [
+   "dois.doi",
+   "dois.registered_url",
+   "dois.resolved_at",
+   "dois.registered",
+   "publications_queue"
+  ]
+ },
+ "publishing.resolve_crossref_publishers": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "doi_prefixes.ra",
+   "doi_prefixes.publisher_id",
+   "doi_prefixes.publisher_name_raw",
+   "doi_prefixes.publisher_name_normalized",
+   "doi_prefixes.crossref_member_id",
+   "doi_prefixes.crossref_checked_at",
+   "publishers.id",
+   "publisher_name_forms"
+  ]
+ },
+ "publishing.resolve_datacite_publishers": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "doi_prefixes.ra",
+   "doi_prefixes.publisher_id",
+   "doi_prefixes.publisher_name_raw",
+   "doi_prefixes.publisher_name_normalized",
+   "doi_prefixes.client_name_raw",
+   "doi_prefixes.client_name_normalized",
+   "doi_prefixes.datacite_client_symbol",
+   "doi_prefixes.datacite_checked_at",
+   "publishers.id",
+   "publisher_name_forms"
+  ]
+ },
+ "publishing.attach_publishers": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "publishers.id",
+   "publishers.openalex_id",
+   "publisher_name_forms",
+   "source_records.publisher_id",
+   "source_record_keys_queue"
+  ]
+ },
+ "publishing.merge_duplicate_publishers": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "publishers.id",
+   "source_records.publisher_id",
+   "publications.publisher_id",
+   "serials.publisher_id",
+   "monographs.publisher_id",
+   "apc_payments.publisher_id",
+   "publisher_name_forms",
+   "merge_redirects"
+  ]
+ },
+ "publishing.sync_issns": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "serial_issns"
+  ]
+ },
+ "publishing.check_issns_in_sudoc": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "serial_issns",
+   "issn_links",
+   "serials.id",
+   "serials.title",
+   "serials.title_normalized"
+  ]
+ },
+ "publishing.import_issnl_table": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "serial_issns.issnl",
+   "serial_issns.issnl_checked_at"
+  ]
+ },
+ "publishing.attach_serials": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "source_records.serial_id",
+   "source_records.corrections",
+   "source_record_keys_queue",
+   "serial_issns",
+   "serials",
+   "publications.serial_id",
+   "apc_payments.serial_id",
+   "monographs.serial_id",
+   "merge_redirects"
+  ]
+ },
+ "publishing.check_serials_in_openalex": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "serials.openalex_id",
+   "serials.openalex_checked_at",
+   "serials.openalex_is_oa",
+   "serials.openalex_oa_flip_year",
+   "serials.openalex_type",
+   "serial_list_entries",
+   "serial_lists"
+  ]
+ },
+ "publishing.enrich_serials_from_doaj": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "serials.doaj_payload",
+   "serials.doaj_imported_at"
+  ]
+ },
+ "publishing.model_serials": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "serials.oa_model"
+  ]
+ },
+ "publishing.attach_monographs": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "monographs",
+   "source_records.monograph_id",
+   "publications.monograph_id",
+   "source_record_keys_queue",
+   "merge_redirects"
+  ]
+ },
+ "publishing.link_monographs_to_collections": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "serials.id",
+   "serials.title",
+   "serials.title_normalized",
+   "monographs.serial_id"
+  ]
+ },
+ "publishing.type_serials": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "serials.serial_type"
+  ]
+ },
+ "publishing.type_proceedings_volumes": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "monographs.proceedings"
+  ]
+ },
+ "publishing.learn_serial_doi_namespaces": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "serial_doi_namespaces"
+  ]
+ },
+ "publishing.serial_by_doi": {
+  "label": "Référentiels de l'édition",
+  "writes": [
+   "source_records.serial_id",
+   "source_records.corrections",
+   "source_record_keys_queue"
+  ]
+ },
+ "affiliations.classify_addresses": {
+  "label": "Structures et périmètre des contributions sources",
+  "writes": [
+   "addresses.origin"
+  ]
+ },
+ "affiliations.detect_concatenated_addresses": {
+  "label": "Structures et périmètre des contributions sources",
+  "writes": [
+   "addresses.is_concatenated"
+  ]
+ },
+ "affiliations.mark_addresses_given_to_all_authors": {
+  "label": "Structures et périmètre des contributions sources",
+  "writes": [
+   "source_records.addresses_given_to_all_authors"
+  ]
+ },
+ "affiliations.resolve_addresses": {
+  "label": "Structures et périmètre des contributions sources",
+  "writes": [
+   "address_structures.id",
+   "address_structures.matched_form_id"
+  ]
+ },
+ "affiliations.resolve_thesis_partners": {
+  "label": "Structures et périmètre des contributions sources",
+  "writes": [
+   "idref_structures"
+  ]
+ },
+ "affiliations.decide_source_contribution_perimeter": {
+  "label": "Structures et périmètre des contributions sources",
+  "writes": [
+   "source_contribution_structures",
+   "source_contributions.perimeter_evidence",
+   "source_contributions.in_perimeter",
+   "source_record_keys_queue",
+   "contribution_attributes_queue"
+  ]
+ },
+ "countries.detect_by_country_name": {
+  "label": "Pays des adresses et des enregistrements sources",
+  "writes": [
+   "address_country_candidates"
+  ]
+ },
+ "countries.detect_by_place_name": {
+  "label": "Pays des adresses et des enregistrements sources",
+  "writes": [
+   "address_country_candidates"
+  ]
+ },
+ "countries.resolve_countries": {
+  "label": "Pays des adresses et des enregistrements sources",
+  "writes": [
+   "addresses.countries",
+   "address_countries_queue",
+   "address_candidates_queue"
+  ]
+ },
+ "countries.refresh_source_record_countries": {
+  "label": "Pays des adresses et des enregistrements sources",
+  "writes": [
+   "source_contributions.countries",
+   "source_records.countries",
+   "source_contribution_countries_queue",
+   "address_countries_queue",
+   "publications_queue"
+  ]
+ },
+ "metadata_correction.correct_source_records": {
+  "label": "Correction des enregistrements sources",
+  "writes": [
+   "source_records.doc_type",
+   "source_records.language",
+   "source_records.urls",
+   "source_records.corrections",
+   "source_record_identifiers.removed_by",
+   "source_record_locations",
+   "source_record_keys_queue"
+  ]
+ },
+ "metadata_correction.doi_targets": {
+  "label": "Correction des enregistrements sources",
+  "writes": [
+   "doi_targets",
+   "source_record_keys_queue"
+  ]
+ },
+ "metadata_correction.remove_misplaced_identifiers": {
+  "label": "Correction des enregistrements sources",
+  "writes": [
+   "source_record_identifiers.removed_by",
+   "source_record_identifiers.added_by",
+   "source_record_keys_queue"
+  ]
+ },
+ "metadata_correction.decide_matchability": {
+  "label": "Correction des enregistrements sources",
+  "writes": [
+   "source_records.is_matchable",
+   "source_record_keys_queue"
+  ]
+ },
+ "publications.reconcile": {
+  "label": "Rattachement des enregistrements sources aux publications",
+  "writes": [
+   "publications",
+   "contributions.id",
+   "aligned_source_contributions",
+   "contribution_resolution_queue",
+   "contribution_attributes_queue",
+   "publication_relations",
+   "publication_subjects",
+   "publications_detail",
+   "apc_payments.publication_id",
+   "source_records.publication_id",
+   "source_record_identifiers.removed_by",
+   "source_record_keys_queue",
+   "publication_contributions_queue"
+  ]
+ },
+ "publications.consolidate_publications": {
+  "label": "Rattachement des enregistrements sources aux publications",
+  "writes": [
+   "publications",
+   "contributions.id",
+   "aligned_source_contributions",
+   "contribution_resolution_queue",
+   "contribution_attributes_queue",
+   "publication_relations",
+   "publication_subjects",
+   "publications_detail",
+   "apc_payments.publication_id",
+   "publications_queue"
+  ]
+ },
+ "relations.rebuild_publication_relations": {
+  "label": "Relations entre publications, indicateur « Rétracté »",
+  "writes": [
+   "publication_relations"
+  ]
+ },
+ "relations.link_notices": {
+  "label": "Relations entre publications, indicateur « Rétracté »",
+  "writes": [
+   "publication_relations"
+  ]
+ },
+ "relations.flag_retracted_publications": {
+  "label": "Relations entre publications, indicateur « Rétracté »",
+  "writes": [
+   "publications.is_retracted"
+  ]
+ },
+ "subjects.derive_publication_subjects": {
+  "label": "Sujets des publications",
+  "writes": [
+   "publication_subjects",
+   "subjects.id",
+   "publications.subjects_ingested_at"
+  ]
+ },
+ "author_grouping.align_source_contributions": {
+  "label": "Alignement des auteurs d'une publication entre ses sources",
+  "writes": [
+   "contributions.id",
+   "contributions.reference_position",
+   "aligned_source_contributions.id",
+   "source_contributions.duplicate_of",
+   "publication_contributions_queue",
+   "contribution_attributes_queue",
+   "contribution_resolution_queue",
+   "publication_author_alignment"
+  ]
+ },
+ "author_grouping.recompute_contribution_attributes": {
+  "label": "Alignement des auteurs d'une publication entre ses sources",
+  "writes": [
+   "contributions.author_positions",
+   "contributions.perimeter_evidence",
+   "contributions.roles",
+   "contribution_attributes_queue",
+   "contribution_resolution_queue"
+  ]
+ },
+ "persons.resolve_contributions": {
+  "label": "Rattachement des contributions aux personnes",
+  "writes": [
+   "contributions.person_id",
+   "contributions.resolution_mode",
+   "person_identifiers",
+   "persons",
+   "person_name_forms",
+   "contribution_resolution_queue"
+  ]
+ },
+ "persons.populate_person_name_forms": {
+  "label": "Rattachement des contributions aux personnes",
+  "writes": [
+   "person_name_forms"
+  ]
+ },
+ "persons.purge_persons": {
+  "label": "Rattachement des contributions aux personnes",
+  "writes": [
+   "contributions.person_id",
+   "contributions.resolution_mode",
+   "contribution_resolution_queue",
+   "person_identifiers.id",
+   "persons.id",
+   "person_name_forms.id"
+  ]
+ },
+ "suspect_attributions.detect_suspect_attributions": {
+  "label": "Attributions suspectes : clusters isolés, ressemblance avec les publications rejetées",
+  "writes": [
+   "suspect_contributions"
+  ]
+ },
+ "finalize.purge_publications": {
+  "label": "Données dérivées : périmètre des publications, purges, vues, compteurs",
+  "writes": [
+   "publications.id",
+   "contributions.id",
+   "aligned_source_contributions",
+   "contribution_resolution_queue",
+   "publication_relations",
+   "publication_subjects",
+   "publications_detail",
+   "source_records.publication_id",
+   "apc_payments.publication_id"
+  ]
+ },
+ "finalize.publications_in_perimeter": {
+  "label": "Données dérivées : périmètre des publications, purges, vues, compteurs",
+  "writes": [
+   "publications.in_perimeter"
+  ]
+ },
+ "finalize.refresh_structure_views": {
+  "label": "Données dérivées : périmètre des publications, purges, vues, compteurs",
+  "writes": [
+   "contribution_structures",
+   "publication_structures",
+   "publication_rors"
+  ]
+ },
+ "finalize.serial_publishers": {
+  "label": "Données dérivées : périmètre des publications, purges, vues, compteurs",
+  "writes": [
+   "serials.publisher_id"
+  ]
+ },
+ "finalize.delete_empty_monographs": {
+  "label": "Données dérivées : périmètre des publications, purges, vues, compteurs",
+  "writes": [
+   "monographs.id"
+  ]
+ },
+ "finalize.delete_empty_serials": {
+  "label": "Données dérivées : périmètre des publications, purges, vues, compteurs",
+  "writes": [
+   "serials.id",
+   "serial_doi_namespaces",
+   "serial_title_decisions",
+   "serial_issns.serial_id"
+  ]
+ },
+ "finalize.delete_empty_publishers": {
+  "label": "Données dérivées : périmètre des publications, purges, vues, compteurs",
+  "writes": [
+   "publishers.id",
+   "publisher_name_forms"
+  ]
+ },
+ "finalize.publication_counts": {
+  "label": "Données dérivées : périmètre des publications, purges, vues, compteurs",
+  "writes": [
+   "addresses.publication_count",
+   "serials.publication_count",
+   "publishers.publication_count"
+  ]
+ },
+ "finalize.count_subject_usage": {
+  "label": "Données dérivées : périmètre des publications, purges, vues, compteurs",
+  "writes": [
+   "subjects.usage_count",
+   "subject_labels",
+   "subject_cooccurrences"
+  ]
+ },
+ "open_access.verify_unpaywall": {
+  "label": "Statut open access des publications",
+  "writes": [
+   "dois.doi",
+   "dois.unpaywall_oa_status",
+   "dois.unpaywall_checked_at"
+  ]
+ },
+ "open_access.recompute_oa_status": {
+  "label": "Statut open access des publications",
+  "writes": [
+   "publications.oa_status"
+  ]
+ }
+}

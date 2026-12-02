@@ -12,7 +12,14 @@ from infrastructure import PROJECT_ROOT
 from infrastructure.db.engine import get_sync_engine
 from infrastructure.db.transaction import managed_transaction
 from infrastructure.observability.log import setup_logger
-from pipeline.runtime.context import CredentialsMissing, PhaseContext, RequestBudget, RunOptions
+from pipeline.runtime.context import (
+    CredentialsMissing,
+    HoldTask,
+    PhaseContext,
+    RequestBudget,
+    RunOptions,
+)
+from pipeline.runtime.task_locks import no_task_lock
 
 if TYPE_CHECKING:
     from sqlalchemy import Connection
@@ -44,6 +51,7 @@ def phase_context(
     *,
     credentials_missing: CredentialsMissing,
     request_budget: RequestBudget,
+    hold_task: HoldTask = no_task_lock,
 ) -> PhaseContext:
     """Renvoie le contexte d'exécution des phases."""
     return PhaseContext(
@@ -53,4 +61,5 @@ def phase_context(
         maintain=maintain,
         credentials_missing=credentials_missing,
         request_budget=request_budget,
+        hold_task=hold_task,
     )

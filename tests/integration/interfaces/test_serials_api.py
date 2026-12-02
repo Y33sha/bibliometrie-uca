@@ -372,7 +372,10 @@ class TestLikelyProceedings:
 
         mine = {i["serial"]["id"]: i for i in items}
         assert proceedings in mine
-        assert (mine[proceedings]["conference_works"], mine[proceedings]["works"]) == (2, 3)
+        assert (
+            mine[proceedings]["conference_publications"],
+            mine[proceedings]["publications"],
+        ) == (2, 3)
         assert serial not in mine
 
     def test_revues_sans_issn_en_tete(self, client):

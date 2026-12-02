@@ -7,6 +7,7 @@ from sqlalchemy import text
 from infrastructure.repositories import person_repository
 from pipeline.transformation.persons.contribution_resolution import resolve_contributions
 from pipeline.transformation.persons.identifier_arbitration import arbitrate_identifier_conflicts
+from pipeline.transformation.persons.metrics import IDENTIFIED_KEY
 from pipeline.transformation.persons.populate_person_name_forms import populate
 from pipeline.transformation.persons.purge import purge
 from tests.integration.helpers.alignment import align_unaligned, recompose_contribution_attributes
@@ -80,6 +81,23 @@ def test_deux_executions_donnent_le_meme_etat(sa_sync_conn):
     _run(sa_sync_conn)
 
     assert _state(sa_sync_conn) == first
+
+
+def _identified(counts: dict[str, int]) -> int:
+    return sum(count for key, count in counts.items() if key.startswith(f"{IDENTIFIED_KEY}:"))
+
+
+def test_une_contribution_redecidee_vers_sa_personne_ne_compte_pas_comme_identifiee(
+    sa_sync_conn,
+):
+    _setup(sa_sync_conn)
+    arbitrate_identifier_conflicts(sa_sync_conn)
+    first = resolve_contributions(sa_sync_conn, logging.getLogger("test"))
+    again = resolve_contributions(sa_sync_conn, logging.getLogger("test"), rebuild=True)
+
+    assert _identified(first) == 4
+    assert sum(count for key, count in again.items() if key.startswith("match:")) == 4
+    assert _identified(again) == 0
 
 
 def test_les_contributions_d_un_meme_compte_hal_vont_a_la_meme_personne(sa_sync_conn):

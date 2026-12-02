@@ -71,6 +71,11 @@ def in_transaction(run: Callable[[Connection, logging.Logger], PhaseMetrics]) ->
     return execute
 
 
+def qualified_task_name(phase: str | None, task: str) -> str:
+    """Renvoie le nom d'une tâche préfixé du nom de sa phase : `publishing.attach_serials`. Une tâche de l'orchestrateur, hors phase, garde son nom."""
+    return f"{phase}.{task}" if phase else task
+
+
 def overlaps(a: str, b: str) -> bool:
     """Indique si deux données se recouvrent : même table, et même colonne si les deux désignent une colonne."""
     table_a, _, column_a = a.partition(".")
@@ -127,6 +132,66 @@ def order_violations(tasks: Sequence[Task]) -> list[tuple[str, str, str]]:
         for writer in tasks[i + 1 :]
         for item in _writes_read(reader, writer)
         if not _overlaps_any(item, reader.previous_runs)
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Writes:
+    """Écritures d'un traitement extérieur aux tâches du pipeline : données écrites, et tâches dont il exécute le code."""
+
+    data: tuple[str, ...] = ()
+    tasks: tuple[str, ...] = ()
+    """Noms qualifiés de tâches (`publications.reconcile`) : le traitement écrit aussi leurs données."""
+
+    def __or__(self, other: Writes) -> Writes:
+        return Writes(
+            tuple(dict.fromkeys((*self.data, *other.data))),
+            tuple(dict.fromkeys((*self.tasks, *other.tasks))),
+        )
+
+
+def concurrent_safe(item: str) -> bool:
+    """Indique si une écriture extérieure au pipeline peut toucher la donnée pendant une tâche qui l'écrit : file d'attente, dont le pipeline retire seulement les entrées relevées ; redirections, où toute écriture ajoute des lignes."""
+    table = item.partition(".")[0]
+    return table.endswith("_queue") or table == "merge_redirects"
+
+
+def _writes_clash(a: str, b: str) -> bool:
+    """Indique si deux écritures se gênent : même donnée, ou création et suppression de lignes (`id`) d'une table que l'autre écrit."""
+    table_a, _, column_a = a.partition(".")
+    table_b, _, column_b = b.partition(".")
+    return table_a == table_b and (
+        not column_a or not column_b or column_a == column_b or "id" in (column_a, column_b)
+    )
+
+
+def conflicting_tasks(
+    tasks: Mapping[str, Iterable[str]],
+    writes: Iterable[str],
+    foreign_keys: Iterable[tuple[str, str, bool]],
+) -> tuple[str, ...]:
+    """Renvoie les tâches gênées par une écriture extérieure au pipeline : celles qui écrivent une donnée de `writes`, hors `concurrent_safe`, et celles qui écrivent une colonne référençant une table dont l'écriture crée ou supprime des lignes (`table.id`). Une suppression s'étend aux tables qui référencent la table en cascade.
+
+    Args:
+        tasks: écritures de chaque tâche, par nom.
+        foreign_keys: `(table.colonne, table référencée, suppression en cascade)` de chaque clé étrangère.
+    """
+    keys = list(foreign_keys)
+    written = {w for w in writes if not concurrent_safe(w)}
+    deleted = {w.partition(".")[0] for w in written if w.partition(".")[2] == "id"}
+    while cascaded := {
+        column.partition(".")[0]
+        for column, table, cascade in keys
+        if cascade and table in deleted and column.partition(".")[0] not in deleted
+    }:
+        deleted |= cascaded
+    written |= {f"{table}.id" for table in deleted}
+    referencing = {column for column, table, _ in keys if table in deleted}
+    return tuple(
+        name
+        for name, task_writes in tasks.items()
+        if any(_writes_clash(w, x) for w in written for x in task_writes)
+        or any(overlaps(c, x) for c in referencing for x in task_writes)
     )
 
 

@@ -24,6 +24,7 @@ from interfaces.api.deps import (
     session_user,
 )
 from interfaces.api.models import ConfigValueUpdate
+from interfaces.api.pipeline_guard import CONFIG, guarded
 
 router = APIRouter(prefix="/api/config", tags=["config"])
 
@@ -46,7 +47,7 @@ def institution(queries: PerimetersQueries = Depends(perimeters_queries)) -> Ins
     return queries.institution()
 
 
-@router.put("/{key}", response_model=ConfigItem)
+@router.put("/{key}", response_model=ConfigItem, dependencies=guarded(CONFIG))
 def update_config(
     key: str,
     body: ConfigValueUpdate,

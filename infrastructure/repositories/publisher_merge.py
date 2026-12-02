@@ -11,6 +11,7 @@ from infrastructure.repositories.merge_steps import (
     fill_empty,
     fill_empty_unique,
     merge_into,
+    merge_writes,
     transfer,
     untouched,
 )
@@ -30,6 +31,9 @@ MERGE_STEPS: dict[str, MergeStep] = {
     "publisher_type": fill_empty("publishers", "publisher_type", empty=PublisherType.UNKNOWN.value),
     "publication_count": untouched("publishers", "publication_count"),
 }
+
+MERGE_WRITES = merge_writes("publishers", MERGE_STEPS)
+"""Données écrites par la fusion de deux éditeurs, hors fusion des revues homonymes."""
 
 
 def merge_publisher_into(conn: Connection, target_id: int, source_id: int) -> None:

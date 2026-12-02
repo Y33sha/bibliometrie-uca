@@ -7,7 +7,7 @@ from pipeline.transformation.publications.relations.rebuild import (
     RelationEdge,
     SharedKeyPair,
     TitleMatch,
-    _build_distinct_work_edges,
+    _build_distinct_publication_edges,
     _build_shared_key_edges,
     _build_title_match_edges,
     _count_by_pair_label,
@@ -84,7 +84,7 @@ class TestDeclaredPairs:
 
 
 def _source_record(doc_type, relation_type, cible, doi):
-    """Enregistrement source DataCite de la publication 1, déclarant une relation de même œuvre."""
+    """Enregistrement source DataCite de la publication 1, déclarant une relation de version ou de copie."""
     return DeclaredRelationSource(
         publication_id=1,
         source="datacite",
@@ -100,7 +100,7 @@ class TestBuildDistinctWorkEdges:
         source_record = _source_record(
             "preprint", "IsVersionOf", "10.1007/article", "10.48550/arxiv.1"
         )
-        edges = _build_distinct_work_edges(
+        edges = _build_distinct_publication_edges(
             [source_record], {"10.1007/article": DoiPublication(2, "article")}
         )
         assert [(e.from_publication_id, e.relation_type, e.target_doi) for e in edges] == [
@@ -112,7 +112,7 @@ class TestBuildDistinctWorkEdges:
         source_record = _source_record(
             "article", "IsVersionOf", "10.48550/arxiv.2", "10.1103/article"
         )
-        edges = _build_distinct_work_edges(
+        edges = _build_distinct_publication_edges(
             [source_record], {"10.48550/arxiv.2": DoiPublication(3, "preprint")}
         )
         assert [
@@ -123,7 +123,7 @@ class TestBuildDistinctWorkEdges:
         source_record = _source_record(
             "preprint", "IsVariantFormOf", "10.1140/article", "10.3204/pubdb-1"
         )
-        edges = _build_distinct_work_edges(
+        edges = _build_distinct_publication_edges(
             [source_record], {"10.1140/article": DoiPublication(4, "article")}
         )
         assert [(e.from_publication_id, e.relation_type) for e in edges] == [(1, "is_preprint_of")]
@@ -133,7 +133,7 @@ class TestBuildDistinctWorkEdges:
         source_record = _source_record(
             "article", "IsVariantFormOf", "10.1103/article", "10.18154/rwth-1"
         )
-        edges = _build_distinct_work_edges(
+        edges = _build_distinct_publication_edges(
             [source_record], {"10.1103/article": DoiPublication(4, "article")}
         )
         assert edges == []
@@ -142,7 +142,7 @@ class TestBuildDistinctWorkEdges:
         source_record = _source_record(
             "article", "IsVersionOf", "10.48550/arxiv.2", "10.18154/rwth-1"
         )
-        edges = _build_distinct_work_edges([source_record], {})
+        edges = _build_distinct_publication_edges([source_record], {})
         assert [(e.from_publication_id, e.relation_type, e.target_doi) for e in edges] == [
             (1, "is_related_to", "10.48550/arxiv.2")
         ]
@@ -151,7 +151,7 @@ class TestBuildDistinctWorkEdges:
         source_record = _source_record(
             "preprint", "IsVersionOf", "10.1007/article", "10.48550/arxiv.1"
         )
-        edges = _build_distinct_work_edges([source_record], {})
+        edges = _build_distinct_publication_edges([source_record], {})
         assert [(e.from_publication_id, e.relation_type, e.target_doi) for e in edges] == [
             (1, "is_preprint_of", "10.1007/article")
         ]
@@ -160,7 +160,7 @@ class TestBuildDistinctWorkEdges:
         source_record = _source_record(
             "dataset", "IsVersionOf", "10.5281/zenodo.1", "10.5281/zenodo.10"
         )
-        assert _build_distinct_work_edges([source_record], {}) == []
+        assert _build_distinct_publication_edges([source_record], {}) == []
 
 
 class TestBuildTitleMatchEdges:

@@ -3,12 +3,14 @@
 La fixture `auth_client` forge son jeton sans passer par `/api/auth/login`. Seuls ces tests exercent le parcours complet : connexion, cookie, écriture autorisée, déconnexion.
 """
 
+import time
+
 import bcrypt
 import pytest
 from pydantic import SecretStr
 
 from infrastructure.settings import settings
-from interfaces.api.session import SESSION_MAX_AGE, issue_token
+from interfaces.api.session import SESSION_MAX_AGE, SESSION_RENEW_AFTER, issue_token, read_session
 from tests.integration.helpers.db import owner_pool
 
 
@@ -165,6 +167,47 @@ class TestUtilisateurs:
         )
         assert r.status_code == 401
         assert "session" not in r.cookies
+
+
+def _token_issued_ago(seconds: int) -> str:
+    """Renvoie un jeton de l'admin émis il y a `seconds` secondes."""
+    from interfaces.api import session as session_module
+
+    payload = (
+        f"{settings.admin_user}{session_module._PAYLOAD_SEPARATOR}{int(time.time()) - seconds}"
+    )
+    return f"{payload}.{session_module._sign(payload)}"
+
+
+class TestRenouvellement:
+    """Une requête d'API d'une session active renouvelle le cookie : la session expire après `SESSION_MAX_AGE` d'inactivité."""
+
+    def test_une_requete_renouvelle_un_jeton_ancien(self, client):
+        client.cookies.set("session", _token_issued_ago(SESSION_RENEW_AFTER + 60))
+        try:
+            r = client.get("/api/auth/check")
+        finally:
+            client.cookies.clear()
+        assert r.json()["authenticated"] is True
+        renewed = r.cookies.get("session")
+        assert renewed is not None
+        assert read_session(renewed) == settings.admin_user
+        assert f"max-age={SESSION_MAX_AGE}" in r.headers["set-cookie"].lower()
+
+    def test_un_jeton_recent_reste_en_place(self, auth_client):
+        r = auth_client.get("/api/auth/check")
+        assert "set-cookie" not in r.headers
+
+    def test_la_deconnexion_retire_le_cookie_sans_le_renouveler(self, client):
+        client.cookies.set("session", _token_issued_ago(SESSION_RENEW_AFTER + 60))
+        try:
+            r = client.post("/api/auth/logout")
+        finally:
+            client.cookies.clear()
+        assert r.headers.get_list("set-cookie") == [
+            c for c in r.headers.get_list("set-cookie") if "max-age=0" in c.lower()
+        ]
+        assert len(r.headers.get_list("set-cookie")) == 1
 
 
 class TestLogout:

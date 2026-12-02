@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 from functools import partial
 from itertools import pairwise
 
-from pipeline.graph import Phase, Step, Task, leaves
+from pipeline.graph import Phase, Step, Task, leaves, qualified_task_name
 from pipeline.runtime.access_source import access_source
 from pipeline.runtime.context import PhaseContext
 from pipeline.runtime.observability.log_format import (
@@ -190,19 +190,20 @@ def _maintain(task: Task, ctx: PhaseContext) -> list[str]:
 
 
 def _execute(task: Task, ctx: PhaseContext) -> PhaseMetrics:
-    """Exécute la tâche et range sa durée dans `duration_s`."""
-    t0 = time.perf_counter()
-    if task.network is None:
-        metrics = task.run(ctx)
-    else:
-        metrics = access_source(
-            task.network,
-            partial(task.run, ctx),
-            logger=ctx.logger,
-            credentials_missing=ctx.credentials_missing,
-            request_budget=ctx.request_budget,
-            threshold=task.threshold,
-        )
+    """Exécute la tâche sous son verrou (`PhaseContext.hold_task`) et range sa durée dans `duration_s`."""
+    with ctx.hold_task(qualified_task_name(ctx.phase, task.name)):
+        t0 = time.perf_counter()
+        if task.network is None:
+            metrics = task.run(ctx)
+        else:
+            metrics = access_source(
+                task.network,
+                partial(task.run, ctx),
+                logger=ctx.logger,
+                credentials_missing=ctx.credentials_missing,
+                request_budget=ctx.request_budget,
+                threshold=task.threshold,
+            )
     metrics.duration_s = round(time.perf_counter() - t0, 1)
     return metrics
 

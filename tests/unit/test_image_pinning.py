@@ -6,7 +6,9 @@ Chaque répertoire contenant une description de construction figure dans la conf
 
 Toutes les déclarations de version de langage du dépôt s'accordent : les descriptions de construction, lues par l'intégration continue, et `.nvmrc`, qui fixe le Node du poste de développement. La version de uv suit la même règle.
 
-Les conteneurs de service des workflows et de l'intégration continue de GitLab reprennent les images des compositions, suivies par le robot. Le robot ignore `.gitlab-ci.yml` : aucune image de langage n'y figure.
+La version de trivy vient de l'image de `docker-compose.yml`, suivie par le robot : chaque étape `trivy-action` la reçoit de l'action `versions-des-images`.
+
+Les conteneurs de service des workflows et de l'intégration continue de GitLab reprennent les images des compositions, suivies par le robot. Le robot ignore `.gitlab-ci.yml` : aucune image de langage ni de trivy n'y figure.
 """
 
 import re
@@ -23,6 +25,8 @@ _GITLAB_MOTS_RESERVES = {"default", "include", "stages", "variables", "workflow"
 _COMPOSITIONS = sorted(PROJECT_ROOT.glob("docker-compose*.yml"))
 # Nom de l'image de base, et paramètre par lequel l'intégration continue installe l'outil.
 _LANGAGES = {"python": "python-version", "node": "node-version", "ghcr.io/astral-sh/uv": "version"}
+_TRIVY = "aquasec/trivy"
+_TRIVY_ACTION = "aquasecurity/trivy-action@"
 _EXPRESSION = re.compile(r"^\$\{\{.*\}\}$")
 _NVMRC = PROJECT_ROOT / "interfaces" / "frontend" / ".nvmrc"
 _FROM = re.compile(r"^FROM\s+(\S+)", re.M)
@@ -150,7 +154,34 @@ def test_l_integration_ne_redeclare_aucune_version():
     assert not litterales, (
         f"Versions de langage écrites en clair dans les workflows : {litterales}. Une valeur recopiée "
         "se désaccorde en silence de l'image qu'elle est censée refléter. Les installer depuis "
-        "`./.github/actions/versions-de-langage`, qui les lit dans la description de construction."
+        "`./.github/actions/versions-des-images`, qui les lit dans la description de construction."
+    )
+
+
+def _etapes_trivy() -> list[tuple[str, dict]]:
+    """Renvoie les étapes `trivy-action` des workflows, avec le nom du workflow."""
+    return [
+        (workflow.name, step)
+        for workflow in _WORKFLOWS
+        for job in yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"].values()
+        for step in job.get("steps", [])
+        if str(step.get("uses", "")).startswith(_TRIVY_ACTION)
+    ]
+
+
+def test_trivy_action_recoit_la_version_de_la_composition():
+    """Sans `version`, `trivy-action` installe sa version par défaut, hors du suivi du robot."""
+    etapes = _etapes_trivy()
+    assert etapes, "aucune étape `trivy-action` repérée"
+    sans_version = [
+        (workflow, step.get("name", step["uses"]))
+        for workflow, step in etapes
+        if not _EXPRESSION.match(str((step.get("with") or {}).get("version", "")))
+    ]
+    assert not sans_version, (
+        f"Étapes `trivy-action` sans version lue dans `docker-compose.yml` : {sans_version}. "
+        "Passer `version: ${{ steps.versions.outputs.trivy }}`, sortie de "
+        "`./.github/actions/versions-des-images`."
     )
 
 
@@ -192,15 +223,15 @@ def test_les_workflows_declarent_des_services():
     assert fichiers - {_GITLAB_CI.name}
 
 
-def test_l_integration_gitlab_ne_declare_aucune_image_de_langage():
-    """Les jobs de GitLab installent uv, Python et Node aux versions du Dockerfile."""
+def test_l_integration_gitlab_installe_ses_outils():
+    """Les jobs de GitLab installent uv, Python, Node et trivy aux versions des images."""
     images = [_nom_d_image(job["image"]) for job in _jobs_gitlab().values() if "image" in job]
     assert images, "aucune image repérée dans `.gitlab-ci.yml`"
-    images_de_langage = [
-        image for image in images if image.split("@", 1)[0].split(":", 1)[0] in _LANGAGES
+    images_d_outil = [
+        image for image in images if image.split("@", 1)[0].split(":", 1)[0] in {*_LANGAGES, _TRIVY}
     ]
-    assert not images_de_langage, (
-        f"Images de langage dans `.gitlab-ci.yml` : {images_de_langage}. Le robot de mise à jour "
+    assert not images_d_outil, (
+        f"Images d'outil dans `.gitlab-ci.yml` : {images_d_outil}. Le robot de mise à jour "
         "ne lit pas ce fichier : la version recopiée vieillirait sans alerte. Partir d'une image "
         "neutre et installer l'outil par `scripts/ci/installer-les-outils.sh`."
     )

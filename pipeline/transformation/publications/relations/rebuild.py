@@ -2,7 +2,7 @@
 
 La phase suit `publications` : les enregistrements sources sont rattachés à leur publication, et un DOI cible se résout en publication quand elle est en base. Les relations viennent de trois signaux :
 
-- **Signal #1, relations déclarées** par DataCite (`related_identifiers`) et Crossref (`relation`), traduites par `domain.publications.relations`. Une relation de même œuvre (`IsVersionOf`, `IsVariantFormOf`) entre deux œuvres distinctes selon `declares_same_work` reçoit son type d'après les types de document des deux publications. Exemple : un preprint arXiv et l'article publié.
+- **Signal #1, relations déclarées** par DataCite (`related_identifiers`) et Crossref (`relation`), traduites par `domain.publications.relations`. Une relation de version ou de copie (`IsVersionOf`, `IsVariantFormOf`) entre deux publications distinctes selon `declares_same_publication` reçoit son type d'après les types de document des deux publications. Exemple : un preprint arXiv et l'article publié.
 - **Signal #2, clés de confirmation partagées** (hal_id, PMID, NNT, DOI arXiv) par deux publications distinctes : leurs types de document donnent la relation (`infer_shared_key_relation`).
 - **Signal #3, titre** : un preprint rejoint sa version publiée (même titre), à condition qu'un seul candidat ait ce titre.
 
@@ -24,7 +24,7 @@ from domain.publications.relations import (
     RELATION_PAIR_LABELS,
     RelationType,
     extract_crossref_relations,
-    extract_datacite_distinct_works,
+    extract_datacite_distinct_publications,
     extract_datacite_relations,
     infer_shared_key_relation,
 )
@@ -53,9 +53,9 @@ class DeclaredRelationSource(NamedTuple):
     source: str
     source_extras: dict[str, JsonValue]
     doi: str | None = None
-    """DOI `primary`. Avec `source_record_doc_type`, décide si une relation de même œuvre relie deux œuvres distinctes."""
+    """DOI `primary`. Avec `source_record_doc_type`, décide si une relation de version ou de copie relie deux publications distinctes."""
     doc_type: str | None = None
-    """Type de la publication, qui donne le type d'une relation entre deux œuvres distinctes."""
+    """Type de la publication, qui donne le type d'une relation entre deux publications distinctes."""
     source_record_doc_type: str | None = None
 
 
@@ -90,7 +90,7 @@ class SharedKeyPair(NamedTuple):
 
 
 class TitleMatch(NamedTuple):
-    """Œuvre dépendante reliée par titre à la publication dont elle dépend : un preprint à sa version publiée, un erratum à l'article corrigé."""
+    """Publication ou enregistrement source dépendant, relié par titre à la publication dont il dépend : un preprint à sa version publiée, un erratum à l'article corrigé."""
 
     child_id: int
     """Publication du preprint, enregistrement source de l'erratum."""
@@ -110,7 +110,7 @@ class RelationsRebuild(NamedTuple):
 
 
 TITLE_MATCH_YEAR_WINDOW = 2
-"""Écart d'années toléré entre une œuvre dépendante et son parent, dans les deux sens : un erratum suit son article (parent dans `[année − N … année]`), une version publiée suit son preprint (parent dans `[année … année + N]`)."""
+"""Écart d'années toléré entre un document dépendant et son parent, dans les deux sens : un erratum suit son article (parent dans `[année − N … année]`), une version publiée suit son preprint (parent dans `[année … année + N]`)."""
 
 _SINGLE_KEY_TYPES = tuple(
     str(t) for t in CONFIRMATION_ID_TYPES if t is not SourceIdentifierType.HAL_ID
@@ -177,7 +177,7 @@ _PREPRINT_TITLE_MATCHES_SQL = text(f"""
 
 def fetch_declared_relation_sources(conn: Connection) -> list[DeclaredRelationSource]:
     """Renvoie les enregistrements sources rattachés à `source_extras` déclarant des relations."""
-    # Le DOI `primary`, quel que soit son statut, est celui de l'enregistrement source déclarant : son préfixe dit si une relation de même œuvre franchit un registrant.
+    # Le DOI `primary`, quel que soit son statut, est celui de l'enregistrement source déclarant : son préfixe dit si une relation de version ou de copie franchit un registrant.
     rows = conn.execute(
         text(f"""
             SELECT sr.publication_id, sr.source::text AS source, sr.source_extras,
@@ -206,7 +206,7 @@ def fetch_declared_relation_sources(conn: Connection) -> list[DeclaredRelationSo
 
 
 def fetch_publications_by_doi(conn: Connection, dois: list[str]) -> dict[str, DoiPublication]:
-    """Renvoie les publications du corpus désignées par ces DOI, indexées par DOI en minuscules. Le DOI d'une forme secondaire désigne la publication de sa cible (`doi_targets`)."""
+    """Renvoie les publications du corpus désignées par ces DOI, indexées par DOI en minuscules. Un DOI à cible désigne la publication de sa cible (`doi_targets`)."""
     if not dois:
         return {}
     rows = conn.execute(
@@ -348,10 +348,10 @@ def _declared_relations(source_record: DeclaredRelationSource) -> list[tuple[Rel
 
 
 def _declared_targets(sources: list[DeclaredRelationSource]) -> list[str]:
-    """Renvoie les DOI cibles des relations déclarées, et les DOI déclarés comme autre forme de l'œuvre."""
+    """Renvoie les DOI cibles des relations déclarées, et les DOI déclarés comme version ou copie d'une autre publication."""
     return sorted(
         {
-            *_distinct_work_targets(sources),
+            *_distinct_publication_targets(sources),
             *(doi for source_record in sources for _, doi in _declared_relations(source_record)),
         }
     )
@@ -366,24 +366,24 @@ def _build_declared_edges(sources: list[DeclaredRelationSource]) -> list[Relatio
     ]
 
 
-def _distinct_work_targets(sources: list[DeclaredRelationSource]) -> list[str]:
-    """Renvoie les DOI déclarés par les enregistrements sources DataCite comme autre forme de leur œuvre, chez un autre registrant."""
+def _distinct_publication_targets(sources: list[DeclaredRelationSource]) -> list[str]:
+    """Renvoie les DOI déclarés par les enregistrements sources DataCite comme version ou copie du leur, chez un autre registrant."""
     return sorted(
         {
             doi
             for source_record in sources
             if source_record.source == Source.DATACITE
-            for doi in extract_datacite_distinct_works(
+            for doi in extract_datacite_distinct_publications(
                 source_record.source_extras, source_record.doi, source_record.source_record_doc_type
             )
         }
     )
 
 
-def _build_distinct_work_edges(
+def _build_distinct_publication_edges(
     sources: list[DeclaredRelationSource], publications_by_doi: dict[str, DoiPublication]
 ) -> list[RelationEdge]:
-    """Relie un enregistrement source DataCite à la forme d'un autre registrant déclarée de la même œuvre.
+    """Relie un enregistrement source DataCite à la version ou à la copie déclarée chez un autre registrant.
 
     Le type se déduit du couple de `doc_type`, comme pour une clé partagée : un preprint face à l'article publié donne `is_preprint_of`. Une cible absente du corpus a un type inconnu : face à elle, un preprint donne `is_preprint_of`, les autres enregistrements sources `is_related_to`.
     """
@@ -391,7 +391,7 @@ def _build_distinct_work_edges(
     for source_record in sources:
         if source_record.source != Source.DATACITE:
             continue
-        for target_doi in extract_datacite_distinct_works(
+        for target_doi in extract_datacite_distinct_publications(
             source_record.source_extras, source_record.doi, source_record.source_record_doc_type
         ):
             target = publications_by_doi.get(target_doi)
@@ -499,7 +499,7 @@ def rebuild(conn: Connection, logger: logging.Logger) -> PhaseMetrics:
     sources = fetch_declared_relation_sources(conn)
     publications_by_doi = fetch_publications_by_doi(conn, _declared_targets(sources))
     declared_edges = _build_declared_edges(sources)
-    declared_edges += _build_distinct_work_edges(sources, publications_by_doi)
+    declared_edges += _build_distinct_publication_edges(sources, publications_by_doi)
 
     pairs = fetch_shared_key_pairs(conn)
     shared_edges = _build_shared_key_edges(
@@ -583,7 +583,7 @@ TASKS = (
                 )
             ),
             "source_record_identifiers",
-            # Cible d'un DOI de forme secondaire, qui désigne la publication de la cible.
+            # Cible d'un DOI, qui désigne la publication de la cible.
             "doi_targets",
             "publications.id",
             "publications.doc_type",

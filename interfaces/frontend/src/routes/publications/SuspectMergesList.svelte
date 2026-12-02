@@ -40,7 +40,7 @@
 
 <p class="triage-intro">
   Publications dont <strong>moins de la moitié des auteurs</strong> se retrouvent d'un enregistrement source à
-  l'autre&nbsp;: leurs listes d'auteurs ne se recouvrent pas, signe probable de deux œuvres réunies à
+  l'autre&nbsp;: leurs listes d'auteurs ne se recouvrent pas, signe probable de deux publications réunies à
   tort. Pour chaque enregistrement source, le nombre de ses auteurs retrouvés dans un autre enregistrement source.
 </p>
 

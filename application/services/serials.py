@@ -12,6 +12,9 @@ from application.services._merge import check_merge_pair
 from domain.errors import NotFoundError, ValidationError
 from domain.serials.serial import ManualField, SerialEdit, SerialType
 
+_REQUALIFYING_FIELDS = frozenset({ManualField.SERIAL_TYPE, ManualField.OA_MODEL})
+"""Champs dont le changement requalifie les publications de la revue."""
+
 
 def _serial_edit(update: SerialUpdate) -> SerialEdit:
     """Renvoie les champs fournis de `update`, sous la forme reçue par l'entité."""
@@ -67,9 +70,16 @@ class SerialService:
             serial_id,
             update.model_dump(exclude_unset=True, mode="json"),
         )
-        if not changed & {ManualField.SERIAL_TYPE, ManualField.OA_MODEL}:
+        if not changed & _REQUALIFYING_FIELDS:
             return 0
         return self.requalify_publications_for_serial(serial_id)
+
+    def requalifies(self, serial_id: int, update: SerialUpdate) -> bool:
+        """Indique si l'édition `update` change le type ou le modèle open access de la revue, et requalifie donc ses publications. N'enregistre rien. Faux sur une revue introuvable."""
+        serial = self._serials.find_by_id(serial_id)
+        return serial is not None and bool(
+            serial.edit(**_serial_edit(update)) & _REQUALIFYING_FIELDS
+        )
 
     def preview_type_change_impact(self, serial_id: int, serial_type: SerialType) -> int:
         """Compte les publications de la revue dont le type changerait avec le type de revue donné.

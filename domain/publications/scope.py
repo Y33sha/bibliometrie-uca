@@ -27,7 +27,7 @@ OUT_OF_SCOPE_DOC_TYPES = frozenset(
         DocType.RETRACTION,
     }
 )
-"""Types de document exclus des publications. Une œuvre de l'un de ces types reste sans publication. Ses enregistrements sources et ses contributions sources restent en base, sans contribution ni personne.
+"""Types de document exclus des publications. Un document de l'un de ces types reste sans publication. Ses enregistrements sources et ses contributions sources restent en base, sans contribution ni personne.
 
 - `peer_review` : rapport d'évaluation d'un article.
 - `practice_thesis`, `memoir` : thèse d'exercice et mémoire d'étudiant, surtout de DUMAS ; leurs auteurs sont de passage.
@@ -100,8 +100,8 @@ def is_matchable(facts: MatchabilityFacts) -> bool:
     """Vrai si l'enregistrement source entre dans la réconciliation. Il en est écarté si :
 
     - tous ses DOI propres (`own_dois`), quel que soit leur statut, ont un préfixe de `_EXCLUDED_DOI_PREFIXES` ;
-    - il vient de DataCite et la cible de son DOI `primary` est le DOI `primary` d'un autre enregistrement source : il est une forme secondaire d'une œuvre représentée par cet enregistrement source ;
-    - l'un de ses DOI actifs de rôle autre que `related` est celui d'un doublon retiré par l'éditeur, dont l'original est en base (`withdrawn_duplicate_dois`) : l'original représente l'œuvre ;
+    - il vient de DataCite et la cible de son DOI `primary` est le DOI `primary` d'un autre enregistrement source : il est une version, une copie ou une pièce de la publication représentée par cet enregistrement source ;
+    - l'un de ses DOI actifs de rôle autre que `related` est celui d'un doublon retiré par l'éditeur, dont l'original est en base (`withdrawn_duplicate_dois`) : l'original représente la publication ;
     - son titre normalisé est dans `_PARATEXT_TITLES` ;
     - il vient d'une source de `AGGREGATOR_SOURCES` et il n'a aucun DOI actif de rôle autre que `related`, aucune URL de copie et aucune clé de confirmation active.
 

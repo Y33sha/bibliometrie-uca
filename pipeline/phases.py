@@ -5,7 +5,7 @@ Chaque phase appartient à un bloc (`Block`). L'ordre suit les dépendances entr
 
 from dataclasses import replace
 
-from pipeline.graph import Phase, Task
+from pipeline.graph import Phase, Task, qualified_task_name
 from pipeline.ingestion.common import (
     fetch_missing,
     fetch_stale,
@@ -74,7 +74,7 @@ def _qualified(phase: str, task: Task) -> Task:
     group = task.parallel_group
     return replace(
         task,
-        name=f"{phase}.{task.name}",
+        name=qualified_task_name(phase, task.name),
         parallel_group=f"{phase}.{group}" if group is not None else None,
     )
 
