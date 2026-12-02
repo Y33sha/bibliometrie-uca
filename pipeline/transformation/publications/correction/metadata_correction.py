@@ -5,6 +5,7 @@ Tâches (`pipeline.graph`), dans l'ordre du graphe :
 - **correct_source_records** applique à chaque enregistrement source les règles de correction (`correct_source_record`), et retire les identifiants et les liens des dépôts HAL introuvables.
 - **doi_targets** donne une cible au DOI des formes secondaires DataCite d'une œuvre présente en base.
 - **remove_identifiers** retire le DOI partagé par des œuvres distinctes (ouvrage et chapitre, volume d'actes et communication, enregistrement source d'une autre œuvre), et le DOI inconnu de doi.org.
+- **remove_misplaced_identifiers** retire l'identifiant HAL, le DOI ou le NNT cité par un enregistrement source quand son émetteur décrit une autre œuvre.
 - **decide_matchability** écarte de la réconciliation des enregistrements sources (`is_matchable`), d'après les valeurs corrigées.
 
 Chaque tâche renvoie ses éléments examinés (`total`), mis à jour (`updated`), et son décompte par règle (`extras`).
@@ -20,6 +21,7 @@ from pipeline.transformation.publications.correction import (
     correct_unary,
     doi_targets,
     matchable,
+    misplaced_identifiers,
     remove_identifiers,
 )
 
@@ -132,6 +134,39 @@ _CHILDREN = (
         previous_runs=("source_records", "source_record_identifiers.removed_by"),
         section="Retraits de DOI par confrontation de documents",
         run=in_transaction(remove_identifiers.run),
+    ),
+    Task(
+        "remove_misplaced_identifiers",
+        summary="Retire les identifiants cités qui désignent une autre œuvre que leur enregistrement source.",
+        reads=(
+            *(
+                f"source_records.{column}"
+                for column in (
+                    "id",
+                    "source",
+                    "source_id",
+                    "doc_type",
+                    "raw_doc_type",
+                    "title_normalized",
+                    "source_extras",
+                    "biblio",
+                )
+            ),
+            "source_record_identifiers",
+            "doi_targets",
+            # Noms des auteurs des deux émetteurs d'une paire candidate.
+            "source_contributions.source_record_id",
+            "source_contributions.contributor_information_id",
+            "source_contributions.collective",
+            "contributor_information",
+        ),
+        writes=(
+            "source_record_identifiers.removed_by",
+            "source_record_keys_queue",
+        ),
+        previous_runs=("source_records", "source_record_identifiers.removed_by"),
+        section="Retraits d'identifiants cités d'une autre œuvre",
+        run=in_transaction(misplaced_identifiers.run),
     ),
     Task(
         "decide_matchability",

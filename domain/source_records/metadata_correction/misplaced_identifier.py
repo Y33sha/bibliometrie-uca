@@ -10,11 +10,22 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from domain.documents.doc_types import DocType
+from domain.source_records.identifiers import SourceIdentifierType
 from domain.source_records.metadata_correction.shared_doi import distant_titles
 from domain.sources.registry import Source
 
 IDENTIFIER_OF_ANOTHER_WORK = "IDENTIFIANT_D_UNE_AUTRE_OEUVRE"
 """Motif du retrait d'un identifiant cité qui désigne une autre œuvre. Inscrit dans `source_record_identifiers.removed_by`."""
+
+ISSUER_SOURCES: dict[SourceIdentifierType, tuple[Source, ...]] = {
+    SourceIdentifierType.HAL_ID: (Source.HAL,),
+    SourceIdentifierType.NNT: (Source.THESES,),
+    SourceIdentifierType.DOI: (Source.CROSSREF, Source.DATACITE),
+}
+"""Sources émettrices de chaque type d'identifiant jugé. Pour un DOI, Crossref prime sur DataCite."""
+
+EXCLUDED_HOLDER_SOURCES = frozenset({Source.WOS})
+"""Sources dont les identifiants cités restent hors de la règle."""
 
 
 class DistinctWorkSignal(StrEnum):

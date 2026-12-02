@@ -11,8 +11,10 @@ from typing import NamedTuple, cast
 from sqlalchemy import Connection, Row, bindparam, func, text
 
 from domain.documents.doc_types import DocType
+from domain.publications.metadata import normalized_title
 from domain.publications.scope import MatchabilityFacts
 from domain.serials.doi_namespaces import DoiNamespace
+from domain.source_records.biblio import BiblioKey
 from domain.source_records.corrections import CORRECTED_BY, RAW, CorrectionKey
 from domain.source_records.identifiers import (
     STRONG_ROLES,
@@ -21,6 +23,13 @@ from domain.source_records.identifiers import (
     SourceIdentifierType,
     active,
     own_dois,
+)
+from domain.source_records.metadata_correction.misplaced_identifier import (
+    EXCLUDED_HOLDER_SOURCES,
+    IDENTIFIER_OF_ANOTHER_WORK,
+    ISSUER_SOURCES,
+    IssuerRecord,
+    page_span,
 )
 from domain.source_records.metadata_correction.rules import (
     MetadataCorrectionRule,
@@ -44,8 +53,8 @@ from domain.source_records.metadata_correction.shared_doi import (
 )
 from domain.source_records.metadata_correction.unary import UnaryCorrection
 from domain.source_records.notices import CROSSREF_WITHDRAWAL_UPDATE, withdrawn_original_doi
-from domain.source_records.source_extras import SourceExtra
-from domain.sources.registry import Source
+from domain.source_records.source_extras import SourceExtra, titles_by_language
+from domain.sources.registry import AGGREGATOR_SOURCES, Source
 from domain.types import JsonValue
 from infrastructure.db.doi_targets import unversioned_doi_sql
 from infrastructure.db.queues import Queue, enqueue, enqueue_ids
@@ -161,6 +170,26 @@ class CrossrefTitlePair(NamedTuple):
 
 class DoiCorrectionUpdate(NamedTuple):
     """Mise à jour du retrait de DOI par groupe : identifiants de l'enregistrement source aux statuts recalculés."""
+
+    id: int
+    identifiers: tuple[SourceIdentifier, ...]
+
+
+class CitedIdentifierPair(NamedTuple):
+    """Identifiant cité par un enregistrement source, avec les deux émetteurs à comparer (`misplaced_identifier`)."""
+
+    holder_id: int
+    """Enregistrement source qui cite l'identifiant."""
+    id_type: str
+    value: str
+    cited_issuer_id: int
+    """Émetteur de l'identifiant cité, ou de sa cible dans `doi_targets`."""
+    own_issuer_id: int
+    """Émetteur de l'identifiant propre : l'émetteur du DOI propre d'un agrégateur, à défaut l'enregistrement source qui cite."""
+
+
+class IdentifierStatusUpdate(NamedTuple):
+    """Identifiants d'un enregistrement source aux statuts recalculés."""
 
     id: int
     identifiers: tuple[SourceIdentifier, ...]
@@ -325,6 +354,61 @@ _RECORD_DOIS_SQL = f"""
     WHERE {non_related_doi_sql("source_record_identifiers")}
 """
 """DOI de rôle autre que `related` de chaque enregistrement source, quel que soit leur statut."""
+
+_DOI_ISSUERS_SQL = in_clause(ISSUER_SOURCES[SourceIdentifierType.DOI])
+_CITED_ISSUERS_SQL = "\n    UNION ALL\n".join(
+    f"""
+    SELECT c.holder_id, c.holder_source, c.id_type, c.id_value, n.id AS cited_issuer_id
+    FROM cited c
+    JOIN source_records n ON n.source IN {in_clause(sources)} AND n.source_id = c.issuer_key
+     AND n.source <> c.holder_source
+    WHERE c.id_type = '{id_type.value}'"""
+    for id_type, sources in ISSUER_SOURCES.items()
+)
+_CITED_IDENTIFIER_PAIRS = text(f"""
+    WITH cited AS (
+        SELECT i.source_record_id AS holder_id, h.source AS holder_source, i.id_type, i.id_value,
+               COALESCE(t.target_doi, i.id_value) AS issuer_key
+        FROM source_record_identifiers i
+        JOIN source_records h ON h.id = i.source_record_id
+        LEFT JOIN doi_targets t ON i.id_type = '{SourceIdentifierType.DOI.value}' AND t.doi = i.id_value
+        WHERE i.role = '{SourceIdentifierRole.SECONDARY.value}'
+          AND i.id_type IN {in_clause(ISSUER_SOURCES)}
+          AND (i.removed_by IS NULL OR i.removed_by = '{IDENTIFIER_OF_ANOTHER_WORK}')
+          AND h.source NOT IN {in_clause(EXCLUDED_HOLDER_SOURCES)}
+    ),
+    issued AS ({_CITED_ISSUERS_SQL}
+    )
+    SELECT s.holder_id, s.id_type::text AS id_type, s.id_value AS value, s.cited_issuer_id,
+           COALESCE(o.id, s.holder_id) AS own_issuer_id
+    FROM issued s
+    LEFT JOIN LATERAL (
+        SELECT d.id FROM source_record_identifiers oi
+        JOIN source_records d ON d.source IN {_DOI_ISSUERS_SQL} AND d.source_id = oi.id_value
+        WHERE oi.source_record_id = s.holder_id AND oi.id_type = '{SourceIdentifierType.DOI.value}'
+          AND oi.removed_by IS NULL AND oi.role IN {in_clause(STRONG_ROLES)}
+        ORDER BY d.source = '{Source.DATACITE.value}', d.source_id
+        LIMIT 1
+    ) o ON s.holder_source IN {in_clause(AGGREGATOR_SOURCES)}
+""")  # noqa: S608 — listes construites depuis les énumérations
+"""Identifiants cités jugés par `misplaced_identifier`, avec l'émetteur de chacun et l'émetteur de l'identifiant propre de l'enregistrement source qui cite. Un identifiant retiré par une autre règle reste hors de la sélection."""
+
+_ISSUER_RECORDS = text(f"""
+    SELECT sr.id, sr.source::text AS source, sr.source_id, sr.doc_type::text AS doc_type,
+           sr.raw_doc_type, sr.title_normalized, {source_extra_json(SourceExtra.TITLES)} AS titles,
+           sr.biblio ->> '{BiblioKey.FIRST_PAGE}' AS first_page,
+           sr.biblio ->> '{BiblioKey.LAST_PAGE}' AS last_page
+    FROM source_records sr
+    WHERE sr.id = ANY(:ids)
+""")  # noqa: S608 — clés construites depuis les énumérations
+
+_AUTHOR_NAMES = text("""
+    SELECT sc.source_record_id AS id, array_agg(DISTINCT ci.last_name_normalized) AS names
+    FROM source_contributions sc
+    JOIN contributor_information ci ON ci.id = sc.contributor_information_id
+    WHERE sc.source_record_id = ANY(:ids) AND NOT sc.collective AND ci.last_name_normalized <> ''
+    GROUP BY sc.source_record_id
+""")
 
 
 class SourceRecordCorrectionStore:
@@ -831,4 +915,56 @@ class SourceRecordCorrectionStore:
         )
         if added:
             self._conn.execute(_INSERT_ADDED, {"rows": json.dumps(added)})
+        return _persist_updates(self._conn, [{"id": u.id} for u in updates])
+
+    def fetch_cited_identifier_pairs(self) -> list[CitedIdentifierPair]:
+        """Renvoie les identifiants cités jugés par `misplaced_identifier`, avec leurs deux émetteurs."""
+        return rows_as(CitedIdentifierPair, self._conn.execute(_CITED_IDENTIFIER_PAIRS))
+
+    def fetch_issuer_records(self, ids: Collection[int]) -> dict[int, IssuerRecord]:
+        """Renvoie les émetteurs `ids`, sans les noms d'auteur. Les titres d'une thèse comprennent ses titres de chaque langue."""
+        records: dict[int, IssuerRecord] = {}
+        for row in self._conn.execute(_ISSUER_RECORDS, {"ids": sorted(ids)}):
+            others = [
+                normalized_title(t) for t in titles_by_language({SourceExtra.TITLES: row.titles})
+            ]
+            titles = tuple(dict.fromkeys(t for t in (row.title_normalized, *others) if t))
+            records[row.id] = IssuerRecord(
+                id=row.id,
+                source=row.source,
+                source_id=row.source_id,
+                titles=titles,
+                doc_type=row.doc_type,
+                raw_doc_type=row.raw_doc_type,
+                pages=page_span(row.first_page, row.last_page),
+            )
+        return records
+
+    def fetch_author_names(self, ids: Collection[int]) -> dict[int, frozenset[str]]:
+        """Renvoie les noms de famille normalisés des contributions sources individuelles des enregistrements sources `ids`."""
+        return {
+            row.id: frozenset(row.names)
+            for row in self._conn.execute(_AUTHOR_NAMES, {"ids": sorted(ids)})
+        }
+
+    def fetch_ids_with_removals(self, rule: str) -> set[int]:
+        """Renvoie les enregistrements sources dont un identifiant est retiré par la règle `rule`."""
+        return {
+            row.source_record_id
+            for row in self._conn.execute(
+                text(
+                    "SELECT DISTINCT source_record_id FROM source_record_identifiers"
+                    " WHERE removed_by = :rule"
+                ),
+                {"rule": rule},
+            )
+        }
+
+    def fetch_identifiers(self, ids: Collection[int]) -> dict[int, tuple[SourceIdentifier, ...]]:
+        """Renvoie les identifiants des enregistrements sources `ids`, avec leur statut."""
+        return fetch_identifiers(self._conn, sorted(ids))
+
+    def persist_identifier_statuses(self, updates: list[IdentifierStatusUpdate]) -> int:
+        """Écrit les statuts des identifiants, et marque les enregistrements sources pour la réconciliation : leurs identifiants sont des clés. Renvoie le nombre d'enregistrements sources."""
+        _persist_statuses(self._conn, {u.id: u.identifiers for u in updates})
         return _persist_updates(self._conn, [{"id": u.id} for u in updates])
