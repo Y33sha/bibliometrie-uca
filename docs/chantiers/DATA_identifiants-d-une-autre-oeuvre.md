@@ -72,7 +72,12 @@ Paires d'une même publication avec un dépôt HAL, aux titres éloignés de tou
   - L'enregistrement Crossref d'une thèse theses.fr (10.70675) donne le titre dans l'autre langue en tête du résumé (`<jats:title>`).
   - 6 œuvres distinctes : 2 DOI d'infrastructure INRAE (type DataCite `Service`), 4 preprints dont 2 probables.
 - [ ] Rubriques Cairn de comptes rendus de même première page que leur premier compte rendu.
-- [ ] DOI DataCite cités par HAL : 67 paires d'une même publication, sans pagination DataCite. DOI d'infrastructures INRAE (10.15454), de numéros de revue (10.18145), de rubriques de comptes rendus des Classiques Garnier (10.15122, 10.48611), preprints arXiv (10.48550). Signal à mesurer : type de ressource DataCite.
+- [x] DOI DataCite cités par HAL : 68 paires d'une même publication, revues dans `revue_datacite_hal.csv`. 56 œuvres distinctes, 10 mêmes œuvres, 2 indéterminées.
+  - Types de ressource DataCite autres que `Text`, `Preprint`, `Report` et `ConferencePaper` : 15 œuvres distinctes sur 15. Infrastructures (`Service`), événement, logiciel, vidéo, jeu de données, recueil de résumés.
+  - Classiques Garnier (10.15122, 10.48611) : le suffixe du DOI donne la première page (`.p.0341`). Autre première page que le dépôt HAL : 16 œuvres distinctes sur 16. Même première page : 3 mêmes œuvres, et une rubrique « Comptes rendus ».
+  - Classiques Garnier : un numéro de revue a le type `Book`. Face à un article, 5 œuvres distinctes sur 5.
+  - arXiv : 5 mêmes œuvres, preprints au titre changé. 7 œuvres distinctes, dont 5 sans auteur commun : preprints cités en référence.
+  - 17 des 56 paires d'œuvres distinctes sont sans auteur commun.
 
 ### Phase 2 — Titres secondaires
 
