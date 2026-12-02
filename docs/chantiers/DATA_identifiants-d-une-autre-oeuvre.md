@@ -64,17 +64,20 @@ Paires d'une même publication aux titres éloignés, revues en phase 1.
 | Paginations disjointes | Œuvres distinctes | 15 sur 18 ; traduction imprimée ailleurs dans le même numéro |
 | Même première page | Même œuvre | 27 sur 28 ; recueil de résumés chez OpenAlex, avec les pages d'une communication |
 | Titre de rubrique (« comptes rendus », « recensions ») | Œuvres distinctes | 40 sur 40, parmi 57 paires |
-| Type de ressource DataCite autre que `Text`, `Preprint`, `Report`, `ConferencePaper` | Œuvres distinctes | 15 sur 15 |
-| Première page du suffixe d'un DOI des Classiques Garnier, autre que celle du dépôt HAL | Œuvres distinctes | 16 sur 16 |
+| Type de ressource DataCite non textuel (`Service`, `Dataset`, `Software`, `Event`, `Audiovisual`…) face à un enregistrement source textuel | Œuvres distinctes | 14 sur 14 |
+| Première page lue dans le suffixe d'un DOI des Classiques Garnier (`.p.0171`), autre que celle du dépôt HAL | Œuvres distinctes | 16 sur 16 |
 | Numéro de revue des Classiques Garnier (type DataCite `Book`) face à un article | Œuvres distinctes | 5 sur 5 |
 | Aucun auteur commun | Œuvres distinctes | 23 sur 24 ; 23 des 114 paires d'œuvres distinctes |
 | DOI de preprint | Même œuvre | 43 sur 54 ; titre changé, pagination absente |
 | Titre générique ou réduit au DOI (« OUP accepted manuscript ») | Même œuvre | 7 sur 7 |
 
+Les signaux réunis retirent 103 des 116 paires d'œuvres distinctes, et 4 des 140 paires de même œuvre : la traduction imprimée ailleurs dans le numéro (3 paires) et un volume d'œuvres complètes sans auteur commun. Ces paires ont servi à choisir les signaux.
+
 ## Décisions
 
 - WoS est hors du chantier : l'abonnement prend fin.
-- Les thèses ont une règle propre.
+- Les NNT passent par la règle commune. Un enregistrement theses.fr compte tous ses titres : son titre et ses titres de chaque langue (`source_extras.titles`).
+- Un seul cas de retrait : `IDENTIFIANT_D_UNE_AUTRE_OEUVRE`, quel que soit le type de l'identifiant.
 - La règle compare l'émetteur de l'identifiant cité à l'émetteur de l'identifiant propre de l'enregistrement source : le dépôt HAL pour HAL, l'émetteur du DOI propre (Crossref ou DataCite) pour OpenAlex et ScanR. Œuvres distinctes : l'enregistrement source perd l'identifiant cité.
 - L'émetteur fait foi sur les métadonnées de son identifiant. Un agrégateur au titre éloigné de celui de l'émetteur de son DOI propre garde ce DOI.
 - Les titres secondaires HAL (`title_s`) restent hors du stockage. Ils changent la décision d'une seule situation : une traduction imprimée à d'autres pages.
@@ -110,9 +113,10 @@ Paires d'une même publication aux titres éloignés, revues en phase 1.
 
 ### Phase 3 — Règles
 
-- [ ] Identifiant d'une autre œuvre : identifiant HAL, DOI Crossref ou DataCite, face à l'émetteur. Candidats : titres éloignés de tous les titres de l'émetteur. Décision : signaux mesurés.
+- [ ] Banc sur un échantillon neuf de paires, avant intégration.
+- [ ] Règle `IDENTIFIANT_D_UNE_AUTRE_OEUVRE`, à la place de `DOI_D_UNE_AUTRE_OEUVRE`. Identifiants HAL, DOI et NNT de rôle `secondary`. Candidats : titres éloignés de tous les titres des deux émetteurs. Décision : signaux mesurés.
+- [ ] Migration des retraits `DOI_D_UNE_AUTRE_OEUVRE` en base.
 - [ ] DOI à cible : comparaison à l'émetteur de la cible.
-- [ ] Thèses.
 - [ ] Titre réduit au DOI ou générique, hors comparaison.
 - [ ] Forme secondaire DataCite : vérification ouvrage/chapitre (116411).
 - [ ] Effet sur le stock : publications scindées, revue d'un échantillon.
@@ -125,4 +129,3 @@ Paires d'une même publication aux titres éloignés, revues en phase 1.
 
 - Mesure de la distance des titres : part de mots communs (`distant_titles`) ou distance de Jaro-Winkler.
 - Contenu d'une rubrique ou d'une session : son seul DOI est celui du conteneur.
-- DOI de preprint hors comparaison : 11 œuvres distinctes sur 54 paires revues, dont 5 preprints arXiv sans auteur commun.
