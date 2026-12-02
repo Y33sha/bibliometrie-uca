@@ -51,7 +51,11 @@ from domain.source_records.metadata_correction.shared_doi import (
     DoiTargetRule,
     SecondaryFormDeclaration,
 )
-from domain.source_records.metadata_correction.unary import UnaryCorrection, UnknownIdentifiers
+from domain.source_records.metadata_correction.unary import (
+    UNARY_IDENTIFIER_RULES,
+    UnaryCorrection,
+    UnknownIdentifiers,
+)
 from domain.source_records.notices import (
     CROSSREF_WITHDRAWAL_UPDATE,
     corrected_work_doi,
@@ -643,11 +647,11 @@ class SourceRecordCorrectionStore:
                 figshare_items AS MATERIALIZED (
                     SELECT id, doi FROM record_dois WHERE doi ~ '{FIGSHARE_ITEM_DOI_PATTERN}'
                 ),
-                -- DOI présents en base : DOI de rôle autre que `related` des enregistrements sources, hors retraits de la correction unaire.
+                -- DOI présents en base : DOI de rôle autre que `related` des enregistrements sources, hors retraits de la correction unaire. Les retraits des tâches suivantes dépendent des cibles : le DOI compte comme présent.
                 present_dois AS (
                     SELECT DISTINCT id_value AS d FROM source_record_identifiers
                     WHERE {non_related_doi_sql("source_record_identifiers")}
-                      AND (removed_by IS NULL OR removed_by = '{IDENTIFIER_OF_ANOTHER_DOCUMENT}')
+                      AND (removed_by IS NULL OR removed_by NOT IN {in_clause(UNARY_IDENTIFIER_RULES)})
                 ),
                 -- DOI `primary` de chaque enregistrement source DataCite, son DOI propre.
                 datacite_dois AS (

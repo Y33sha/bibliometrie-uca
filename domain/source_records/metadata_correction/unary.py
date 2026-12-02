@@ -56,7 +56,7 @@ class UnknownIdentifiers(NamedTuple):
     """DOI inconnus de doi.org."""
 
 
-_UNARY_IDENTIFIER_RULES = frozenset(
+UNARY_IDENTIFIER_RULES = frozenset(
     {
         MetadataCorrectionRule.THESIS_WITH_SERIAL_TO_ARTICLE.value,
         MetadataCorrectionRule.HAL_DEPOSIT_MISSING_TO_REMOVED.value,
@@ -139,7 +139,7 @@ def correct_source_record(
         ):
             removals.setdefault(identifier.key, MetadataCorrectionRule.UNRESOLVED_DOI_TO_NULL.value)
 
-    new_identifiers = with_removals(identifiers, _UNARY_IDENTIFIER_RULES, removals)
+    new_identifiers = with_removals(identifiers, UNARY_IDENTIFIER_RULES, removals)
     columns = CorrectedSourceRecord(doc_type, urls, new_corrections)
     if columns == (
         facts.doc_type,
@@ -147,5 +147,5 @@ def correct_source_record(
         dict(corrections),
     ) and new_identifiers == tuple(identifiers):
         return None
-    rules |= {i.removed_by for i in new_identifiers if i.removed_by in _UNARY_IDENTIFIER_RULES}
+    rules |= {i.removed_by for i in new_identifiers if i.removed_by in UNARY_IDENTIFIER_RULES}
     return UnaryCorrection(columns, new_identifiers, frozenset(rules))

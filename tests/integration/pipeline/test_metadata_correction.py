@@ -6,6 +6,7 @@ from functools import partial
 from sqlalchemy import text
 
 from domain.source_records.identifiers import (
+    DOI_OF_ANOTHER_PUBLICATION,
     SourceIdentifier,
     SourceIdentifierRole,
     SourceIdentifierType,
@@ -668,6 +669,33 @@ def test_le_concept_present_comme_doi_lie_ne_compte_pas(sa_sync_conn):
     )
     _apply_identifier_tasks(conn)
     assert _targets(conn) == {}
+
+
+def test_le_concept_retire_par_la_reconciliation_compte_comme_present(sa_sync_conn):
+    """Cas réel (10.5281/zenodo.3599633) : le concept est présent seulement sur un enregistrement OpenAlex, retiré par la réconciliation. Ce retrait dépend de la cible : la cible de la version reste d'un run à l'autre."""
+    conn = sa_sync_conn
+    _seed_datacite(
+        conn,
+        source_id="v",
+        doi="10.5281/zenodo.20",
+        doc_type="software",
+        relations=[("IsVersionOf", "10.5281/zenodo.9")],
+    )
+    _typed_source_record(
+        conn,
+        source_id="W1",
+        doc_type="software",
+        identifiers=[
+            SourceIdentifier(
+                SourceIdentifierType.DOI,
+                "10.5281/zenodo.9",
+                SourceIdentifierRole.SECONDARY,
+                DOI_OF_ANOTHER_PUBLICATION,
+            )
+        ],
+    )
+    _apply_identifier_tasks(conn)
+    assert _targets(conn) == {"10.5281/zenodo.20": "10.5281/zenodo.9"}
 
 
 # ── Tâches `doi_targets` et `remove_misplaced_identifiers` : pièce d'un dataset → dataset parent (IsPartOf) ──
