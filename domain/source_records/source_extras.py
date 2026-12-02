@@ -77,3 +77,11 @@ CROSSREF_PREPRINT_OF = "is-preprint-of"
 def declares_conference(source_extras: Mapping[str, JsonValue] | None) -> bool:
     """Vrai si l'enregistrement source nomme son congrès."""
     return SourceExtra.CONFERENCE in (source_extras or {})
+
+
+def titles_by_language(source_extras: Mapping[str, JsonValue] | None) -> list[str]:
+    """Renvoie les titres de la thèse de chaque langue (`SourceExtra.TITLES`)."""
+    titles = (source_extras or {}).get(SourceExtra.TITLES)
+    if not isinstance(titles, Mapping):
+        return []
+    return [title for title in titles.values() if isinstance(title, str) and title]
