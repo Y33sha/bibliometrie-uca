@@ -58,6 +58,7 @@ Paires d'une même publication avec un dépôt HAL, aux titres éloignés de tou
 - WoS est hors du chantier : l'abonnement prend fin.
 - Les thèses ont une règle propre.
 - La règle compare l'émetteur de l'identifiant cité à l'émetteur de l'identifiant propre de l'enregistrement source : le dépôt HAL pour HAL, l'enregistrement Crossref du DOI propre pour OpenAlex et ScanR. Œuvres distinctes : l'enregistrement source perd l'identifiant cité.
+- L'émetteur fait foi sur les métadonnées de son identifiant. Un agrégateur au titre éloigné de celui de l'émetteur de son DOI propre garde ce DOI.
 
 ## Phasage
 
@@ -66,7 +67,7 @@ Paires d'une même publication avec un dépôt HAL, aux titres éloignés de tou
 - [x] Pagination des paires ScanR : celle de l'enregistrement Crossref du DOI propre. 83 des 185 paires ScanR d'une même publication sont sans pagination, le plus souvent du côté HAL.
 - [x] Revue d'un échantillon par classe de pagination : toutes les paires aux paginations disjointes ou au dépôt HAL compris dans l'autre, 30 paires de même première page.
 - [x] DOI cités par OpenAlex : 122 paires d'une même publication, revues dans `revue_doi_openalex.csv`.
-  - 115 mêmes œuvres : 39 thèses traduites, 37 preprints au titre changé, 17 fichiers d'un jeu de données, 14 traductions, 6 titres génériques ou réduits au DOI, 2 chapitres Cairn.
+  - 116 mêmes œuvres : 39 thèses traduites, 37 preprints au titre changé, 17 fichiers d'un jeu de données, 14 traductions, 6 titres génériques ou réduits au DOI, 2 chapitres Cairn, 1 titre d'un autre article chez OpenAlex.
   - Chaque fichier d'un jeu de données a pour cible (`DATACITE_PACKAGE_PIECE`) le DOI propre de l'enregistrement OpenAlex.
   - L'enregistrement Crossref d'une thèse theses.fr (10.70675) donne le titre dans l'autre langue en tête du résumé (`<jats:title>`).
   - 6 œuvres distinctes : 2 DOI d'infrastructure INRAE (type DataCite `Service`), 4 preprints dont 2 probables.
