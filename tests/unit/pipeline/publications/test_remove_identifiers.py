@@ -1,4 +1,4 @@
-"""Tests purs du retrait des DOI par groupe (ouvrage et chapitre, chapitres entre eux, volume d'actes et communication, numéro de revue et article, enregistrement source d'une autre œuvre) et de `compute_updates`."""
+"""Tests purs du retrait des DOI par groupe (ouvrage et chapitre, chapitres entre eux, volume d'actes et communication, numéro de revue et article) et de `compute_updates`."""
 
 from domain.source_records.identifiers import (
     SourceIdentifier,
@@ -9,6 +9,7 @@ from domain.source_records.metadata_correction.shared_doi import (
     DoiClusterCase,
     DoiClusterDecision,
     DoiClusterMember,
+    confirmation_id_removals,
     resolve_cluster_doi_corrections,
 )
 from pipeline.transformation.publications.correction.correction_store import (
@@ -511,126 +512,22 @@ def test_enregistrement_source_derive_d_un_chapitre_perd_le_doi_de_l_ouvrage_et_
 
 
 def test_cle_d_un_depot_hal_qui_garde_le_doi_reste_en_place():
-    """L'enregistrement source ScanR d'un congrès recopie le DOI et le PMID de l'article. Il perd le DOI ; le dépôt HAL de l'article, source de son propre document, garde le PMID."""
-    title = "nmr metabolomic signatures reveal predictive plasma metabolites"
-    crossref = _row(1, "article", "10.1/x", title=title, source="crossref")._replace(
-        author_names=("deschasaux", "fiolet")
-    )
-    article = _row(
-        2, "article", "10.1/x", title=title, identifiers=(_PMID_99,), source="hal"
-    )._replace(author_names=("deschasaux",))
-    work = _row(3, "article", "10.1/x", title=title, identifiers=(_PMID_99,))._replace(
-        author_names=("deschasaux",)
-    )
-    congress = _row(
-        4,
-        "article",
-        "10.1/x",
-        title="iuns international congress of nutrition buenos aires",
-        identifiers=(_PMID_99,),
-        source="scanr",
-    )._replace(author_names=("stuckle",))
-    updates = compute_updates([crossref, article, work, congress])
-    assert [u.id for u in updates] == [4]
-    assert _active(updates[0].identifiers) == {"pmid": ["99"]}
+    """L'enregistrement source ScanR d'un congrès recopie le DOI et le PMID de l'article, et perd le DOI. Le dépôt HAL de l'article, source de son propre document, garde le PMID : la clé reste en place."""
+    pmid = {SourceIdentifierType.PMID: ("99",)}
+    group = [
+        DoiClusterMember(1, "article", "t", source="crossref"),
+        DoiClusterMember(2, "article", "t", confirmation_ids=pmid, source="hal"),
+        DoiClusterMember(3, "article", "t", confirmation_ids=pmid, source="openalex"),
+        DoiClusterMember(4, "article", "congres", confirmation_ids=pmid, source="scanr"),
+    ]
+    decisions = [DoiClusterDecision(4, DoiClusterCase.ACTES_VS_COMMUNICATION)]
+    assert confirmation_id_removals(group, decisions) == []
 
 
 def test_sans_divergence_aucun_retrait():
     a = _row(1, "article", "10.1/x", identifiers=_hal("hal-1"))
     b = _row(2, "article", "10.1/x", identifiers=_hal("hal-1"))
     assert compute_updates([a, b]) == []
-
-
-# Enregistrement source au DOI d'une autre œuvre
-
-
-def _source_record(member_id, source, title, authors, doc_type="article"):
-    return DoiClusterMember(
-        member_id, doc_type, title, source=source, author_names=frozenset(authors)
-    )
-
-
-def test_depot_hal_d_une_autre_oeuvre_perd_le_doi():
-    group = [
-        _source_record(
-            1, "crossref", "a brief history of oleds emitter development", {"zhang", "li"}
-        ),
-        _source_record(
-            2, "hal", "synthesis of aromatic luminescent molecules", {"martin", "dupont"}
-        ),
-        _source_record(3, "openalex", "a brief history of oleds emitter development", {"zhang"}),
-    ]
-    assert resolve_cluster_doi_corrections(group) == [
-        DoiClusterDecision(2, DoiClusterCase.DOI_D_UNE_AUTRE_OEUVRE)
-    ]
-
-
-def test_work_openalex_d_une_autre_oeuvre_perd_le_doi():
-    """Le work OpenAlex reprend le DOI erroné d'un dépôt HAL : il décrit l'article du dépôt, pas celui du DOI."""
-    group = [
-        _source_record(
-            1,
-            "crossref",
-            "multi scale temporal neural network for stock trend prediction",
-            {"song", "chen"},
-        ),
-        _source_record(
-            2,
-            "openalex",
-            "capturing knowledge graphs and rules with octagon embeddings",
-            {"charpenay", "schockaert"},
-        ),
-        _source_record(
-            3, "scanr", "multi scale temporal neural network for stock trend prediction", {"song"}
-        ),
-    ]
-    assert resolve_cluster_doi_corrections(group) == [
-        DoiClusterDecision(2, DoiClusterCase.DOI_D_UNE_AUTRE_OEUVRE)
-    ]
-
-
-def test_une_traduction_garde_le_doi():
-    """Titre français d'un article publié en anglais : les auteurs communs désignent la même œuvre."""
-    group = [
-        _source_record(1, "crossref", "awakening girls to science", {"rouquette"}),
-        _source_record(2, "openalex", "l eveil des filles aux sciences", {"rouquette"}),
-    ]
-    assert resolve_cluster_doi_corrections(group) == []
-
-
-def test_depot_hal_au_titre_proche_garde_le_doi():
-    """Liste d'auteurs réduite à la collaboration dans Crossref, titre au balisage près : même œuvre."""
-    group = [
-        _source_record(
-            1,
-            "crossref",
-            "search for rm b s 0 oscillations using inclusive lepton events",
-            {"collaboration"},
-        ),
-        _source_record(
-            2,
-            "hal",
-            "search for b 0 s oscillations using inclusive lepton events",
-            {"abreu", "adam"},
-        ),
-    ]
-    assert resolve_cluster_doi_corrections(group) == []
-
-
-def test_depot_hal_avec_un_auteur_commun_garde_le_doi():
-    group = [
-        _source_record(1, "crossref", "l encampement du monde", {"agier"}),
-        _source_record(2, "hal", "sociopoetique des migrations introduction", {"agier", "durand"}),
-    ]
-    assert resolve_cluster_doi_corrections(group) == []
-
-
-def test_enregistrement_source_crossref_sans_auteur_aucune_decision():
-    group = [
-        _source_record(1, "crossref", "comptes rendus de lecture", set()),
-        _source_record(2, "hal", "jean chateauvert et gilles delavaud", {"martin"}),
-    ]
-    assert resolve_cluster_doi_corrections(group) == []
 
 
 # DOI d'un avis porté par l'article

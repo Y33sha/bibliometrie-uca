@@ -4,7 +4,7 @@ Tâches (`pipeline.graph`), dans l'ordre du graphe :
 
 - **correct_source_records** applique à chaque enregistrement source les règles de correction (`correct_source_record`), et retire les identifiants et les liens des dépôts HAL introuvables.
 - **doi_targets** donne une cible au DOI des formes secondaires DataCite d'une œuvre présente en base.
-- **remove_identifiers** retire le DOI partagé par des œuvres distinctes (ouvrage et chapitre, volume d'actes et communication, enregistrement source d'une autre œuvre), et le DOI inconnu de doi.org.
+- **remove_identifiers** retire le DOI partagé par des œuvres distinctes (ouvrage et chapitre, volume d'actes et communication), et le DOI inconnu de doi.org.
 - **remove_misplaced_identifiers** retire l'identifiant HAL, le DOI ou le NNT cité par un enregistrement source quand son émetteur décrit une autre œuvre.
 - **decide_matchability** écarte de la réconciliation des enregistrements sources (`is_matchable`), d'après les valeurs corrigées.
 
@@ -121,11 +121,6 @@ _CHILDREN = (
             "doi_targets",
             # DOI inconnus de doi.org.
             "dois.registered",
-            # Noms des auteurs d'un dépôt HAL et de l'enregistrement source Crossref de son DOI.
-            "source_contributions.source_record_id",
-            "source_contributions.contributor_information_id",
-            "source_contributions.collective",
-            "contributor_information",
         ),
         writes=(
             "source_record_identifiers.removed_by",

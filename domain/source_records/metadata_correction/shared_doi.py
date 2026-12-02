@@ -14,7 +14,7 @@ from domain.documents.doc_types import DocType
 from domain.documents.identifiers import doi_version, same_registrant
 from domain.source_records.identifiers import STRONG_ROLES, SourceIdentifier, SourceIdentifierType
 from domain.source_records.keys import CONFIRMATION_ID_TYPES
-from domain.sources.registry import AGGREGATOR_SOURCES, Source
+from domain.sources.registry import AGGREGATOR_SOURCES
 
 
 class DoiTargetRule(StrEnum):
@@ -45,8 +45,6 @@ class DoiClusterCase(StrEnum):
     """Numéro de revue et documents d'autres titres partageant son DOI : ces articles perdent le DOI."""
     AVIS_VS_ARTICLE = "AVIS_VS_ARTICLE"
     """Erratum ou avis de rétractation et documents d'autres types partageant son DOI : ces documents, l'article corrigé le plus souvent, perdent le DOI."""
-    DOI_D_UNE_AUTRE_OEUVRE = "DOI_D_UNE_AUTRE_OEUVRE"
-    """Enregistrement source dont le DOI est celui d'une autre œuvre (`_records_of_another_work`) : il le perd."""
     UNRESOLVED_DOI_TO_NULL = "UNRESOLVED_DOI_TO_NULL"
     """DOI inconnu de doi.org (`failed_lookups`, source `doi_org`) : tous les membres le perdent."""
 
@@ -100,8 +98,6 @@ class DoiClusterMember(NamedTuple):
     own_ids: Mapping[SourceIdentifierType, tuple[str, ...]] = {}
     """Identifiants de rôle `primary` ou `derived`, par type : ils désignent l'enregistrement source lui-même."""
     source: str = ""
-    author_names: frozenset[str] = frozenset()
-    """Noms de famille normalisés de ses contributions sources individuelles."""
     owns_doi: bool = False
     """Le DOI du groupe est parmi `own_ids`. Le membre le garde."""
 
@@ -137,7 +133,6 @@ _DIVERGENCE_CASES: frozenset[DoiClusterCase] = frozenset(
         DoiClusterCase.ACTES_VS_COMMUNICATION,
         DoiClusterCase.NUMERO_VS_ARTICLE,
         DoiClusterCase.AVIS_VS_ARTICLE,
-        DoiClusterCase.DOI_D_UNE_AUTRE_OEUVRE,
     }
 )
 """Cas où des œuvres distinctes partagent un DOI : le membre qui le perd est une autre œuvre."""
@@ -307,29 +302,6 @@ def distant_titles(a: str | None, b: str | None) -> bool:
     return shared is not None and shared < _SHARED_TITLE_WORDS_MIN
 
 
-def _records_of_another_work(group: list[DoiClusterMember]) -> list[DoiClusterMember]:
-    """Renvoie les membres dont le DOI est celui d'une autre œuvre.
-
-    L'enregistrement source Crossref du DOI sert de référence. Un membre d'une autre source est retenu quand deux conditions sont réunies face à lui :
-    - aucun nom de famille d'auteur commun ;
-    - des titres éloignés (`distant_titles`).
-
-    Seules les contributions sources individuelles comptent. Un membre ou un enregistrement source Crossref sans contribution source individuelle reste hors de la comparaison.
-    """
-    crossref = [m for m in group if m.source == Source.CROSSREF and m.author_names]
-    if len(crossref) != 1:
-        return []
-    reference = crossref[0]
-    return [
-        m
-        for m in group
-        if m.source != Source.CROSSREF
-        and m.author_names
-        and not m.author_names & reference.author_names
-        and distant_titles(m.title_normalized, reference.title_normalized)
-    ]
-
-
 def doi_target(declarations: Iterable[SecondaryFormDeclaration], *, doi: str) -> DoiTarget | None:
     """Renvoie la cible de `doi` quand un enregistrement source le déclare forme secondaire d'une autre forme de la même œuvre (cf. `declares_same_work`) : version → concept, variante → version publiée, fichier → dépôt parent."""
     declaration = next(
@@ -383,7 +355,6 @@ def resolve_cluster_doi_corrections(
     - **Volume d'actes + communications** : les membres dont le titre diffère de celui du volume (`proceedings`) perdent le DOI, quel que soit leur type. Les membres au titre du volume le gardent.
     - **Numéro de revue + articles** : même règle avec le numéro (`journal_issue`).
     - **Erratum ou avis + autres documents** : les membres d'un autre type que l'avis perdent le DOI, quel que soit leur titre. Le titre de l'avis contient souvent celui de l'article corrigé.
-    - **DOI d'une autre œuvre** (`_records_of_another_work`) : un enregistrement source sans nom d'auteur commun avec l'enregistrement source Crossref du DOI, et de titre éloigné du sien, perd le DOI. S'ajoute aux cas précédents.
     - **Clé propre d'un membre qui perd le DOI** (`_co_owners_of_lost_keys`) : un membre qui détient aussi cette clé en propre perd le DOI.
     """
     if unresolved:
@@ -392,12 +363,6 @@ def resolve_cluster_doi_corrections(
         return []
 
     decisions = _divergence_decisions(group)
-    decided = {d.id for d in decisions}
-    decisions += [
-        DoiClusterDecision(m.id, DoiClusterCase.DOI_D_UNE_AUTRE_OEUVRE)
-        for m in _records_of_another_work(group)
-        if m.id not in decided
-    ]
     owners = {m.id for m in group if m.owns_doi}
     decisions = [d for d in decisions if d.id not in owners]
     return decisions + _co_owners_of_lost_keys(group, decisions)

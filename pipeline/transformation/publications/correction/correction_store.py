@@ -156,16 +156,6 @@ class DoiClusterRow(NamedTuple):
     """Vrai si `shared_doi` a une cible dans `doi_targets`."""
     identifiers: tuple[SourceIdentifier, ...] = ()
     source: str = ""
-    author_names: tuple[str, ...] = ()
-    """Noms de famille normalisés des contributions sources individuelles, renseignés pour les groupes où un enregistrement source a un titre éloigné de celui de l'enregistrement source Crossref."""
-
-
-class CrossrefTitlePair(NamedTuple):
-    """Enregistrement source qui partage un DOI avec un enregistrement source Crossref."""
-
-    doi: str
-    title_normalized: str | None
-    crossref_title_normalized: str | None
 
 
 class DoiCorrectionUpdate(NamedTuple):
@@ -761,34 +751,13 @@ class SourceRecordCorrectionStore:
             for row in rows
         ]
 
-    def fetch_crossref_title_pairs(self) -> list[CrossrefTitlePair]:
-        """Renvoie les paires d'enregistrements sources de même DOI, l'un Crossref, l'autre d'une autre source, avec leurs titres normalisés."""
-        return rows_as(
-            CrossrefTitlePair,
-            self._conn.execute(
-                text(f"""
-                    WITH record_dois AS ({_RECORD_DOIS_SQL})
-                    SELECT od.doi, o.title_normalized,
-                           c.title_normalized AS crossref_title_normalized
-                    FROM source_records c
-                    JOIN record_dois cd ON cd.id = c.id
-                    JOIN record_dois od ON od.doi = cd.doi AND od.id <> c.id
-                    JOIN source_records o ON o.id = od.id AND o.source <> '{Source.CROSSREF.value}'
-                    WHERE c.source = '{Source.CROSSREF.value}'
-                """)
-            ),
-        )
-
-    def fetch_doi_cluster_candidates(
-        self, distant_title_dois: Collection[str]
-    ) -> list[DoiClusterRow]:
+    def fetch_doi_cluster_candidates(self) -> list[DoiClusterRow]:
         """Renvoie les membres des groupes de même DOI candidats au retrait du DOI.
 
         Un groupe réunit les enregistrements sources ayant son DOI, de rôle autre que `related`, quel que soit son statut. Un groupe est candidat si :
 
         - il contient un type de `CLUSTER_CANDIDATE_DOC_TYPES` : livre, chapitre, volume d'actes, numéro de revue, erratum, avis de rétractation ;
         - son DOI est inconnu de doi.org ;
-        - son DOI est dans `distant_title_dois`, avec les noms d'auteur de chaque membre ;
         - il contient un enregistrement source déjà corrigé, à réévaluer.
         """
         rows = self._conn.execute(
@@ -808,27 +777,17 @@ class SourceRecordCorrectionStore:
                     )
                     UNION
                     SELECT d FROM unresolved_dois
-                    UNION
-                    SELECT unnest(CAST(:distant_title_dois AS text[]))
                 )
                 SELECT sr.id, sr.doc_type, sr.title_normalized,
                        sr.source::text AS source,
                        {identifiers_json_sql("sr.id")} AS identifiers,
                        m.doi AS shared_doi,
                        m.doi IN (SELECT d FROM unresolved_dois) AS unresolved,
-                       EXISTS (SELECT 1 FROM doi_targets t WHERE t.doi = m.doi) AS has_target,
-                       CASE WHEN m.doi = ANY(CAST(:distant_title_dois AS text[])) THEN ARRAY(
-                           SELECT DISTINCT ci.last_name_normalized
-                           FROM source_contributions sc
-                           JOIN contributor_information ci ON ci.id = sc.contributor_information_id
-                           WHERE sc.source_record_id = sr.id AND NOT sc.collective
-                             AND ci.last_name_normalized <> ''
-                       ) ELSE ARRAY[]::text[] END AS author_names
+                       EXISTS (SELECT 1 FROM doi_targets t WHERE t.doi = m.doi) AS has_target
                 FROM candidate_dois c
                 JOIN record_dois m ON m.doi = c.d
                 JOIN source_records sr ON sr.id = m.id
-            """),
-            {"distant_title_dois": sorted(distant_title_dois)},
+            """)
         ).all()
         return [
             DoiClusterRow(
@@ -840,7 +799,6 @@ class SourceRecordCorrectionStore:
                 has_target=row.has_target,
                 identifiers=parse_identifiers(row.identifiers),
                 source=row.source,
-                author_names=tuple(row.author_names),
             )
             for row in rows
         ]

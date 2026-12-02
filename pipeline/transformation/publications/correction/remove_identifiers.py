@@ -1,6 +1,6 @@
 """Tâche `remove_identifiers` de la phase `metadata_correction` : retrait d'identifiants par groupe d'enregistrements sources de même DOI. Un groupe réunit les enregistrements sources ayant son DOI dans `source_record_identifiers`, de rôle autre que `related`. Un enregistrement source appartient à un groupe par DOI.
 
-Un DOI partagé par des œuvres distinctes (ouvrage et chapitre, chapitres de titres différents, volume d'actes et communication, numéro de revue et article, avis et article, enregistrement source d'une autre œuvre) est retiré du ou des mauvais côtés. Sinon, la réconciliation fusionnerait ces œuvres. Un enregistrement source qui détient le DOI en `primary` ou `derived` le garde. Un DOI à cible dans `doi_targets` est celui d'une forme secondaire : aucun membre de son groupe ne le perd. Un DOI inconnu de doi.org est retiré de tous les enregistrements sources qui le citent.
+Un DOI partagé par des œuvres distinctes (ouvrage et chapitre, chapitres de titres différents, volume d'actes et communication, numéro de revue et article, avis et article) est retiré du ou des mauvais côtés. Sinon, la réconciliation fusionnerait ces œuvres. Un enregistrement source qui détient le DOI en `primary` ou `derived` le garde. Un DOI à cible dans `doi_targets` est celui d'une forme secondaire : aucun membre de son groupe ne le perd. Un DOI inconnu de doi.org est retiré de tous les enregistrements sources qui le citent.
 
 Un document qui porte le DOI d'un erratum ou d'un avis Crossref le perd, et reçoit le DOI de l'œuvre corrigée déclaré par l'avis. La règle de l'ajout est inscrite dans `source_record_identifiers.added_by`.
 
@@ -69,7 +69,6 @@ def _member(row: DoiClusterRow, shared_doi: str) -> DoiClusterMember:
         confirmation_ids=confirmation_ids(identifiers),
         own_ids=owned,
         source=row.source,
-        author_names=frozenset(row.author_names),
         owns_doi=shared_doi in owned.get(SourceIdentifierType.DOI, ()),
     )
 
@@ -107,16 +106,6 @@ def _compute_update(
     if set(identifiers) == set(row.identifiers):
         return None
     return DoiCorrectionUpdate(row.id, identifiers)
-
-
-def fetch_candidates(store: SourceRecordCorrectionStore) -> list[DoiClusterRow]:
-    """Renvoie les membres des groupes candidats au retrait du DOI. Un groupe où un enregistrement source a un titre éloigné de celui de l'enregistrement source Crossref est candidat : seuls ces groupes reçoivent les noms d'auteur, plus coûteux à lire."""
-    distant = {
-        pair.doi
-        for pair in store.fetch_crossref_title_pairs()
-        if distant_titles(pair.title_normalized, pair.crossref_title_normalized)
-    }
-    return store.fetch_doi_cluster_candidates(distant)
 
 
 def compute_updates(
@@ -208,13 +197,13 @@ def tally_doi_corrections(updates: list[DoiCorrectionUpdate]) -> dict[str, int]:
 
 
 def run(conn: Connection, logger: logging.Logger) -> PhaseMetrics:
-    """Retire le DOI des chapitres qui ont celui de l'ouvrage, des communications qui ont celui du volume d'actes, des articles qui ont celui du numéro de revue, des enregistrements sources qui ont celui d'une autre œuvre, et le DOI inconnu de doi.org.
+    """Retire le DOI des chapitres qui ont celui de l'ouvrage, des communications qui ont celui du volume d'actes, des articles qui ont celui du numéro de revue, et le DOI inconnu de doi.org.
 
     Renvoie les enregistrements sources examinés, mis à jour, et les DOI retirés par cas.
     """
     store = SourceRecordCorrectionStore(conn)
     t0 = time.perf_counter()
-    rows = fetch_candidates(store)
+    rows = store.fetch_doi_cluster_candidates()
     examined = len({row.id for row in rows})
     logger.info("%s%s %s", BRANCH, quantity(examined, "document"), inflect(examined, "examiné"))
 
