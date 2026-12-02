@@ -153,4 +153,4 @@ Les signaux réunis retirent 103 des 116 paires de documents distincts, et 4 des
 - [x] Effet prévu sur le stock, en transaction annulée : 1 520 retraits (779 DOI, 741 identifiants HAL), 51 enregistrements sources mis à jour, 10 DOI ajoutés.
   - Anciens retraits de conteneur et d'avis : 31 identifiants rendus actifs, dont 8 PMID ou CDS recopiés par OpenAlex ou ScanR. 28 retraits nouveaux, justes à la revue.
   - Paires revues à la main : 207 retraits justes sur 244 documents distincts, 9 retraits à tort sur 199 mêmes documents, les situations déjà connues.
-- [ ] Effet constaté après le run.
+- [x] Effet constaté au run 669 : 1 520 retraits (779 DOI, 741 identifiants HAL) et 10 DOI ajoutés, comme prévu. Réconciliation : 4 scissions, 2 fusions.
