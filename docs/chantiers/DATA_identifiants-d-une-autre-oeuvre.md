@@ -114,7 +114,12 @@ Les signaux réunis retirent 103 des 116 paires d'œuvres distinctes, et 4 des 1
 ### Phase 3 — Règles
 
 - [ ] Banc sur un échantillon neuf de paires, avant intégration.
-- [ ] Règle `IDENTIFIANT_D_UNE_AUTRE_OEUVRE`, à la place de `DOI_D_UNE_AUTRE_OEUVRE`. Identifiants HAL, DOI et NNT de rôle `secondary`. Candidats : titres éloignés de tous les titres des deux émetteurs. Décision : signaux mesurés.
+  - Premier tour (`banc.py`, `banc.csv`) : 100 paires jamais revues, 60 retirées et 40 gardées par les signaux mesurés. 47 retraits justes sur 60. 14 œuvres distinctes parmi les 40 paires gardées.
+  - Retraits à tort : traductions à une page près ou imprimées à d'autres pages, deux « aucun auteur commun » (éditrice scientifique face à l'auteur, nom composé).
+  - Œuvres distinctes gardées : conteneur face à contenu (ouvrage, volume d'actes, recueil de résumés), rapport d'évaluation face à son preprint.
+  - Signaux ajustés : pagination comprise sous 80 % de recouvrement de la plus longue ; type conteneur (`book`, `proceedings`, `journal_issue`) face à un type contenu ; type `peer_review` face à un autre type. Sur l'échantillon : 54 retraits justes sur 61 œuvres distinctes, 5 retraits à tort sur 38 mêmes œuvres.
+  - Sur toute la réserve, les signaux ajustés retirent 462 paires, dont 195 rapports d'évaluation et 102 conteneurs. Les titres secondaires HAL expliquent 12 de ces paires, soit 6 situations : 3 retraits à tort évités, 1 retrait juste perdu, 2 indéterminés.
+- [ ] Règle `IDENTIFIANT_D_UNE_AUTRE_OEUVRE`, à la place de `DOI_D_UNE_AUTRE_OEUVRE`, dans le module `misplaced_identifier.py`. Identifiants HAL, DOI et NNT de rôle `secondary`. Candidats : titres éloignés de tous les titres des deux émetteurs. Décision : signaux mesurés.
 - [ ] Migration des retraits `DOI_D_UNE_AUTRE_OEUVRE` en base.
 - [ ] DOI à cible : comparaison à l'émetteur de la cible.
 - [ ] Titre réduit au DOI ou générique, hors comparaison.
