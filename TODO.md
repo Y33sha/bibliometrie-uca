@@ -3,7 +3,6 @@
 ## Extraction
 * [ ] Sudoc? Cairn, Persée pour augmenter couverture SHS?
 * [ ] payloads bruts: ne plus faire transiter par la base?
-* [ ] openalex: chercher par ROR plutôt que par i***?
 ## Suite du traitement
 * [ ] normalisation en parallèle de l'extraction?
 * [ ] déduplication par métadonnées: ajouter condition journal_id pour les articles? container title pour les chapitres?
