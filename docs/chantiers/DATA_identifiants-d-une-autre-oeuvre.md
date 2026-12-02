@@ -80,7 +80,7 @@ Les signaux réunis retirent 103 des 116 paires d'œuvres distinctes, et 4 des 1
 - Un seul cas de retrait : `IDENTIFIANT_D_UNE_AUTRE_OEUVRE`, quel que soit le type de l'identifiant.
 - La règle compare l'émetteur de l'identifiant cité à l'émetteur de l'identifiant propre de l'enregistrement source : le dépôt HAL pour HAL, l'émetteur du DOI propre (Crossref ou DataCite) pour OpenAlex et ScanR. Œuvres distinctes : l'enregistrement source perd l'identifiant cité.
 - L'émetteur fait foi sur les métadonnées de son identifiant. Un agrégateur au titre éloigné de celui de l'émetteur de son DOI propre garde ce DOI.
-- Les titres secondaires HAL (`title_s`) restent hors du stockage. Ils changent la décision d'une seule situation : une traduction imprimée à d'autres pages.
+- Les titres secondaires HAL (`title_s`) restent hors du stockage. Sur toute la réserve, ils évitent 2 retraits à tort, soit 9 paires.
 
 ## Phasage
 
