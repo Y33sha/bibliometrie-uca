@@ -72,6 +72,65 @@ class TestIsCandidate:
     def test_title_reduced_to_doi_is_out_of_comparison(self):
         assert not is_candidate(_record("10 1016 s1283 0860 20 44800 6"), _ENGLISH)
 
+    def test_book_facing_a_chapter_of_close_title_is_candidate(self):
+        book = _record(
+            "les chemins de saint jacques a l epreuve des temps", source="crossref", doc_type="book"
+        )
+        paper = _record(
+            "les chemins de saint jacques dans les pyrenees atlantiques des modes de gestion",
+            id=2,
+            doc_type="conference_paper",
+        )
+        assert is_candidate(paper, book)
+
+    def test_container_and_content_of_the_same_title_are_not_candidate(self):
+        book = _record(
+            "ce que la musique fait a l hypnose une relation spectaculaire au xixe siecle",
+            doc_type="book",
+        )
+        article = _record(
+            "ce que la musique fait a l hypnose une relation spectaculaire au xix e siecle",
+            id=2,
+            source="crossref",
+        )
+        assert not is_candidate(article, book)
+
+    def test_container_and_content_of_the_same_title_with_a_typo_are_not_candidate(self):
+        proceedings = _record(
+            "modelisation des assemblages poteau poutre par platine d about et raidisseurs",
+            source="datacite",
+            doc_type="proceedings",
+        )
+        paper = _record(
+            "modelisation des assemblages poteau poutre par platine d aout et raidisseurs",
+            id=2,
+            doc_type="conference_paper",
+        )
+        assert not is_candidate(proceedings, paper)
+
+    def test_erratum_facing_the_corrected_article_is_candidate(self):
+        erratum = _record(
+            "author correction an enhanced view on the mediterranean sea crust",
+            source="crossref",
+            doc_type="erratum",
+        )
+        article = _record("an enhanced view on the mediterranean sea crust", id=2)
+        assert is_candidate(article, erratum)
+
+    def test_erratum_deposited_under_another_type_is_not_candidate(self):
+        erratum = _record(
+            "erratum to search for single top quark production",
+            source="crossref",
+            doc_type="erratum",
+        )
+        deposit = _record(
+            "erratum to search for single top quark production",
+            id=2,
+            source="datacite",
+            doc_type="dataset",
+        )
+        assert not is_candidate(deposit, erratum)
+
 
 class TestDistinctWorkSignals:
     def test_same_first_page_is_the_same_work(self):
@@ -183,6 +242,46 @@ class TestDistinctWorkSignals:
             "sato tate groups of abelian threefolds", id=2, source="crossref", doc_type="other"
         )
         assert distinct_work_signals(chapter, book) == [DistinctWorkSignal.CONTAINER_TYPE]
+
+    def test_doi_container_overrides_the_same_first_page(self):
+        """Dépôt HAL d'une communication au DOI du volume d'actes, avec la pagination recopiée de ce DOI."""
+        proceedings = _record(
+            "63rd international congress of meat science and technology",
+            source="crossref",
+            doc_type="proceedings",
+            pages=(1, 250),
+            author_names=frozenset({"boissy"}),
+        )
+        paper = _record(
+            "biomarkers of tenderness and intramuscular fat in five muscles",
+            id=2,
+            doc_type="conference_paper",
+            pages=(1, 250),
+            author_names=frozenset({"boissy"}),
+        )
+        assert distinct_work_signals(paper, proceedings) == [DistinctWorkSignal.CONTAINER_TYPE]
+
+    def test_hal_container_with_the_same_first_page_is_the_same_work(self):
+        """Dépôt HAL typé ouvrage d'un article, à la même pagination."""
+        deposit = _record(
+            "vins vignobles et viticultures atlantiques", doc_type="book", pages=(7, 19)
+        )
+        article = _record(
+            "introduction vins vignobles et viticultures atlantiques",
+            id=2,
+            source="crossref",
+            pages=(7, 19),
+        )
+        assert distinct_work_signals(deposit, article) == []
+
+    def test_erratum_facing_the_corrected_article(self):
+        erratum = _record(
+            "author correction an enhanced view on the mediterranean sea crust",
+            source="crossref",
+            doc_type="erratum",
+        )
+        article = _record("an enhanced view on the mediterranean sea crust", id=2)
+        assert distinct_work_signals(article, erratum) == [DistinctWorkSignal.NOTICE]
 
     def test_journal_issue_facing_an_issue_typed_other(self):
         issue = _record("language and enaction issues", doc_type="journal_issue")

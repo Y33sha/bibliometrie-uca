@@ -2,11 +2,12 @@
 
 Un enregistrement source cite en rôle `secondary` l'identifiant d'une autre source : identifiant HAL, DOI, NNT. L'émetteur de cet identifiant est comparé à l'émetteur de l'identifiant propre de l'enregistrement source : l'enregistrement source lui-même, ou pour un agrégateur l'émetteur de son identifiant propre (`OWN_ISSUER_PRIORITY`). `IssuerRecord` décrit chacun des deux émetteurs.
 
-Seules les paires aux titres éloignés sont jugées (`is_candidate`). Une même première page désigne la même œuvre, sauf face à un titre de conteneur ou sans auteur commun. Sinon, un seul signal d'œuvres distinctes suffit (`distinct_work_signals`) : l'enregistrement source perd l'identifiant cité (`IDENTIFIER_OF_ANOTHER_WORK`).
+Une paire est jugée quand ses titres sont éloignés, ou quand ses types suffisent : erratum face à un autre document, conteneur face à un contenu (`is_candidate`). Une même première page désigne la même œuvre, sauf exceptions. Sinon, un seul signal d'œuvres distinctes suffit (`distinct_work_signals`) : l'enregistrement source perd l'identifiant cité (`IDENTIFIER_OF_ANOTHER_WORK`).
 """
 
 import re
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 from enum import StrEnum
 
 from domain.documents.doc_types import DocType
@@ -51,6 +52,8 @@ class DistinctWorkSignal(StrEnum):
     """Volume des Classiques Garnier face à un article."""
     CONTAINER_TYPE = "container_type"
     """Type conteneur (ouvrage, volume d'actes, numéro de revue) face à un type contenu."""
+    NOTICE = "notice"
+    """Erratum ou avis de rétractation d'un seul côté."""
     PEER_REVIEW = "peer_review"
     """Rapport d'évaluation d'un seul côté."""
     NO_COMMON_AUTHOR = "no_common_author"
@@ -132,6 +135,22 @@ CONTENT_DOC_TYPES = frozenset(
 )
 BOOK_CONTENT_DOC_TYPES = CONTENT_DOC_TYPES | {DocType.OTHER, DocType.PREPRINT}
 """Types contenus face à un livre : un chapitre est souvent typé `other` ou `preprint`."""
+NOTICE_DOC_TYPES = frozenset({DocType.ERRATUM, DocType.RETRACTION})
+"""Types d'un erratum ou d'un avis de rétractation."""
+_NOTICE_TITLE = re.compile(
+    r"^((author |publisher )?corrections?|erratum|corrigendum|addendum|retraction|expression of concern)\b"
+)
+"""Titre normalisé d'un erratum ou d'un avis de rétractation. Une archive ouverte dépose l'erratum sous un autre type."""
+
+_DOI_ISSUERS = frozenset(ISSUER_SOURCES[SourceIdentifierType.DOI])
+
+_CHAPTER_TITLE_MARKERS = re.compile(
+    r"\b(chapitre|chapter|chap|ch|section|sec|partie|part|vol|tome|pp|p)\b"
+)
+"""Marqueurs de chapitre, retirés avant comparaison : une source saisit le numéro du chapitre (« chapitre 14 … »), une autre non."""
+
+EQUAL_TITLES_MIN_RATIO = 0.95
+"""Similarité minimale (`difflib.SequenceMatcher.ratio`) de deux titres égaux."""
 
 _GARNIER_PART = re.compile(r"^10\.(?:15122|48611)/.*\.p\.(\d+)$")
 """DOI d'une partie de volume des Classiques Garnier : le suffixe donne sa première page."""
@@ -152,16 +171,18 @@ def _comparable(title: str) -> bool:
     return bool(title) and title not in GENERIC_TITLES and not _DOI_TITLE.match(title)
 
 
-def is_candidate(cited: IssuerRecord, own: IssuerRecord) -> bool:
-    """Vrai quand chaque titre d'un émetteur est éloigné de chaque titre de l'autre (`distant_titles`). Un émetteur sans titre, au titre réduit au DOI ou générique reste hors de la comparaison."""
-    titles = (*cited.titles, *own.titles)
-    if not cited.titles or not own.titles or not all(_comparable(t) for t in titles):
-        return False
-    return all(distant_titles(a, b) for a in cited.titles for b in own.titles)
+def _clean_title(title: str) -> str:
+    """Retire d'un titre normalisé les chiffres et les marqueurs de chapitre (`_CHAPTER_TITLE_MARKERS`)."""
+    cleaned = _CHAPTER_TITLE_MARKERS.sub(" ", re.sub(r"\d+", " ", title))
+    return re.sub(r"\s+", " ", cleaned).strip()
 
 
-def _has_container_title(record: IssuerRecord) -> bool:
-    return any(_CONTAINER_TITLE.match(t) for t in record.titles)
+def same_title(a: str, b: str) -> bool:
+    """Vrai pour deux titres normalisés égaux, ou l'un contenu dans l'autre (sous-titre tronqué), une fois nettoyés (`_clean_title`). L'égalité tolère les écarts d'espaces et les fautes de frappe (`EQUAL_TITLES_MIN_RATIO`)."""
+    a, b = _clean_title(a), _clean_title(b)
+    return bool(a and b) and (
+        a in b or b in a or SequenceMatcher(None, a, b).ratio() >= EQUAL_TITLES_MIN_RATIO
+    )
 
 
 def _contains(container: str | None, content: str | None) -> bool:
@@ -169,6 +190,44 @@ def _contains(container: str | None, content: str | None) -> bool:
     if container == DocType.BOOK:
         return content in BOOK_CONTENT_DOC_TYPES
     return container in CONTAINER_DOC_TYPES and content in CONTENT_DOC_TYPES
+
+
+def _container(cited: IssuerRecord, own: IssuerRecord) -> IssuerRecord | None:
+    """Renvoie l'émetteur de type conteneur face à un émetteur de type contenu, ou `None`."""
+    if _contains(cited.doc_type, own.doc_type):
+        return cited
+    if _contains(own.doc_type, cited.doc_type):
+        return own
+    return None
+
+
+def _notice_pair(cited: IssuerRecord, own: IssuerRecord) -> bool:
+    """Vrai pour un erratum ou un avis de rétractation face à un document d'un autre type, sans titre d'avis (`_NOTICE_TITLE`)."""
+    if (cited.doc_type in NOTICE_DOC_TYPES) == (own.doc_type in NOTICE_DOC_TYPES):
+        return False
+    other = own if cited.doc_type in NOTICE_DOC_TYPES else cited
+    return not any(_NOTICE_TITLE.match(t) for t in other.titles)
+
+
+def is_candidate(cited: IssuerRecord, own: IssuerRecord) -> bool:
+    """Vrai pour une paire à juger. Un émetteur sans titre, au titre réduit au DOI ou générique reste hors de la comparaison.
+
+    Une paire est jugée quand chaque titre d'un émetteur est éloigné de chaque titre de l'autre (`distant_titles`). Elle l'est aussi quand ses types suffisent : un erratum ou un avis face à un autre document (`_notice_pair`) ; un conteneur face à un contenu, sauf titres égaux ou inclus l'un dans l'autre (`same_title`).
+    """
+    titles = (*cited.titles, *own.titles)
+    if not cited.titles or not own.titles or not all(_comparable(t) for t in titles):
+        return False
+    if all(distant_titles(a, b) for a in cited.titles for b in own.titles):
+        return True
+    if _notice_pair(cited, own):
+        return True
+    return _container(cited, own) is not None and not any(
+        same_title(a, b) for a in cited.titles for b in own.titles
+    )
+
+
+def _has_container_title(record: IssuerRecord) -> bool:
+    return any(_CONTAINER_TITLE.match(t) for t in record.titles)
 
 
 def _datacite_signals(record: IssuerRecord, other: IssuerRecord) -> list[DistinctWorkSignal]:
@@ -189,15 +248,23 @@ def _datacite_signals(record: IssuerRecord, other: IssuerRecord) -> list[Distinc
 def distinct_work_signals(cited: IssuerRecord, own: IssuerRecord) -> list[DistinctWorkSignal]:
     """Renvoie les signaux d'œuvres distinctes des deux émetteurs d'une paire candidate. Vide pour une même œuvre.
 
-    Une même première page désigne la même œuvre, sauf face à un titre de conteneur ou sans auteur commun. Un dépôt HAL au DOI erroné recopie souvent la pagination de ce DOI.
+    Une même première page désigne la même œuvre, sauf face à un titre de conteneur, sans auteur commun, ou face à un conteneur Crossref ou DataCite. Un dépôt HAL au DOI erroné recopie souvent la pagination de ce DOI.
     """
     signals: dict[DistinctWorkSignal, None] = {}
     no_common_author = bool(
         cited.author_names and own.author_names and not cited.author_names & own.author_names
     )
+    container = _container(cited, own)
+    doi_container = container is not None and container.source in _DOI_ISSUERS
     if _has_container_title(cited) != _has_container_title(own):
         signals[DistinctWorkSignal.CONTAINER_TITLE] = None
-    elif cited.pages and own.pages and cited.pages[0] == own.pages[0] and not no_common_author:
+    elif (
+        cited.pages
+        and own.pages
+        and cited.pages[0] == own.pages[0]
+        and not no_common_author
+        and not doi_container
+    ):
         return []
     if (
         cited.pages
@@ -207,9 +274,10 @@ def distinct_work_signals(cited: IssuerRecord, own: IssuerRecord) -> list[Distin
         signals[DistinctWorkSignal.DISJOINT_PAGES] = None
     for record, other in ((cited, own), (own, cited)):
         signals.update(dict.fromkeys(_datacite_signals(record, other)))
-    types = (cited.doc_type, own.doc_type)
-    if any(_contains(a, b) for a, b in (types, types[::-1])):
+    if container is not None:
         signals[DistinctWorkSignal.CONTAINER_TYPE] = None
+    if _notice_pair(cited, own):
+        signals[DistinctWorkSignal.NOTICE] = None
     if (cited.doc_type == DocType.PEER_REVIEW) != (own.doc_type == DocType.PEER_REVIEW):
         signals[DistinctWorkSignal.PEER_REVIEW] = None
     if no_common_author:
