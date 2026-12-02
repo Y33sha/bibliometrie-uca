@@ -34,21 +34,22 @@ Identifiants actifs d'un enregistrement source, hors rôle `related`, face à le
 - Les titres éloignés de WoS et des thèses sont surtout des traductions. WoS donne un titre anglais. Une thèse a un titre français et un titre anglais.
 - 289 des 3 000 dépôts HAL d'un échantillon de payloads bruts ont plusieurs titres (`title_s`), le plus souvent l'original et sa traduction. La normalisation garde le premier. Ces titres secondaires expliquent environ 40 % des titres éloignés d'une paire avec un dépôt HAL.
 
-Paires d'une même publication avec un dépôt HAL, aux titres éloignés de tous les titres du dépôt, par pagination du dépôt face à l'autre enregistrement source :
+Paires d'une même publication avec un dépôt HAL, aux titres éloignés de tous les titres du dépôt, par pagination du dépôt face à l'autre enregistrement source. Une pagination réduite à un nombre (nombre de pages, numéro d'article) compte comme absente.
 
 | Pagination | Paires | Revue | Contenu |
 |---|---|---|---|
-| Même première page | 292 | 28 mêmes œuvres sur 30 | Traduction absente des titres HAL ; chapitre Cairn titré du nom du livre chez Crossref. Œuvres distinctes : recueil de résumés chez OpenAlex, numéro d'article égal à la page d'un poster |
+| Même première page | 284 | 27 mêmes œuvres sur 28 | Traduction absente des titres HAL ; chapitre Cairn titré du nom du livre chez Crossref. Œuvres distinctes : recueil de résumés chez OpenAlex, avec les pages d'une communication |
 | Dépôt HAL compris dans l'autre | 40 | 40 œuvres distinctes sur 40 | Conteneurs : rubrique de comptes rendus, dossier de revue, rapport Dagstuhl, partie d'ouvrage |
-| Paginations disjointes | 25 | 16 œuvres distinctes sur 25 | Chapitres d'un même livre ; introduction citée avec les identifiants HAL d'autres chapitres. Même œuvre : paginations chevauchantes, pagination HAL réduite au nombre de pages, traduction imprimée dans le même numéro |
-| Pagination absente | 365 | | Indéterminé ; dépôt HAL sans pagination dans 268 paires |
+| Paginations chevauchantes | 3 | 3 mêmes œuvres sur 3 | Chapitre Cairn titré du nom du livre |
+| Paginations disjointes | 18 | 15 œuvres distinctes sur 18 | Chapitres d'un même livre ; introduction citée avec les identifiants HAL d'autres chapitres. Même œuvre : traduction imprimée dans le même numéro |
+| Pagination absente | 377 | | Indéterminé ; dépôt HAL sans pagination dans 293 paires |
 | Titre Crossref réduit au DOI | 7 | | Même œuvre |
 
 - Revue dans `revue.csv`. Une même situation compte souvent trois paires : dépôt HAL, OpenAlex et ScanR.
 - Les 37 paires de même œuvre de la revue ont un auteur commun. Parmi les 58 paires d'œuvres distinctes, 25 ont un auteur commun, comme le chapitre de 116411 avec son livre. 27 ont un enregistrement source sans auteur individuel, le plus souvent une rubrique. La condition « aucun auteur commun » retient 6 de ces 58 paires.
 
-- Les DOI Cairn sont 135 des 292 paires de même première page, et 33 des 40 paires de dépôt HAL compris dans l'autre.
-- 122 des 153 dépôts HAL sans pagination de ces paires sont sans `page_s`. Les autres ont une pagination non numérique (« S40-S51 ») ou un nombre de pages.
+- Les DOI Cairn sont 135 des 284 paires de même première page, et 33 des 40 paires de dépôt HAL compris dans l'autre.
+- 122 des 166 dépôts HAL sans pagination de ces paires sont sans `page_s`. Les autres ont une pagination non numérique (« S40-S51 ») ou un nombre seul.
 - Un conteneur typé comme son contenu échappe aux règles de conteneur : rubrique ou session typée article par Crossref, partie d'ouvrage typée chapitre.
 - 32 enregistrements sources OpenAlex ou ScanR contiennent les identifiants de plusieurs dépôts HAL aux titres éloignés du leur, pour 73 dépôts. Le plus gros réunit 7 dépôts.
 
