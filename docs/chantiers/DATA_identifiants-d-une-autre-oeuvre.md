@@ -13,39 +13,40 @@ Règles en place :
 - Les règles de conteneur (ouvrage et chapitre, actes et communication, numéro et article, avis et article) reconnaissent le conteneur à son type de document.
 - Aucune règle ne confronte un identifiant HAL ou un NNT à son émetteur.
 
-### Mesures du 2026-11-27
+### Mesures
 
-Scripts dans `data/experiments/identifiants-autre-oeuvre/`. Paires classées dans `paires.csv`.
+Scripts dans `data/experiments/identifiants-autre-oeuvre/`. Paires classées dans `paires.csv`, au 2026-12-02.
 
-Identifiants actifs d'un enregistrement source, hors rôle `related`, face à leur émetteur (`paires_titres_eloignes.py`) :
+Identifiants actifs d'un enregistrement source, hors rôle `related`, face à leur émetteur (`paires_titres_eloignes.py`). L'émetteur est comparé à l'enregistrement Crossref du DOI propre d'un enregistrement source OpenAlex ou ScanR, à défaut à l'enregistrement source lui-même.
 
 | Identifiant, source de l'enregistrement source | Paires | Titres éloignés |
 |---|---|---|
-| DOI, OpenAlex | 66 644 | 1 175 |
-| Identifiant HAL, ScanR | 62 381 | 388 |
-| Identifiant HAL, OpenAlex | 62 159 | 683 |
-| DOI, ScanR | 41 082 | 210 |
-| DOI, HAL | 34 974 | 435 |
+| DOI, OpenAlex | 66 676 | 1 157 |
+| Identifiant HAL, ScanR | 62 424 | 388 |
+| Identifiant HAL, OpenAlex | 62 296 | 687 |
+| DOI, ScanR | 41 138 | 210 |
+| DOI, HAL | 35 043 | 437 |
 | DOI, WoS | 24 289 | 914 |
-| NNT, OpenAlex | 3 736 | 779 |
-| DOI, theses.fr | 3 066 | 276 |
-| NNT, HAL | 2 822 | 273 |
+| NNT, OpenAlex | 3 734 | 760 |
+| DOI, theses.fr | 3 076 | 278 |
+| NNT, HAL | 2 826 | 276 |
 
 - Les titres éloignés de WoS et des thèses sont surtout des traductions. WoS donne un titre anglais. Une thèse a un titre français et un titre anglais.
-- 289 des 3 000 dépôts HAL d'un échantillon de payloads bruts ont plusieurs titres (`title_s`), le plus souvent l'original et sa traduction. La normalisation garde le premier. Ces titres secondaires expliquent environ 40 % des titres éloignés d'une paire avec un dépôt HAL : OpenAlex et ScanR reprennent le titre secondaire.
+- 289 des 3 000 dépôts HAL d'un échantillon de payloads bruts ont plusieurs titres (`title_s`), le plus souvent l'original et sa traduction. La normalisation garde le premier. Ces titres secondaires expliquent environ 40 % des titres éloignés d'une paire avec un dépôt HAL.
 - La condition « aucun auteur commun » écarte la plupart des traductions, mais aussi des erreurs : le chapitre de 116411 a un auteur commun avec le livre.
 
 Paires d'une même publication avec un dépôt HAL, aux titres éloignés de tous les titres du dépôt, par pagination du dépôt face à l'autre enregistrement source :
 
 | Pagination | Paires | Contenu |
 |---|---|---|
-| Même première page | 218 | Surtout la même œuvre : chapitre ou article Cairn titré du nom de sa partie ou de sa rubrique chez Crossref ; traduction absente des titres HAL |
-| Dépôt HAL compris dans l'autre | 27 | Conteneurs : rubrique de comptes rendus, partie d'ouvrage |
-| Paginations disjointes | 23 | Œuvres distinctes : chapitre « Introduction » cité avec les identifiants HAL d'autres chapitres |
-| Pagination absente | 446 | Indéterminé ; les enregistrements ScanR sont sans pagination |
+| Même première page | 292 | Surtout la même œuvre : chapitre ou article Cairn titré du nom de sa partie ou de sa rubrique chez Crossref ; traduction absente des titres HAL |
+| Dépôt HAL compris dans l'autre | 40 | Conteneurs : rubrique de comptes rendus, partie d'ouvrage |
+| Paginations disjointes | 25 | Œuvres distinctes : chapitre « Introduction » cité avec les identifiants HAL d'autres chapitres |
+| Pagination absente | 365 | Indéterminé ; dépôt HAL sans pagination dans 268 paires |
 | Titre Crossref réduit au DOI | 7 | Même œuvre |
 
-- Les DOI Cairn sont au moins 45 des 218 paires de même première page.
+- Les DOI Cairn sont 135 des 292 paires de même première page, et 33 des 40 paires de dépôt HAL compris dans l'autre.
+- 122 des 153 dépôts HAL sans pagination de ces paires sont sans `page_s`. Les autres ont une pagination non numérique (« S40-S51 ») ou un nombre de pages.
 - Un conteneur typé comme son contenu échappe aux règles de conteneur : rubrique ou session typée article par Crossref, partie d'ouvrage typée chapitre.
 - 32 enregistrements sources OpenAlex ou ScanR contiennent les identifiants de plusieurs dépôts HAL aux titres éloignés du leur, pour 73 dépôts. Le plus gros réunit 7 dépôts.
 
@@ -53,15 +54,17 @@ Paires d'une même publication avec un dépôt HAL, aux titres éloignés de tou
 
 - WoS est hors du chantier : l'abonnement prend fin.
 - Les thèses ont une règle propre.
+- La règle compare l'émetteur de l'identifiant cité à l'émetteur de l'identifiant propre de l'enregistrement source : le dépôt HAL pour HAL, l'enregistrement Crossref du DOI propre pour OpenAlex et ScanR. Œuvres distinctes : l'enregistrement source perd l'identifiant cité.
 
 ## Phasage
 
 ### Phase 1 — Mesures complémentaires
 
-- [ ] Pagination des paires ScanR : celle de l'enregistrement Crossref du même DOI.
+- [x] Pagination des paires ScanR : celle de l'enregistrement Crossref du DOI propre. 83 des 185 paires ScanR d'une même publication sont sans pagination, le plus souvent du côté HAL.
 - [ ] Revue d'un échantillon par classe de pagination.
-- [ ] DOI cités par OpenAlex : 139 paires d'une même publication, surtout des DOI de fichiers d'un jeu de données DataCite.
+- [ ] DOI cités par OpenAlex : 122 paires d'une même publication. 42 preprints (arXiv, bioRxiv, SSRN), 39 thèses (préfixe 10.70675), 17 fichiers d'un jeu de données DataCite (10.57745).
 - [ ] Rubriques Cairn de comptes rendus de même première page que leur premier compte rendu.
+- [ ] DOI DataCite cités par HAL : 67 paires d'une même publication, sans pagination DataCite. DOI d'infrastructures INRAE (10.15454), de numéros de revue (10.18145), de rubriques de comptes rendus des Classiques Garnier (10.15122, 10.48611), preprints arXiv (10.48550). Signal à mesurer : type de ressource DataCite.
 
 ### Phase 2 — Titres secondaires
 
