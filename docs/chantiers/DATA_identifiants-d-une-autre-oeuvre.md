@@ -113,7 +113,7 @@ Les signaux réunis retirent 103 des 116 paires d'œuvres distinctes, et 4 des 1
 
 ### Phase 3 — Règles
 
-- [ ] Banc sur un échantillon neuf de paires, avant intégration.
+- [x] Banc sur un échantillon neuf de paires, avant intégration. Prototype de la règle dans `regle.py`.
   - Premier tour (`banc.py`, `banc.csv`) : 100 paires jamais revues, 60 retirées et 40 gardées par les signaux mesurés. 47 retraits justes sur 60. 14 œuvres distinctes parmi les 40 paires gardées.
   - Retraits à tort : traductions à une page près ou imprimées à d'autres pages, deux « aucun auteur commun » (éditrice scientifique face à l'auteur, nom composé).
   - Œuvres distinctes gardées : conteneur face à contenu (ouvrage, volume d'actes, recueil de résumés), rapport d'évaluation face à son preprint.
@@ -122,6 +122,10 @@ Les signaux réunis retirent 103 des 116 paires d'œuvres distinctes, et 4 des 1
   - Signaux ajoutés : type conteneur (`book`, `proceedings`, `journal_issue`) face à un type contenu ; type `peer_review` face à un autre type.
   - Sur toutes les paires revues (revues de phase 1 et premier tour) : 154 retraits justes sur 177 œuvres distinctes, 9 retraits à tort sur 172 mêmes œuvres. Retraits à tort : 3 traductions imprimées à d'autres pages (6 paires), 2 « aucun auteur commun » (3 paires).
   - Sur toute la réserve, la règle simplifiée retire 454 paires, dont 195 rapports d'évaluation, 87 types conteneurs et 81 titres de conteneur. Les titres secondaires HAL expliquent 9 de ces paires.
+  - Second tour (`banc2.py`, `banc2.csv`) : 90 paires jamais revues. Retraits justes : rapports d'évaluation 10 sur 10, types conteneur 25 sur 25, titres de conteneur 13 sur 13, autres signaux 11 sur 12. Le retrait à tort est la traduction imprimée à d'autres pages déjà connue.
+  - Paires gardées du second tour : 9 œuvres distinctes sur 30. Ouvrage face à une contribution typée `other` ou `preprint`, recueil de résumés sans titre de conteneur, autre numéro de revue, autre article sans signal.
+  - Types contenus élargis à `other` et `preprint` : 3 retraits justes et 1 retrait à tort de plus. Écarté.
+  - Sur toutes les paires revues : 213 retraits justes sur 245 œuvres distinctes, 10 retraits à tort sur 156 mêmes œuvres. Les retraits à tort sont 5 situations : 3 traductions imprimées à d'autres pages, 2 « aucun auteur commun ».
 - [ ] Règle `IDENTIFIANT_D_UNE_AUTRE_OEUVRE`, à la place de `DOI_D_UNE_AUTRE_OEUVRE`, dans le module `misplaced_identifier.py`. Identifiants HAL, DOI et NNT de rôle `secondary`. Candidats : titres éloignés de tous les titres des deux émetteurs. Décision : signaux mesurés.
 - [ ] Migration des retraits `DOI_D_UNE_AUTRE_OEUVRE` en base.
 - [ ] DOI à cible : comparaison à l'émetteur de la cible.
