@@ -327,7 +327,7 @@ omit = [
 [tool.coverage.report]
 skip_empty = true
 show_missing = true
-fail_under = 90
+fail_under = 93
 exclude_lines = [
     "pragma: no cover",
     "raise NotImplementedError",
