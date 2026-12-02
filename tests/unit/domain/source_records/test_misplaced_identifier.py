@@ -75,9 +75,15 @@ class TestIsCandidate:
 
 class TestDistinctWorkSignals:
     def test_same_first_page_is_the_same_work(self):
-        french = replace(_FRENCH, pages=(58, 65))
-        english = replace(_ENGLISH, pages=(58, 64))
+        french = replace(_FRENCH, pages=(58, 65), author_names=frozenset({"vorilhon", "cambon"}))
+        english = replace(_ENGLISH, pages=(58, 64), author_names=frozenset({"vorilhon"}))
         assert distinct_work_signals(french, english) == []
+
+    def test_same_first_page_without_common_author(self):
+        """Dépôt HAL au DOI d'une autre œuvre, avec la pagination recopiée de ce DOI."""
+        article = replace(_FRENCH, pages=(109, 110), author_names=frozenset({"martin"}))
+        deposit = replace(_ENGLISH, pages=(109, 110), author_names=frozenset({"dupont"}))
+        assert distinct_work_signals(article, deposit) == [DistinctWorkSignal.NO_COMMON_AUTHOR]
 
     def test_container_title_overrides_the_same_first_page(self):
         rubric = _record("recensions", source="crossref", doc_type="book_review", pages=(103, 110))
@@ -168,6 +174,26 @@ class TestDistinctWorkSignals:
             doc_type="conference_paper",
         )
         assert distinct_work_signals(paper, book) == [DistinctWorkSignal.CONTAINER_TYPE]
+
+    def test_book_facing_a_chapter_typed_other(self):
+        book = _record(
+            "arithmetic geometry cryptography and coding theory", source="crossref", doc_type="book"
+        )
+        chapter = _record(
+            "sato tate groups of abelian threefolds", id=2, source="crossref", doc_type="other"
+        )
+        assert distinct_work_signals(chapter, book) == [DistinctWorkSignal.CONTAINER_TYPE]
+
+    def test_journal_issue_facing_an_issue_typed_other(self):
+        issue = _record("language and enaction issues", doc_type="journal_issue")
+        datacite = _record(
+            "signifiances vol 1 no 2",
+            id=2,
+            source="datacite",
+            source_id="10.18145/x",
+            doc_type="other",
+        )
+        assert distinct_work_signals(issue, datacite) == []
 
     def test_peer_review(self):
         reply = _record("reply on rc1", source="crossref", doc_type="peer_review")

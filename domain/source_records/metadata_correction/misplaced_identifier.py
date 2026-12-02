@@ -2,7 +2,7 @@
 
 Un enregistrement source cite en rôle `secondary` l'identifiant d'une autre source : identifiant HAL, DOI, NNT. L'émetteur de cet identifiant est comparé à l'émetteur de l'identifiant propre de l'enregistrement source : l'enregistrement source lui-même, ou pour un agrégateur l'émetteur de son DOI propre. `IssuerRecord` décrit chacun des deux émetteurs.
 
-Seules les paires aux titres éloignés sont jugées (`is_candidate`). Une même première page désigne la même œuvre, sauf face à un titre de conteneur. Sinon, un seul signal d'œuvres distinctes suffit (`distinct_work_signals`) : l'enregistrement source perd l'identifiant cité (`IDENTIFIER_OF_ANOTHER_WORK`).
+Seules les paires aux titres éloignés sont jugées (`is_candidate`). Une même première page désigne la même œuvre, sauf face à un titre de conteneur ou sans auteur commun. Sinon, un seul signal d'œuvres distinctes suffit (`distinct_work_signals`) : l'enregistrement source perd l'identifiant cité (`IDENTIFIER_OF_ANOTHER_WORK`).
 """
 
 import re
@@ -122,6 +122,8 @@ CONTENT_DOC_TYPES = frozenset(
         DocType.REVIEW,
     }
 )
+BOOK_CONTENT_DOC_TYPES = CONTENT_DOC_TYPES | {DocType.OTHER, DocType.PREPRINT}
+"""Types contenus face à un livre : un chapitre est souvent typé `other` ou `preprint`."""
 
 _GARNIER_PART = re.compile(r"^10\.(?:15122|48611)/.*\.p\.(\d+)$")
 """DOI d'une partie de volume des Classiques Garnier : le suffixe donne sa première page."""
@@ -154,6 +156,13 @@ def _has_container_title(record: IssuerRecord) -> bool:
     return any(_CONTAINER_TITLE.match(t) for t in record.titles)
 
 
+def _contains(container: str | None, content: str | None) -> bool:
+    """Vrai pour un type conteneur face à un type contenu (`CONTENT_DOC_TYPES`, `BOOK_CONTENT_DOC_TYPES` face à un livre)."""
+    if container == DocType.BOOK:
+        return content in BOOK_CONTENT_DOC_TYPES
+    return container in CONTAINER_DOC_TYPES and content in CONTENT_DOC_TYPES
+
+
 def _datacite_signals(record: IssuerRecord, other: IssuerRecord) -> list[DistinctWorkSignal]:
     """Renvoie les signaux d'un émetteur DataCite face à l'émetteur d'en face : type non textuel, DOI des Classiques Garnier."""
     if record.source != Source.DATACITE:
@@ -170,11 +179,17 @@ def _datacite_signals(record: IssuerRecord, other: IssuerRecord) -> list[Distinc
 
 
 def distinct_work_signals(cited: IssuerRecord, own: IssuerRecord) -> list[DistinctWorkSignal]:
-    """Renvoie les signaux d'œuvres distinctes des deux émetteurs d'une paire candidate. Vide pour une même œuvre."""
+    """Renvoie les signaux d'œuvres distinctes des deux émetteurs d'une paire candidate. Vide pour une même œuvre.
+
+    Une même première page désigne la même œuvre, sauf face à un titre de conteneur ou sans auteur commun. Un dépôt HAL au DOI erroné recopie souvent la pagination de ce DOI.
+    """
     signals: dict[DistinctWorkSignal, None] = {}
+    no_common_author = bool(
+        cited.author_names and own.author_names and not cited.author_names & own.author_names
+    )
     if _has_container_title(cited) != _has_container_title(own):
         signals[DistinctWorkSignal.CONTAINER_TITLE] = None
-    elif cited.pages and own.pages and cited.pages[0] == own.pages[0]:
+    elif cited.pages and own.pages and cited.pages[0] == own.pages[0] and not no_common_author:
         return []
     if (
         cited.pages
@@ -185,10 +200,10 @@ def distinct_work_signals(cited: IssuerRecord, own: IssuerRecord) -> list[Distin
     for record, other in ((cited, own), (own, cited)):
         signals.update(dict.fromkeys(_datacite_signals(record, other)))
     types = (cited.doc_type, own.doc_type)
-    if any(a in CONTAINER_DOC_TYPES and b in CONTENT_DOC_TYPES for a, b in (types, types[::-1])):
+    if any(_contains(a, b) for a, b in (types, types[::-1])):
         signals[DistinctWorkSignal.CONTAINER_TYPE] = None
     if (cited.doc_type == DocType.PEER_REVIEW) != (own.doc_type == DocType.PEER_REVIEW):
         signals[DistinctWorkSignal.PEER_REVIEW] = None
-    if cited.author_names and own.author_names and not cited.author_names & own.author_names:
+    if no_common_author:
         signals[DistinctWorkSignal.NO_COMMON_AUTHOR] = None
     return list(signals)
