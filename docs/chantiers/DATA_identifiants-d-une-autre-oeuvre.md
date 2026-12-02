@@ -139,10 +139,6 @@ Les signaux réunis retirent 103 des 116 paires d'œuvres distinctes, et 4 des 1
   - Correctif : l'émetteur de l'identifiant propre d'un agrégateur est son DOI, à défaut son identifiant HAL, à défaut son NNT. 26 retraits justes de plus. 9 retraits disparaissent : 7 justes (introduction d'un ouvrage sans pagination dans HAL), 1 à tort (thèse au nom composé), 1 neutre.
   - Revue de 12 publications scindées : 11 séparations justes, 1 à tort (traduction imprimée à d'autres pages, déjà connue).
 
-### Phase 4 — Documentation
-
-- [ ] Mise à jour de la documentation : correction des métadonnées, réconciliation.
-
 ## Questions ouvertes
 
 - Mesure de la distance des titres : part de mots communs (`distant_titles`) ou distance de Jaro-Winkler.
