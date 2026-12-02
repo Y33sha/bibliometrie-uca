@@ -203,6 +203,37 @@ def test_les_titres_de_chaque_langue_d_une_these_ecartent_la_paire(sa_sync_conn)
     assert _status(conn, citing, SourceIdentifierType.NNT, nnt) is None
 
 
+def test_un_agregateur_derive_d_un_depot_hal_est_compare_au_depot(sa_sync_conn):
+    """L'enregistrement OpenAlex reprend le titre du DOI cité : son dépôt HAL d'origine décrit une autre œuvre."""
+    conn = sa_sync_conn
+    _hal_deposit(
+        conn, "coccinelle un systeme d elevage laitier de montagne eco citoyen", doc_type="poster"
+    )
+    _record(
+        conn,
+        source="datacite",
+        source_id=_DOI,
+        title_normalized="low mountain ruminant farming systems facility",
+        doc_type="other",
+        raw_doc_type="Service",
+        doi=_DOI,
+    )
+    openalex = _record(
+        conn,
+        source="openalex",
+        source_id="W3",
+        title_normalized="low mountain ruminant farming systems facility",
+        doc_type="conference_abstract",
+        identifiers=[
+            SourceIdentifier(SourceIdentifierType.HAL_ID, _HAL_ID, SourceIdentifierRole.DERIVED),
+            SourceIdentifier(SourceIdentifierType.DOI, _DOI, SourceIdentifierRole.SECONDARY),
+        ],
+    )
+
+    assert _apply(conn) == 1
+    assert _status(conn, openalex, SourceIdentifierType.DOI, _DOI) == IDENTIFIER_OF_ANOTHER_WORK
+
+
 def test_un_identifiant_retire_par_une_autre_regle_reste_retire(sa_sync_conn):
     conn = sa_sync_conn
     _hal_deposit(

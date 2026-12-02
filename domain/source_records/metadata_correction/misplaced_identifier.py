@@ -1,6 +1,6 @@
 """Identifiant cité par un enregistrement source qui désigne une autre œuvre.
 
-Un enregistrement source cite en rôle `secondary` l'identifiant d'une autre source : identifiant HAL, DOI, NNT. L'émetteur de cet identifiant est comparé à l'émetteur de l'identifiant propre de l'enregistrement source : l'enregistrement source lui-même, ou pour un agrégateur l'émetteur de son DOI propre. `IssuerRecord` décrit chacun des deux émetteurs.
+Un enregistrement source cite en rôle `secondary` l'identifiant d'une autre source : identifiant HAL, DOI, NNT. L'émetteur de cet identifiant est comparé à l'émetteur de l'identifiant propre de l'enregistrement source : l'enregistrement source lui-même, ou pour un agrégateur l'émetteur de son identifiant propre (`OWN_ISSUER_PRIORITY`). `IssuerRecord` décrit chacun des deux émetteurs.
 
 Seules les paires aux titres éloignés sont jugées (`is_candidate`). Une même première page désigne la même œuvre, sauf face à un titre de conteneur ou sans auteur commun. Sinon, un seul signal d'œuvres distinctes suffit (`distinct_work_signals`) : l'enregistrement source perd l'identifiant cité (`IDENTIFIER_OF_ANOTHER_WORK`).
 """
@@ -23,6 +23,14 @@ ISSUER_SOURCES: dict[SourceIdentifierType, tuple[Source, ...]] = {
     SourceIdentifierType.DOI: (Source.CROSSREF, Source.DATACITE),
 }
 """Sources émettrices de chaque type d'identifiant jugé. Pour un DOI, Crossref prime sur DataCite."""
+
+OWN_ISSUER_PRIORITY: tuple[tuple[SourceIdentifierType, Source], ...] = (
+    (SourceIdentifierType.DOI, Source.CROSSREF),
+    (SourceIdentifierType.DOI, Source.DATACITE),
+    (SourceIdentifierType.HAL_ID, Source.HAL),
+    (SourceIdentifierType.NNT, Source.THESES),
+)
+"""Émetteur de l'identifiant propre d'un agrégateur, par ordre de priorité : son DOI, à défaut son identifiant HAL, à défaut son NNT."""
 
 EXCLUDED_HOLDER_SOURCES = frozenset({Source.WOS})
 """Sources dont les identifiants cités restent hors de la règle."""

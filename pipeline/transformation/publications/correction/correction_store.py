@@ -28,6 +28,7 @@ from domain.source_records.metadata_correction.misplaced_identifier import (
     EXCLUDED_HOLDER_SOURCES,
     IDENTIFIER_OF_ANOTHER_WORK,
     ISSUER_SOURCES,
+    OWN_ISSUER_PRIORITY,
     IssuerRecord,
     page_span,
 )
@@ -175,7 +176,7 @@ class CitedIdentifierPair(NamedTuple):
     cited_issuer_id: int
     """Émetteur de l'identifiant cité, ou de sa cible dans `doi_targets`."""
     own_issuer_id: int
-    """Émetteur de l'identifiant propre : l'émetteur du DOI propre d'un agrégateur, à défaut l'enregistrement source qui cite."""
+    """Émetteur de l'identifiant propre : pour un agrégateur, l'émetteur de son identifiant propre (`OWN_ISSUER_PRIORITY`), à défaut l'enregistrement source qui cite."""
 
 
 class IdentifierStatusUpdate(NamedTuple):
@@ -345,7 +346,18 @@ _RECORD_DOIS_SQL = f"""
 """
 """DOI de rôle autre que `related` de chaque enregistrement source, quel que soit leur statut."""
 
-_DOI_ISSUERS_SQL = in_clause(ISSUER_SOURCES[SourceIdentifierType.DOI])
+_OWN_ISSUER_JOIN_SQL = " OR ".join(
+    f"(oi.id_type = '{id_type.value}' AND d.source = '{source.value}')"
+    for id_type, source in OWN_ISSUER_PRIORITY
+)
+_OWN_ISSUER_RANK_SQL = (
+    "CASE "
+    + " ".join(
+        f"WHEN oi.id_type = '{id_type.value}' AND d.source = '{source.value}' THEN {rank}"
+        for rank, (id_type, source) in enumerate(OWN_ISSUER_PRIORITY)
+    )
+    + " END"
+)
 _CITED_ISSUERS_SQL = "\n    UNION ALL\n".join(
     f"""
     SELECT c.holder_id, c.holder_source, c.id_type, c.id_value, n.id AS cited_issuer_id
@@ -374,10 +386,10 @@ _CITED_IDENTIFIER_PAIRS = text(f"""
     FROM issued s
     LEFT JOIN LATERAL (
         SELECT d.id FROM source_record_identifiers oi
-        JOIN source_records d ON d.source IN {_DOI_ISSUERS_SQL} AND d.source_id = oi.id_value
-        WHERE oi.source_record_id = s.holder_id AND oi.id_type = '{SourceIdentifierType.DOI.value}'
+        JOIN source_records d ON d.source_id = oi.id_value AND ({_OWN_ISSUER_JOIN_SQL})
+        WHERE oi.source_record_id = s.holder_id
           AND oi.removed_by IS NULL AND oi.role IN {in_clause(STRONG_ROLES)}
-        ORDER BY d.source = '{Source.DATACITE.value}', d.source_id
+        ORDER BY {_OWN_ISSUER_RANK_SQL}, d.source_id
         LIMIT 1
     ) o ON s.holder_source IN {in_clause(AGGREGATOR_SOURCES)}
 """)  # noqa: S608 — listes construites depuis les énumérations
