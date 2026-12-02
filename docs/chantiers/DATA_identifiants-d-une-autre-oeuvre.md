@@ -75,7 +75,7 @@ Les signaux réunis retirent 103 des 116 paires d'œuvres distinctes, et 4 des 1
 
 ## Décisions
 
-- WoS est hors du chantier : l'abonnement prend fin.
+- WoS est hors du chantier : l'abonnement prend fin. Appliquée à WoS, la règle retirerait 22 identifiants, presque tous des traductions : les noms d'auteur de WoS diffèrent de ceux de Crossref.
 - Les NNT passent par la règle commune. Un enregistrement theses.fr compte tous ses titres : son titre et ses titres de chaque langue (`source_extras.titles`).
 - Un seul cas de retrait : `IDENTIFIANT_D_UNE_AUTRE_OEUVRE`, quel que soit le type de l'identifiant.
 - La règle compare l'émetteur de l'identifiant cité à l'émetteur de l'identifiant propre de l'enregistrement source : le dépôt HAL pour HAL, l'émetteur du DOI propre (Crossref ou DataCite) pour OpenAlex et ScanR. Œuvres distinctes : l'enregistrement source perd l'identifiant cité.
@@ -126,12 +126,16 @@ Les signaux réunis retirent 103 des 116 paires d'œuvres distinctes, et 4 des 1
   - Paires gardées du second tour : 9 œuvres distinctes sur 30. Ouvrage face à une contribution typée `other` ou `preprint`, recueil de résumés sans titre de conteneur, autre numéro de revue, autre article sans signal.
   - Types contenus élargis à `other` et `preprint` : 3 retraits justes et 1 retrait à tort de plus. Écarté.
   - Sur toutes les paires revues : 213 retraits justes sur 245 œuvres distinctes, 10 retraits à tort sur 156 mêmes œuvres. Les retraits à tort sont 5 situations : 3 traductions imprimées à d'autres pages, 2 « aucun auteur commun ».
-- [ ] Règle `IDENTIFIANT_D_UNE_AUTRE_OEUVRE`, à la place de `DOI_D_UNE_AUTRE_OEUVRE`, dans le module `misplaced_identifier.py`. Identifiants HAL, DOI et NNT de rôle `secondary`. Candidats : titres éloignés de tous les titres des deux émetteurs. Décision : signaux mesurés.
-- [ ] Migration des retraits `DOI_D_UNE_AUTRE_OEUVRE` en base.
-- [ ] DOI à cible : comparaison à l'émetteur de la cible.
-- [ ] Titre réduit au DOI ou générique, hors comparaison.
-- [ ] Forme secondaire DataCite : vérification ouvrage/chapitre (116411).
+- [x] Règle `IDENTIFIANT_D_UNE_AUTRE_OEUVRE`, à la place de `DOI_D_UNE_AUTRE_OEUVRE` : module `misplaced_identifier.py`, tâche `remove_misplaced_identifiers` de `metadata_correction`. Identifiants HAL, DOI et NNT de rôle `secondary`. Candidats : titres éloignés de tous les titres des deux émetteurs. Décision : signaux mesurés.
+  - Une même première page sans auteur commun désigne des œuvres distinctes : un dépôt HAL au DOI erroné recopie la pagination de ce DOI.
+  - Un livre face à un type `other` ou `preprint` compte comme conteneur face à contenu : 3 retraits justes de plus sur les paires revues, aucun à tort.
+- [ ] Migration des retraits `DOI_D_UNE_AUTRE_OEUVRE` en base : écrite (`7ddb367f5792`), à appliquer.
+- [x] DOI à cible : comparaison à l'émetteur de la cible.
+- [x] Titre réduit au DOI ou générique, hors comparaison.
+- [x] Forme secondaire DataCite (116411) : comparé au livre émetteur de la cible, le chapitre HAL perd le DOI Zenodo.
 - [ ] Effet sur le stock : publications scindées, revue d'un échantillon.
+  - Prévision : 563 retraits (354 DOI, 209 identifiants HAL). 194 retraits séparent deux enregistrements sources d'une même publication, dans 78 publications.
+  - Anciens retraits `DOI_D_UNE_AUTRE_OEUVRE` : 92 refaits, 24 rendus actifs, dont 18 sur des enregistrements WoS.
 
 ### Phase 4 — Documentation
 
