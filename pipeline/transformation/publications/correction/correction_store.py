@@ -48,8 +48,8 @@ from domain.source_records.metadata_correction.shared_doi import (
     FIGSHARE_COLLECTION_DOI_PREFIX,
     FIGSHARE_ITEM_DOI_PATTERN,
     DoiTarget,
+    DoiTargetDeclaration,
     DoiTargetRule,
-    SecondaryFormDeclaration,
 )
 from domain.source_records.metadata_correction.unary import (
     UNARY_IDENTIFIER_RULES,
@@ -58,7 +58,7 @@ from domain.source_records.metadata_correction.unary import (
 )
 from domain.source_records.notices import (
     CROSSREF_WITHDRAWAL_UPDATE,
-    corrected_work_doi,
+    declared_corrected_doi,
     withdrawn_original_doi,
 )
 from domain.source_records.source_extras import SourceExtra, titles_by_language
@@ -139,12 +139,12 @@ class SerialCorrectionUpdate(NamedTuple):
     corrections: dict[str, JsonValue]
 
 
-class SecondaryFormRow(NamedTuple):
-    """Déclaration de forme secondaire d'un enregistrement source."""
+class DoiTargetDeclarationRow(NamedTuple):
+    """Déclaration de la cible d'un DOI par un enregistrement source."""
 
     doi: str
     """DOI d'avant correction, en minuscules."""
-    declaration: SecondaryFormDeclaration
+    declaration: DoiTargetDeclaration
 
 
 class CitedIdentifierPair(NamedTuple):
@@ -618,8 +618,8 @@ class SourceRecordCorrectionStore:
         )
         return frozenset(rows.scalars())
 
-    def fetch_secondary_form_declarations(self) -> list[SecondaryFormRow]:
-        """Renvoie les déclarations de forme secondaire, une par enregistrement source : DOI déclaré forme secondaire d'une œuvre principale présente en base. Un DOI inconnu de doi.org, déclaré ou cible, est écarté."""
+    def fetch_doi_target_declarations(self) -> list[DoiTargetDeclarationRow]:
+        """Renvoie les déclarations de cible, une par enregistrement source : DOI déclaré version, copie ou pièce d'un DOI présent en base. Un DOI inconnu de doi.org, déclaré ou cible, est écarté."""
         rows = self._conn.execute(
             text(f"""
                 WITH record_dois AS ({_RECORD_DOIS_SQL}),
@@ -660,19 +660,19 @@ class SourceRecordCorrectionStore:
                     WHERE sr.source = '{Source.DATACITE.value}'
                       AND d.role = '{SourceIdentifierRole.PRIMARY.value}'
                 ),
-                -- La règle de même œuvre lit le type de l'enregistrement source DataCite dont les
-                -- `related_identifiers` mentionnent la cible. Quand un enregistrement mentionne plusieurs
-                -- cibles, la version (concept) prime sur la variante.
-                same_work AS (
+                -- La règle de même publication (`declares_same_publication`) lit le type de l'enregistrement
+                -- source DataCite dont les `related_identifiers` mentionnent la cible. Quand un enregistrement
+                -- mentionne plusieurs cibles, la version (concept) prime sur la copie.
+                declarations AS (
                     SELECT DISTINCT ON (declarant_id)
-                           declarant_id, doc_type, secondary_doi, canonical_doi, same_work_case
+                           declarant_id, doc_type, declared_doi, target_doi, target_rule
                     FROM (
                         SELECT
                             sr.id AS declarant_id,
                             sr.doc_type,
-                            own.doi AS secondary_doi,
-                            rel->>'doi' AS canonical_doi,
-                            {_DATACITE_CASE_SQL} AS same_work_case
+                            own.doi AS declared_doi,
+                            rel->>'doi' AS target_doi,
+                            {_DATACITE_CASE_SQL} AS target_rule
                         FROM source_records sr
                         JOIN datacite_dois own ON own.id = sr.id
                         CROSS JOIN LATERAL jsonb_array_elements({source_extra_json(SourceExtra.RELATED_IDENTIFIERS)}) rel
@@ -689,9 +689,9 @@ class SourceRecordCorrectionStore:
                         SELECT
                             sr.id AS declarant_id,
                             sr.doc_type,
-                            own.doi AS secondary_doi,
-                            rel->>'doi' AS canonical_doi,
-                            '{DoiTargetRule.DATACITE_PACKAGE_PIECE.value}' AS same_work_case
+                            own.doi AS declared_doi,
+                            rel->>'doi' AS target_doi,
+                            '{DoiTargetRule.DATACITE_PACKAGE_PIECE.value}' AS target_rule
                         FROM source_records sr
                         JOIN datacite_dois own ON own.id = sr.id
                         CROSS JOIN LATERAL jsonb_array_elements({source_extra_json(SourceExtra.RELATED_IDENTIFIERS)}) rel
@@ -708,9 +708,9 @@ class SourceRecordCorrectionStore:
                         SELECT
                             sr.id AS declarant_id,
                             sr.doc_type,
-                            piece.doi AS secondary_doi,
-                            c.doi AS canonical_doi,
-                            '{DoiTargetRule.DATACITE_PACKAGE_PIECE.value}' AS same_work_case
+                            piece.doi AS declared_doi,
+                            c.doi AS target_doi,
+                            '{DoiTargetRule.DATACITE_PACKAGE_PIECE.value}' AS target_rule
                         FROM source_records sr
                         JOIN figshare_items piece ON piece.id = sr.id
                         JOIN figshare_collections c
@@ -720,23 +720,21 @@ class SourceRecordCorrectionStore:
                          AND c.publication_year = sr.publication_year
                         WHERE sr.title_normalized ~ '{FIGSHARE_ADDITIONAL_FILE_TITLE_PATTERN}'
                     ) s
-                    WHERE s.canonical_doi NOT IN (SELECT d FROM unresolved_dois)
-                      AND s.secondary_doi NOT IN (SELECT d FROM unresolved_dois)
+                    WHERE s.target_doi NOT IN (SELECT d FROM unresolved_dois)
+                      AND s.declared_doi NOT IN (SELECT d FROM unresolved_dois)
                     ORDER BY declarant_id,
-                             same_work_case = '{DoiTargetRule.DATACITE_VERSION_TO_CONCEPT.value}' DESC,
-                             canonical_doi
+                             target_rule = '{DoiTargetRule.DATACITE_VERSION_TO_CONCEPT.value}' DESC,
+                             target_doi
                 )
-                SELECT declarant_id AS id, doc_type, secondary_doi AS doi,
-                       canonical_doi AS target_doi, same_work_case AS rule
-                FROM same_work
+                SELECT declarant_id AS id, doc_type, declared_doi AS doi, target_doi,
+                       target_rule AS rule
+                FROM declarations
             """)
         ).all()
         return [
-            SecondaryFormRow(
+            DoiTargetDeclarationRow(
                 row.doi,
-                SecondaryFormDeclaration(
-                    row.id, row.doc_type, row.target_doi, DoiTargetRule(row.rule)
-                ),
+                DoiTargetDeclaration(row.id, row.doc_type, row.target_doi, DoiTargetRule(row.rule)),
             )
             for row in rows
         ]
@@ -818,7 +816,7 @@ class SourceRecordCorrectionStore:
                 doc_type=row.doc_type,
                 raw_doc_type=row.raw_doc_type,
                 pages=page_span(row.first_page, row.last_page),
-                corrected_doi=corrected_work_doi(
+                corrected_doi=declared_corrected_doi(
                     {SourceExtra.UPDATE_TO: row.update_to}, row.source_id
                 )
                 if row.source == Source.CROSSREF and row.doc_type in NOTICE_DOC_TYPES

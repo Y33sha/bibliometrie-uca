@@ -1,6 +1,6 @@
 """Orchestrateur de la phase de correction des métadonnées.
 
-Quatre passes se succèdent. La correction unaire reclasse le type de document d'après le type de la revue. Le calcul des cibles des DOI précède le retrait des identifiants d'un autre document, qui juge le DOI d'une forme secondaire d'après sa cible. Le calcul de `is_matchable` vient en dernier : il lit le DOI, les identifiants, les liens et les cibles corrigés par les passes précédentes.
+Quatre passes se succèdent. La correction unaire reclasse le type de document d'après le type de la revue. Le calcul des cibles des DOI précède le retrait des identifiants mal attribués, qui juge un DOI à cible d'après sa cible. Le calcul de `is_matchable` vient en dernier : il lit le DOI, les identifiants, les liens et les cibles corrigés par les passes précédentes.
 
 La phase assemble ensuite un bilan : les compteurs des passes, et la ventilation par règle déclenchée, de la plus fréquente à la moins fréquente.
 """

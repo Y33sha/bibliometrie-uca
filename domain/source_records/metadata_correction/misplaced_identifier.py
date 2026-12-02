@@ -77,7 +77,7 @@ class IssuerRecord:
     author_names: frozenset[str] = frozenset()
     """Noms de famille normalisés des contributions sources individuelles."""
     corrected_doi: str | None = None
-    """Pour un avis Crossref, DOI du document corrigé (`corrected_work_doi`)."""
+    """Pour un avis Crossref, DOI du document corrigé (`declared_corrected_doi`)."""
 
 
 _CONTAINER_TITLE = re.compile(

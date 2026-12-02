@@ -3,7 +3,7 @@
 Tâches (`pipeline.graph`), dans l'ordre du graphe :
 
 - **correct_source_records** applique à chaque enregistrement source les règles de correction (`correct_source_record`). Il retire les identifiants et les liens des dépôts HAL introuvables, et les DOI inconnus de doi.org.
-- **doi_targets** donne une cible au DOI des formes secondaires DataCite d'une œuvre présente en base.
+- **doi_targets** donne une cible au DOI d'une version, d'une copie de repository ou d'une pièce de dataset, déclaré par un enregistrement source DataCite.
 - **remove_misplaced_identifiers** retire les identifiants mal attribués : identifiant HAL, DOI ou NNT de rôle `secondary` dont l'émetteur décrit un autre document.
 - **decide_matchability** écarte de la réconciliation des enregistrements sources (`is_matchable`), d'après les valeurs corrigées.
 
@@ -78,7 +78,7 @@ _CHILDREN = (
     ),
     Task(
         "doi_targets",
-        summary="Relie le DOI d'une forme secondaire, comme une version Zenodo, au DOI de l'œuvre.",
+        summary="Relie le DOI d'une version, d'une copie de repository ou d'une pièce de dataset au DOI de la publication.",
         reads=(
             *(
                 f"source_records.{column}"
@@ -99,7 +99,7 @@ _CHILDREN = (
         ),
         writes=("doi_targets", "source_record_keys_queue"),
         previous_runs=("source_records", "source_record_identifiers.removed_by", "doi_targets"),
-        section="Cibles des DOI de formes secondaires",
+        section="Cibles des DOI des versions, copies et pièces de dataset",
         run=in_transaction(doi_targets.run),
     ),
     Task(

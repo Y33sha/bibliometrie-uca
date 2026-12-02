@@ -33,7 +33,7 @@ class MetadataForCorrection:
     serial_title: str | None = None
     urls: list[str] | None = None
     self_declared_preprint: bool | None = None
-    """L'enregistrement source déclare la relation Crossref `is-preprint-of` : il est le preprint d'une autre œuvre."""
+    """L'enregistrement source déclare la relation Crossref `is-preprint-of` : il est le preprint d'un autre document."""
     declares_conference: bool | None = None
     """L'enregistrement source nomme son congrès (Crossref `event`, ou `assertion` Springer)."""
     registrant_publisher_types: frozenset[str] = frozenset()
@@ -46,7 +46,7 @@ class MetadataForCorrection:
     author_count: int | None = None
     """`source_records.author_count` : contributions sources d'auteur non collectives."""
     crossref_update_types: list[str] | None = None
-    """Types des mises à jour déclarées par l'enregistrement source vers une autre œuvre (Crossref `update-to`)."""
+    """Types des mises à jour déclarées par l'enregistrement source vers un autre document (Crossref `update-to`)."""
 
     @classmethod
     def for_publication(
@@ -377,7 +377,7 @@ _RULES: dict[MetadataCorrectionRule, _Rule] = {
         lambda f: f.serial_id is None and _preprint_server_dois(f),
         DocType.PREPRINT,
     ),
-    # L'enregistrement source se déclare preprint d'une autre œuvre (relation Crossref `is-preprint-of`). La déclaration prime sur tout type de document, absent compris.
+    # L'enregistrement source se déclare preprint d'un autre document (relation Crossref `is-preprint-of`). La déclaration prime sur tout type de document, absent compris.
     MetadataCorrectionRule.PREPRINT_RELATION_TO_PREPRINT: _Rule(
         None, lambda f: bool(f.self_declared_preprint), DocType.PREPRINT
     ),
@@ -415,13 +415,13 @@ _RULES: dict[MetadataCorrectionRule, _Rule] = {
         ),
         DocType.RETRACTION,
     ),
-    # Rétractation déclarée à Crossref vers une autre œuvre ⇒ `retraction`. Crossref type les avis `journal-article`.
+    # Rétractation déclarée à Crossref vers un autre document ⇒ `retraction`. Crossref type les avis `journal-article`.
     MetadataCorrectionRule.CROSSREF_RETRACTION_UPDATE_TO_RETRACTION: _Rule(
         _NOTICE_CANDIDATE_TYPES,
         lambda f: notice_doc_type(f.crossref_update_types or ()) == DocType.RETRACTION,
         DocType.RETRACTION,
     ),
-    # Correction déclarée à Crossref vers une autre œuvre ⇒ `erratum`. Évaluée après la règle de titre des avis de rétractation : Elsevier déclare ses avis de rétractation comme des errata.
+    # Correction déclarée à Crossref vers un autre document ⇒ `erratum`. Évaluée après la règle de titre des avis de rétractation : Elsevier déclare ses avis de rétractation comme des errata.
     MetadataCorrectionRule.CROSSREF_CORRECTION_UPDATE_TO_ERRATUM: _Rule(
         _NOTICE_CANDIDATE_TYPES,
         lambda f: notice_doc_type(f.crossref_update_types or ()) == DocType.ERRATUM,

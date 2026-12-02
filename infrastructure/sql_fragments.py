@@ -446,12 +446,12 @@ def declares_conference_sql(alias: str = "sr") -> str:
 
 
 def self_declared_preprint_sql(alias: str = "sr") -> str:
-    """Renvoie la condition vraie quand l'enregistrement source aliasé `alias` déclare être le preprint d'une autre œuvre."""
+    """Renvoie la condition vraie quand l'enregistrement source aliasé `alias` déclare être le preprint d'un autre document."""
     return f"COALESCE(jsonb_exists({source_extra_json(SourceExtra.RELATION, alias)}, '{CROSSREF_PREPRINT_OF}'), false)"
 
 
 def crossref_update_types_sql(alias: str = "sr") -> str:
-    """Renvoie le tableau des types des mises à jour déclarées par l'enregistrement source aliasé `alias` vers une autre œuvre (Crossref `update-to`). Le `source_id` d'un enregistrement source Crossref est son DOI."""
+    """Renvoie le tableau des types des mises à jour déclarées par l'enregistrement source aliasé `alias` vers un autre document (Crossref `update-to`). Le `source_id` d'un enregistrement source Crossref est son DOI."""
     return (
         f"ARRAY(SELECT DISTINCT u ->> 'type' FROM jsonb_array_elements("
         f"COALESCE({source_extra_json(SourceExtra.UPDATE_TO, alias)}, '[]')) u "

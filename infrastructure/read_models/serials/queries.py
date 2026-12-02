@@ -9,8 +9,8 @@ from domain.documents.identifiers import issn_search_prefix
 from domain.normalize import normalize_text
 from domain.serials.containers import (
     SerialDocument,
-    conference_work_share,
-    holds_mostly_conference_works,
+    conference_publication_share,
+    holds_mostly_conference_publications,
 )
 from domain.serials.doi_namespaces import DoiNamespace, namespace_candidates, resolve_serial
 from domain.serials.serial import (
@@ -265,16 +265,16 @@ class SerialQueries:
         self._conn = conn
 
     def likely_proceedings(self) -> LikelyProceedingsResponse:
-        """Renvoie les revues typées `journal` dont la majorité stricte des œuvres sont de congrès (`conference_work_share`)."""
+        """Renvoie les revues typées `journal` dont la majorité stricte des publications sont de congrès (`conference_publication_share`)."""
         documents: dict[int, list[SerialDocument]] = defaultdict(list)
         for r in self._conn.execute(text(_JOURNAL_DOCUMENTS)):
             documents[r.serial_id].append(
                 SerialDocument(r.id, r.publication_id, r.source, r.raw_doc_type)
             )
         shares = {
-            serial_id: conference_work_share(docs)
+            serial_id: conference_publication_share(docs)
             for serial_id, docs in documents.items()
-            if holds_mostly_conference_works(docs)
+            if holds_mostly_conference_publications(docs)
         }
         rows = self._conn.execute(
             text(f"""
@@ -288,12 +288,12 @@ class SerialQueries:
         items = [
             LikelyProceedingsItem(
                 serial=_serial_list_item(r),
-                conference_works=shares[r.id][0],
-                works=shares[r.id][1],
+                conference_publications=shares[r.id][0],
+                publications=shares[r.id][1],
             )
             for r in rows
         ]
-        items.sort(key=lambda i: (bool(i.serial.issns), -i.works, i.serial.id))
+        items.sort(key=lambda i: (bool(i.serial.issns), -i.publications, i.serial.id))
         return LikelyProceedingsResponse(serials=items)
 
     def doi_namespace_conflicts(self) -> DoiNamespaceConflictsResponse:

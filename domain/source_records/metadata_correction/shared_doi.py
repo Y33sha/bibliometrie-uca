@@ -1,6 +1,6 @@
 """Cible du DOI partagé par plusieurs enregistrements sources.
 
-Une forme secondaire DataCite (version, variante, pièce d'un jeu de données) qui déclare son œuvre principale, présente en base, donne au DOI partagé une cible : le DOI de cette œuvre (`doi_target`). Un DOI à suffixe de version a pour cible sa forme sans version ou sa version la plus récente (`version_targets`).
+Un enregistrement source DataCite déclare son DOI version, copie de repository ou pièce de dataset d'un autre DOI, présent en base : cet autre DOI devient la cible du DOI déclaré (`doi_target`). Un DOI à suffixe de version a pour cible sa forme sans version ou sa version la plus récente (`version_targets`).
 """
 
 from collections import defaultdict
@@ -13,7 +13,7 @@ from domain.documents.identifiers import doi_version, same_registrant
 
 
 class DoiTargetRule(StrEnum):
-    """Règle qui donne une cible au DOI d'une forme secondaire. Inscrite dans `doi_targets.rule`."""
+    """Règle qui donne une cible à un DOI. Inscrite dans `doi_targets.rule`."""
 
     DATACITE_VERSION_TO_CONCEPT = "DATACITE_VERSION_TO_CONCEPT"
     """Version → concept (`IsVersionOf`)."""
@@ -31,7 +31,7 @@ DATACITE_DIRECT_CONVERGENCE: dict[str, DoiTargetRule] = {
     "IsVersionOf": DoiTargetRule.DATACITE_VERSION_TO_CONCEPT,
     "IsVariantFormOf": DoiTargetRule.DATACITE_VARIANT_TO_PRIMARY,
 }
-"""Types de relation DataCite qui désignent l'œuvre principale par son DOI. La requête des candidats en tire son `CASE` et son filtre."""
+"""Types de relation DataCite qui désignent la cible par son DOI. La requête des déclarations en tire son `CASE` et son filtre."""
 DATACITE_PACKAGE_PIECE_RELATION = "IsPartOf"
 """Pièce d'un package : la requête exige en plus que le parent soit un dataset présent en base."""
 
@@ -42,20 +42,20 @@ FIGSHARE_ADDITIONAL_FILE_TITLE_PATTERN = r"^additional file( [0-9]+)? of "
 """Préfixe du titre normalisé (`normalize_text`) d'un fichier complémentaire figshare."""
 
 
-def declares_same_work(
+def declares_same_publication(
     case: DoiTargetRule, doc_type: str | None, own_doi: str | None, target_doi: str | None
 ) -> bool:
-    """Vrai si la relation déclarée par un enregistrement source réunit son DOI `own_doi` et `target_doi` en une seule œuvre.
+    """Vrai si la relation déclarée par un enregistrement source réunit son DOI `own_doi` et `target_doi` en une seule publication.
 
-    Une pièce de dataset rejoint son parent, et deux DOI d'un même registrant forment une seule œuvre. Entre deux registrants, une copie de repository rejoint la forme publiée, sauf un enregistrement source `preprint`. Une version d'un autre registrant relie deux œuvres, comme un preprint arXiv et l'article publié.
+    Une pièce de dataset rejoint son parent, et deux DOI d'un même registrant forment une seule publication. Entre deux registrants, une copie de repository rejoint la version publiée, sauf un enregistrement source `preprint`. Une version d'un autre registrant relie deux publications, comme un preprint arXiv et l'article publié.
     """
     if case is DoiTargetRule.DATACITE_PACKAGE_PIECE or same_registrant(own_doi, target_doi):
         return True
     return case is DoiTargetRule.DATACITE_VARIANT_TO_PRIMARY and doc_type != DocType.PREPRINT
 
 
-class SecondaryFormDeclaration(NamedTuple):
-    """Enregistrement source qui déclare son DOI forme secondaire de l'œuvre principale `target_doi`, présente en base, sous la règle `rule`."""
+class DoiTargetDeclaration(NamedTuple):
+    """Enregistrement source qui déclare son DOI version, copie ou pièce de `target_doi`, présent en base, sous la règle `rule`."""
 
     id: int
     doc_type: str | None
@@ -65,20 +65,21 @@ class SecondaryFormDeclaration(NamedTuple):
 
 
 class DoiTarget(NamedTuple):
-    """Cible du DOI d'une forme secondaire : le DOI de l'œuvre principale, et la règle qui relie les deux DOI."""
+    """Cible d'un DOI, et la règle qui relie les deux DOI."""
 
     doi: str
     target_doi: str
     rule: DoiTargetRule
 
 
-def doi_target(declarations: Iterable[SecondaryFormDeclaration], *, doi: str) -> DoiTarget | None:
-    """Renvoie la cible de `doi` quand un enregistrement source le déclare forme secondaire d'une autre forme de la même œuvre (cf. `declares_same_work`) : version → concept, variante → version publiée, fichier → dépôt parent."""
+def doi_target(declarations: Iterable[DoiTargetDeclaration], *, doi: str) -> DoiTarget | None:
+    """Renvoie la cible de `doi` quand un enregistrement source le déclare version, copie ou pièce d'un autre DOI de la même publication (cf. `declares_same_publication`) : version → concept, copie → version publiée, fichier → dépôt parent."""
     declaration = next(
         (
             d
             for d in declarations
-            if d.target_doi != doi and declares_same_work(d.rule, d.doc_type, doi, d.target_doi)
+            if d.target_doi != doi
+            and declares_same_publication(d.rule, d.doc_type, doi, d.target_doi)
         ),
         None,
     )

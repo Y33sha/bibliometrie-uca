@@ -1,4 +1,4 @@
-"""Affiliations décalées d'OpenAlex (`domain.source_records.shifted_affiliations`). Les cas reprennent des œuvres OpenAlex réelles, affiliations abrégées."""
+"""Affiliations décalées d'OpenAlex (`domain.source_records.shifted_affiliations`). Les cas reprennent des documents OpenAlex réels, affiliations abrégées."""
 
 from domain.source_records.shifted_affiliations import unshifted_affiliations
 

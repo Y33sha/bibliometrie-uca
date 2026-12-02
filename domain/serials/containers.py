@@ -66,19 +66,19 @@ class SerialDocument(NamedTuple):
     raw_doc_type: str | None
 
     @property
-    def work(self) -> tuple[str, int]:
-        """Œuvre de l'enregistrement source : sa publication, à défaut l'enregistrement source lui-même."""
+    def publication_key(self) -> tuple[str, int]:
+        """Publication de l'enregistrement source, à défaut l'enregistrement source lui-même."""
         if self.publication_id is None:
             return ("record", self.record_id)
         return ("publication", self.publication_id)
 
 
-def conference_work_share(documents: Iterable[SerialDocument]) -> tuple[int, int]:
-    """Compte les œuvres de congrès et les œuvres d'une revue. Une œuvre est de congrès quand l'un de ses enregistrements sources au moins est un article de congrès."""
+def conference_publication_share(documents: Iterable[SerialDocument]) -> tuple[int, int]:
+    """Compte les publications de congrès et les publications d'une revue. Une publication est de congrès quand l'un de ses enregistrements sources au moins est un article de congrès. Un enregistrement source sans publication compte pour une publication."""
     conference: dict[tuple[str, int], bool] = {}
     for d in documents:
         is_paper = DocType.CONFERENCE_PAPER in _doc_types(d.raw_doc_type, d.source)
-        conference[d.work] = conference.get(d.work, False) or is_paper
+        conference[d.publication_key] = conference.get(d.publication_key, False) or is_paper
     return sum(conference.values()), len(conference)
 
 
@@ -92,12 +92,12 @@ def is_proceedings_title_without_issn(title: str, *, has_issn: bool) -> bool:
     return not has_issn and names_proceedings(title)
 
 
-def holds_mostly_conference_works(
-    documents: Iterable[SerialDocument], *, min_works: int = 1
+def holds_mostly_conference_publications(
+    documents: Iterable[SerialDocument], *, min_publications: int = 1
 ) -> bool:
-    """Vrai si une revue a au moins `min_works` œuvres, en majorité stricte de congrès (`conference_work_share`)."""
-    conference, works = conference_work_share(documents)
-    return works >= min_works and conference * 2 > works
+    """Vrai si une revue a au moins `min_publications` publications, en majorité stricte de congrès (`conference_publication_share`)."""
+    conference, publications = conference_publication_share(documents)
+    return publications >= min_publications and conference * 2 > publications
 
 
 def holds_mostly_articles(documents: Iterable[SerialDocument]) -> bool:

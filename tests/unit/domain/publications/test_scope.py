@@ -86,13 +86,13 @@ class TestIsMatchable:
         ]
         assert not is_matchable(_facts("openalex", identifiers=identifiers))
 
-    def test_datacite_record_of_a_secondary_form_is_excluded(self):
+    def test_datacite_record_of_a_version_is_excluded(self):
         """L'enregistrement source DataCite d'une version Zenodo, avec son concept en base."""
         version = "10.5281/zenodo.10"
         record = _facts("datacite", doi=version, target_recorded=True)
         assert not is_matchable(record)
 
-    def test_other_record_with_the_doi_of_a_secondary_form_is_kept(self):
+    def test_other_record_with_the_doi_of_a_version_is_kept(self):
         """Un dépôt HAL au DOI d'une version Zenodo est gardé, même quand la version est écartée."""
         record = _facts(doi="10.5281/zenodo.10", target_recorded=True)
         assert is_matchable(record)
@@ -140,7 +140,7 @@ class TestIsMatchable:
         )
 
     def test_related_doi_alone_does_not_keep_an_aggregator_record(self):
-        """Un DOI `related` désigne une autre œuvre."""
+        """Un DOI `related` désigne un autre document."""
         related = _id(SourceIdentifierType.DOI, "10.1/x", role=SourceIdentifierRole.RELATED)
         assert not is_matchable(_facts("openalex", identifiers=[related]))
 

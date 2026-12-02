@@ -1,7 +1,7 @@
 # STATUS: oneshot (2026-11-16)
 """Fait sortir du stock les publications d'errata et d'avis de rétractation, exclues des publications (`OUT_OF_SCOPE_DOC_TYPES`).
 
-Passent en file de réconciliation les enregistrements sources des publications de type `erratum` ou `retraction`, et les enregistrements sources de ces types rattachés à une autre publication. La réconciliation détache les enregistrements sources d'erratum et d'avis. La publication d'un avis disparaît. Les autres enregistrements sources rejoignent la publication de leur œuvre.
+Passent en file de réconciliation les enregistrements sources des publications de type `erratum` ou `retraction`, et les enregistrements sources de ces types rattachés à une autre publication. La réconciliation détache les enregistrements sources d'erratum et d'avis. La publication d'un avis disparaît. Les autres enregistrements sources rejoignent leur publication.
 
 Usage :
     uv run python -m interfaces.cli.oneshot.requeue_notice_publications [--dry-run]

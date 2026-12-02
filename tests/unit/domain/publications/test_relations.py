@@ -6,7 +6,7 @@ from domain.publications.relations import (
     RelationType,
     extract_crossref_relations,
     extract_crossref_update_relations,
-    extract_datacite_distinct_works,
+    extract_datacite_distinct_publications,
     extract_datacite_relations,
     infer_shared_key_relation,
     inverse_relation,
@@ -41,7 +41,7 @@ class TestDataciteMapping:
         assert _DATACITE_MAP.get("IsDocumentedBy") == RelationType.IS_DESCRIBED_BY
 
     def test_out_of_scope(self):
-        # Citations, même œuvre, peer review, relation imprécise.
+        # Citations, version ou copie, peer review, relation imprécise.
         for raw in ("References", "Cites", "IsVersionOf", "IsVariantFormOf", "IsReviewedBy"):
             assert _DATACITE_MAP.get(raw) is None
 
@@ -71,7 +71,7 @@ class TestCrossrefMapping:
         assert _CROSSREF_MAP.get("has-part") == RelationType.IS_DESCRIBED_BY
 
     def test_out_of_scope(self):
-        # Peer review et commentaire (type `peer_review`), citations, même œuvre.
+        # Peer review et commentaire (type `peer_review`), citations, version.
         for raw in ("has-review", "is-review-of", "is-comment-on", "references", "is-version-of"):
             assert _CROSSREF_MAP.get(raw) is None
 
@@ -81,7 +81,7 @@ class TestExtractDatacite:
         source_extras = {
             "related_identifiers": [
                 {"doi": "10.1/sup", "relation_type": "IsSupplementTo"},
-                {"doi": "10.1/concept", "relation_type": "IsVersionOf"},  # même œuvre : exclu
+                {"doi": "10.1/concept", "relation_type": "IsVersionOf"},  # version : exclu
                 {"doi": "10.1/cited", "relation_type": "References"},  # citation : exclu
                 {"relation_type": "IsSupplementTo"},  # sans DOI : ignoré
             ]
@@ -106,8 +106,8 @@ class TestExtractDatacite:
         ]
 
 
-class TestExtractDataciteDistinctWorks:
-    """Relations de même œuvre qui franchissent un registrant : deux œuvres à relier."""
+class TestExtractDataciteDistinctPublications:
+    """Relations de version ou de copie qui franchissent un registrant : deux publications à relier."""
 
     @staticmethod
     def _meta(relation_type, doi):
@@ -115,13 +115,13 @@ class TestExtractDataciteDistinctWorks:
 
     def test_preprint_arxiv_vers_l_article_publie(self):
         source_extras = self._meta("IsVersionOf", "10.1007/jhep07(2023)066")
-        assert extract_datacite_distinct_works(
+        assert extract_datacite_distinct_publications(
             source_extras, "10.48550/arxiv.2210.12000", "preprint"
         ) == ["10.1007/jhep07(2023)066"]
 
     def test_copie_de_preprint_vers_l_article_publie(self):
         source_extras = self._meta("IsVariantFormOf", "10.1140/epjc/s10052-017-5315-6")
-        assert extract_datacite_distinct_works(
+        assert extract_datacite_distinct_publications(
             source_extras, "10.3204/pubdb-2017-13318", "preprint"
         ) == ["10.1140/epjc/s10052-017-5315-6"]
 
@@ -129,17 +129,25 @@ class TestExtractDataciteDistinctWorks:
         """La copie de repository de l'article publié rejoint l'article : aucune relation."""
         source_extras = self._meta("IsVariantFormOf", "10.1103/physrevd.105.012010")
         assert (
-            extract_datacite_distinct_works(source_extras, "10.18154/rwth-2022-02923", "article")
+            extract_datacite_distinct_publications(
+                source_extras, "10.18154/rwth-2022-02923", "article"
+            )
             == []
         )
 
     def test_version_du_meme_registrant_ecartee(self):
         source_extras = self._meta("IsVersionOf", "10.5281/zenodo.1")
-        assert extract_datacite_distinct_works(source_extras, "10.5281/zenodo.10", "dataset") == []
+        assert (
+            extract_datacite_distinct_publications(source_extras, "10.5281/zenodo.10", "dataset")
+            == []
+        )
 
     def test_autres_relations_ignorees(self):
         source_extras = self._meta("IsSupplementTo", "10.1103/x")
-        assert extract_datacite_distinct_works(source_extras, "10.48550/arxiv.1", "preprint") == []
+        assert (
+            extract_datacite_distinct_publications(source_extras, "10.48550/arxiv.1", "preprint")
+            == []
+        )
 
     def test_les_entrees_ecartees_laissent_passer_la_suivante(self):
         source_extras = {
@@ -149,7 +157,7 @@ class TestExtractDataciteDistinctWorks:
                 {"relation_type": "IsVersionOf", "doi": "10.1007/jhep07(2023)066"},
             ]
         }
-        assert extract_datacite_distinct_works(
+        assert extract_datacite_distinct_publications(
             source_extras, "10.48550/arxiv.2210.12000", "preprint"
         ) == ["10.1007/jhep07(2023)066"]
 
@@ -290,7 +298,7 @@ class TestInferSharedKeyRelation:
         assert infer_shared_key_relation("book_chapter", "book") == (RelationType.IS_PART_OF, False)
 
     def test_unexpected_couples_are_undefined(self):
-        # Deux exemplaires d'une même œuvre à DOI distincts, ou couple non typé : apparenté.
+        # Deux exemplaires d'une même publication à DOI distincts, ou couple non typé : apparenté.
         for a, b in [
             ("article", "article"),
             ("article", "conference_paper"),

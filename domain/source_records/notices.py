@@ -1,6 +1,6 @@
 """Avis (errata, avis de rétractation) : signaux propres à un enregistrement source.
 
-- Crossref déclare les mises à jour d'une œuvre (`update-to`, `updated-by`), avec leur type.
+- Crossref déclare les mises à jour d'un document (`update-to`, `updated-by`), avec leur type.
 - Le titre WoS d'un erratum est le titre de l'article corrigé, suivi de sa référence.
 """
 
@@ -43,8 +43,10 @@ def _single_updated_doi(
     return next(iter(declared)) if len(declared) == 1 else None
 
 
-def corrected_work_doi(source_extras: Mapping[str, JsonValue] | None, own_doi: str) -> str | None:
-    """Renvoie le DOI de l'œuvre corrigée ou rétractée, déclaré par un avis Crossref dans `update-to`. `None` sans déclaration, ou pour plusieurs œuvres déclarées."""
+def declared_corrected_doi(
+    source_extras: Mapping[str, JsonValue] | None, own_doi: str
+) -> str | None:
+    """Renvoie le DOI du document corrigé ou rétracté, déclaré par un avis Crossref dans `update-to`. `None` sans déclaration, ou pour plusieurs documents déclarés."""
     return _single_updated_doi(source_extras, own_doi, _NOTICE_UPDATES)
 
 
@@ -56,7 +58,7 @@ def withdrawn_original_doi(
 
 
 def notice_doc_type(update_types: Iterable[str]) -> DocType | None:
-    """Renvoie le type de document d'un enregistrement source qui déclare ces mises à jour vers une autre œuvre : `retraction` pour une rétractation, `erratum` pour une correction, `None` sinon."""
+    """Renvoie le type de document d'un enregistrement source qui déclare ces mises à jour vers un autre document : `retraction` pour une rétractation, `erratum` pour une correction, `None` sinon."""
     types = frozenset(update_types)
     if CROSSREF_RETRACTION_UPDATE in types:
         return DocType.RETRACTION

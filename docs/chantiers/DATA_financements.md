@@ -87,4 +87,4 @@ Points à trancher avant de coder :
 ## Hors périmètre
 
 - Infrastructures remerciées : ScanR les extrait des remerciements, CERIF les modélise comme ressources utilisées (Resource Usage Statement).
-- 513 des 3 938 œuvres OpenAlex de l'échantillon sont introuvables par leur identifiant dans l'API : œuvres fusionnées ou supprimées, à vérifier.
+- 513 des 3 938 documents OpenAlex de l'échantillon sont introuvables par leur identifiant dans l'API : documents fusionnés ou supprimés, à vérifier.

@@ -13,7 +13,7 @@ from pipeline.ingestion.crossref.hash_normalize import strip_volatile_for_hash
 
 
 def _identify(record: Mapping[str, JsonValue]) -> RecordIdentity | None:
-    """Renvoie l'identifiant natif d'une œuvre Crossref : son DOI."""
+    """Renvoie l'identifiant natif d'un document Crossref : son DOI."""
     doi = DOI.normalize(as_str(record.get("DOI")))
     return RecordIdentity.of(doi, doi) if doi else None
 

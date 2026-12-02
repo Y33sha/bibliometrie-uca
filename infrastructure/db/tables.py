@@ -1824,15 +1824,18 @@ doi_targets = Table(
         "doi",
         Text,
         primary_key=True,
-        comment="DOI d'une version, d'une variante ou d'une pièce de dataset.",
+        comment="DOI d'une version, d'une copie de repository ou d'une pièce de dataset.",
     ),
     Column(
-        "target_doi", Text, nullable=False, comment="DOI de l'œuvre principale, présent en base."
+        "target_doi",
+        Text,
+        nullable=False,
+        comment="DOI de la publication, présent en base : concept, version publiée ou dataset parent.",
     ),
     Column("rule", Text, nullable=False, comment="Règle de correction qui relie les deux DOI."),
     _lowercase_doi("doi_targets"),
     _lowercase_doi("doi_targets", "target_doi"),
-    comment="Cible du DOI d'une forme secondaire, réécrite par la correction par DOI partagé. La cible tient lieu du DOI pour la réconciliation et la consolidation.",
+    comment="Cible d'un DOI, réécrite par la tâche `doi_targets`. La cible tient lieu du DOI pour la réconciliation et la consolidation.",
     schema="sources",
 )
 

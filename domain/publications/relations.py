@@ -2,7 +2,7 @@
 
 Restent hors du vocabulaire, et donnent `None` :
 
-- les formes d'une même œuvre (versions, formes identiques), que la phase `metadata_correction` fusionne ;
+- les versions et copies d'une même publication, que la phase `metadata_correction` réunit par la cible de leur DOI ;
 - les citations ;
 - les évaluations et commentaires (`is-review-of`, `is-comment-on`) ;
 - les dérivations vagues (`IsDerivedFrom`, `is-related-material`…).
@@ -15,7 +15,7 @@ from domain.documents.doc_types import DocType
 from domain.documents.identifiers import DOI
 from domain.source_records.metadata_correction.shared_doi import (
     DATACITE_DIRECT_CONVERGENCE,
-    declares_same_work,
+    declares_same_publication,
 )
 from domain.source_records.notices import (
     CROSSREF_CONCERN_UPDATE,
@@ -65,7 +65,7 @@ _PAIRS: tuple[tuple[RelationType, RelationType, str], ...] = (
 NOTICE_SUBJECT_RELATIONS = frozenset(
     {RelationType.IS_CORRECTION_OF, RelationType.IS_RETRACTION_OF, RelationType.IS_CONCERN_ABOUT}
 )
-"""Relations d'un erratum ou d'un avis vers l'œuvre concernée."""
+"""Relations d'un erratum ou d'un avis vers la publication concernée."""
 
 NOTICE_RELATION_TYPES = NOTICE_SUBJECT_RELATIONS | frozenset(
     {RelationType.HAS_CORRECTION, RelationType.HAS_RETRACTION, RelationType.HAS_CONCERN}
@@ -121,7 +121,7 @@ _CROSSREF_UPDATE_MAP: dict[str, RelationType] = {
     CROSSREF_RETRACTION_UPDATE: RelationType.IS_RETRACTION_OF,
     CROSSREF_CONCERN_UPDATE: RelationType.IS_CONCERN_ABOUT,
 }
-"""Types de mise à jour Crossref du vocabulaire, vus depuis l'erratum ou l'avis. Restent hors du vocabulaire les nouvelles versions et éditions, formes d'une même œuvre, et les retraits (`CROSSREF_WITHDRAWAL_UPDATE`)."""
+"""Types de mise à jour Crossref du vocabulaire, vus depuis l'erratum ou l'avis. Restent hors du vocabulaire les nouvelles versions et éditions d'une même publication, et les retraits (`CROSSREF_WITHDRAWAL_UPDATE`)."""
 
 
 _INVERSE_RELATIONS: dict[RelationType, RelationType] = {
@@ -157,18 +157,18 @@ def extract_datacite_relations(
     ]
 
 
-def extract_datacite_distinct_works(
+def extract_datacite_distinct_publications(
     source_extras: dict[str, JsonValue] | None, own_doi: str | None, doc_type: str | None
 ) -> list[str]:
-    """Renvoie les DOI déclarés par un enregistrement source DataCite comme autre forme de son œuvre, quand la relation relie deux œuvres.
+    """Renvoie les DOI déclarés par un enregistrement source DataCite comme version ou copie du sien, quand la relation relie deux publications.
 
-    `own_doi` et `doc_type` sont ceux de l'enregistrement source déclarant, lus par `declares_same_work`.
+    `own_doi` et `doc_type` sont ceux de l'enregistrement source déclarant, lus par `declares_same_publication`.
     """
     return [
         target
         for relation_type, target in _datacite_related(source_extras)
         if (case := DATACITE_DIRECT_CONVERGENCE.get(relation_type)) is not None
-        and not declares_same_work(case, doc_type, own_doi, target)
+        and not declares_same_publication(case, doc_type, own_doi, target)
     ]
 
 
@@ -176,7 +176,7 @@ DEPENDENT_DOC_TYPE_RELATIONS: dict[str, RelationType] = {
     DocType.PREPRINT: RelationType.IS_PREPRINT_OF,
     DocType.DATASET: RelationType.IS_SUPPLEMENT_TO,
 }
-"""Types de document dépendants, sujets d'une relation vers l'œuvre principale : preprint, jeu de données. Ils typent la relation de deux publications qui partagent une clé (`infer_shared_key_relation`) ou un titre (phase `relations`)."""
+"""Types de document dépendants, sujets d'une relation vers la publication principale : preprint, jeu de données. Ils typent la relation de deux publications qui partagent une clé (`infer_shared_key_relation`) ou un titre (phase `relations`)."""
 
 
 def infer_shared_key_relation(
@@ -243,7 +243,7 @@ def extract_crossref_update_relations(
 ) -> list[tuple[RelationType, str]]:
     """Renvoie les relations tirées des mises à jour déclarées par un enregistrement source Crossref : `(type, DOI cible)`.
 
-    Un erratum ou un avis déclare l'œuvre mise à jour (`update_to`) : `is_correction_of`, `is_retraction_of`, `is_concern_about`. Une œuvre déclare ses mises à jour (`updated_by`) : relation inverse. Une déclaration vers le DOI de l'enregistrement source lui-même, comme une rétractation sur place, donne une auto-relation, écartée à l'insertion.
+    Un erratum ou un avis déclare le document mis à jour (`update_to`) : `is_correction_of`, `is_retraction_of`, `is_concern_about`. Un document déclare ses mises à jour (`updated_by`) : relation inverse. Une déclaration vers le DOI de l'enregistrement source lui-même, comme une rétractation sur place, donne une auto-relation, écartée à l'insertion.
     """
     return [
         *_crossref_updates(source_extras, SourceExtra.UPDATE_TO),

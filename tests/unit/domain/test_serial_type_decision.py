@@ -29,7 +29,7 @@ def _facts(
     )
 
 
-_CONFERENCE_WORKS = _docs(
+_CONFERENCE_PUBLICATIONS = _docs(
     (1, "openalex", "conference-paper"),
     (1, "crossref", "book-chapter"),
     (2, "wos", "Proceedings Paper"),
@@ -37,7 +37,7 @@ _CONFERENCE_WORKS = _docs(
     (3, "openalex", "conference-paper"),
     (4, "crossref", "book-chapter"),
 )
-"""Quatre œuvres, dont trois de congrès."""
+"""Quatre publications, dont trois de congrès."""
 
 
 def test_type_journal_d_openalex_l_emporte_sur_les_documents_de_congres():
@@ -66,14 +66,17 @@ def test_type_conference_d_openalex_l_emporte_sur_les_articles():
     assert decide_serial_type(facts) == (SerialType.PROCEEDINGS, TypeEvidence.OPENALEX)
 
 
-def test_oeuvres_de_congres_l_emportent_sur_le_type_book_series_d_openalex():
+def test_publications_de_congres_l_emportent_sur_le_type_book_series_d_openalex():
     """Cas réel : Lecture Notes in Computer Science, collection d'ouvrages pour OpenAlex."""
     facts = _facts(
         "Lecture notes in computer science",
         openalex_type="book series",
-        documents=_CONFERENCE_WORKS,
+        documents=_CONFERENCE_PUBLICATIONS,
     )
-    assert decide_serial_type(facts) == (SerialType.PROCEEDINGS, TypeEvidence.CONFERENCE_WORKS)
+    assert decide_serial_type(facts) == (
+        SerialType.PROCEEDINGS,
+        TypeEvidence.CONFERENCE_PUBLICATIONS,
+    )
 
 
 def test_type_book_series_d_openalex_sans_majorite_de_congres():

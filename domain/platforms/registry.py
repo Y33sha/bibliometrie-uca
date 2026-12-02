@@ -114,7 +114,7 @@ _TEXT_DOC_TYPES = frozenset(
         DocType.REPORT,
     }
 )
-"""Types d'un dépôt de texte : sur Zenodo, un preprint ou la copie d'un document publié ailleurs. Un jeu de données, un logiciel ou un poster y forme une œuvre distincte."""
+"""Types d'un dépôt de texte : sur Zenodo, un preprint ou la copie d'un document publié ailleurs. Un jeu de données, un logiciel ou un poster y forme une publication distincte."""
 
 
 HAL = _repository(
@@ -362,7 +362,7 @@ def preprint_servers_of_doi(doi: str) -> tuple[KnownPlatform, ...]:
 
 
 def is_deposit_doi(doi: str, doc_type: str | None) -> bool:
-    """Vrai pour un DOI de dépôt : DOI normalisé attribué par une plateforme de la liste à un document de type `doc_type`, dont l'œuvre peut avoir un autre DOI. Serveur de preprints, archive de copies (DESY), dépôt de texte sur Zenodo."""
+    """Vrai pour un DOI de dépôt : DOI normalisé attribué par une plateforme de la liste à un document de type `doc_type`, dont la publication peut avoir un autre DOI. Serveur de preprints, archive de copies (DESY), dépôt de texte sur Zenodo."""
     return any(
         p.deposit_doc_types is None or doc_type in p.deposit_doc_types
         for p in _platforms_of_doi(doi)

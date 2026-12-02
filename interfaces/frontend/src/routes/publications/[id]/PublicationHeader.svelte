@@ -36,7 +36,7 @@
     showAllRelations ? sortedRelations : sortedRelations.slice(0, RELATION_CAP),
   );
 
-  // Lien vers l'œuvre liée : interne si elle est au corpus, sinon vers doi.org. Une cible hors corpus a toujours son DOI ; sans lui, le lien reste sans adresse.
+  // Lien vers la publication liée : interne si elle est au corpus, sinon vers doi.org. Une cible hors corpus a toujours son DOI ; sans lui, le lien reste sans adresse.
   function relHref(r: RelatedPublication): string | undefined {
     if (r.publication_id) return resolve(`publications/${r.publication_id}`);
     return r.doi ? doiUrl(r.doi) : undefined;

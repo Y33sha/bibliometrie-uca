@@ -138,7 +138,7 @@ def get_isbns(msg: Mapping[str, JsonValue]) -> tuple[list[str], list[str]]:
 
 
 def crossref_identifiers(msg: Mapping[str, JsonValue], doi: str) -> tuple[SourceIdentifier, ...]:
-    """Renvoie les identifiants d'une œuvre Crossref. Le DOI est primaire, le rôle des ISBN suit le type de l'œuvre (`isbn_role`)."""
+    """Renvoie les identifiants d'un document Crossref. Le DOI est primaire, le rôle des ISBN suit le type du document (`isbn_role`)."""
     role = isbn_role(
         crossref_raw_doc_type(msg),
         "crossref",
@@ -302,10 +302,10 @@ def get_locations(msg: Mapping[str, JsonValue]) -> list[LocationFacts]:
 def crossref_source_record(
     msg: Mapping[str, JsonValue], staging_id: int, *, has_series: bool
 ) -> SourceRecordUpsert:
-    """Construit l'enregistrement source Crossref d'une œuvre, identifiée par son DOI."""
+    """Construit l'enregistrement source Crossref d'un document, identifié par son DOI."""
     doi = get_doi(msg)
     title = get_title(msg)
-    # Garanti par `SourceNormalizer` : l'œuvre a un DOI et un titre.
+    # Garanti par `SourceNormalizer` : le document a un DOI et un titre.
     assert doi and isinstance(title, str)
     return SourceRecordUpsert(
         source="crossref",
@@ -333,7 +333,7 @@ class CrossrefNormalizer(SourceNormalizer):
         return get_title(doc), get_publication_year(doc)
 
     def parse(self, row: StagingRow) -> Document | None:
-        """Renvoie le `message` de l'œuvre, ou `None` sans DOI."""
+        """Renvoie le `message` du document, ou `None` sans DOI."""
         return row.raw_data if get_doi(row.raw_data) else None
 
     def publisher(self, doc: Document) -> PublisherFacts | None:

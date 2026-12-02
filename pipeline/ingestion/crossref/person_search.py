@@ -16,7 +16,7 @@ from pipeline.ingestion.crossref.api import CrossrefClient
 
 
 def build_orcid_filter(orcids: list[str], first_year: int, last_year: int) -> str:
-    """Construit la valeur du paramètre `filter` : œuvres d'un des ORCID, parues de `first_year` à `last_year`."""
+    """Construit la valeur du paramètre `filter` : documents d'un des ORCID, parus de `first_year` à `last_year`."""
     return ",".join(
         [
             *(f"orcid:{orcid}" for orcid in orcids),
@@ -27,7 +27,7 @@ def build_orcid_filter(orcids: list[str], first_year: int, last_year: int) -> st
 
 
 class CrossrefPersonHarvester(PersonSearchHarvester[CrossrefClient]):
-    """Œuvres Crossref des personnes présentes dans le SI RH, cherchées par ORCID."""
+    """Documents Crossref des personnes présentes dans le SI RH, cherchés par ORCID."""
 
     SOURCE = "crossref"
 

@@ -4263,24 +4263,24 @@ export interface components {
         IssnSupport: "print" | "electronic" | "other";
         /**
          * LikelyProceedingsItem
-         * @description Revue typée `journal` contenant surtout des œuvres de congrès, d'après le type donné par chaque source.
+         * @description Revue typée `journal` contenant surtout des publications de congrès, d'après le type donné par chaque source.
          */
         LikelyProceedingsItem: {
             serial: components["schemas"]["SerialListItem"];
             /**
-             * Conference Works
-             * @description Œuvres dont un enregistrement source au moins est typé article de congrès.
+             * Conference Publications
+             * @description Publications dont un enregistrement source au moins est typé article de congrès.
              */
-            conference_works: number;
+            conference_publications: number;
             /**
-             * Works
-             * @description Œuvres de la revue.
+             * Publications
+             * @description Publications de la revue.
              */
-            works: number;
+            publications: number;
         };
         /**
          * LikelyProceedingsResponse
-         * @description File des recueils d'actes probables : les revues sans ISSN en tête, puis les plus riches en œuvres.
+         * @description File des recueils d'actes probables : les revues sans ISSN en tête, puis les plus riches en publications.
          */
         LikelyProceedingsResponse: {
             /** Serials */

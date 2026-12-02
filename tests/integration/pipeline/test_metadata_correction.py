@@ -419,8 +419,8 @@ def _seed_datacite(conn, *, source_id, doi, doc_type, relations, corrections=Non
     )
 
 
-def _seed_work(conn, *, source_id, doi):
-    """Insère un enregistrement source Crossref d'une œuvre principale, avec son DOI dans `source_record_identifiers`."""
+def _seed_target(conn, *, source_id, doi):
+    """Insère l'enregistrement source Crossref d'un DOI cible, avec son DOI dans `source_record_identifiers`."""
     return _typed_source_record(
         conn,
         source="crossref",
@@ -434,7 +434,7 @@ def _seed_work(conn, *, source_id, doi):
 def test_la_regle_lit_le_type_de_l_enregistrement_source_qui_mentionne_la_cible(sa_sync_conn):
     """Un enregistrement source OpenAlex `article` au DOI d'un working paper DataCite laisse ce DOI sans cible."""
     conn = sa_sync_conn
-    _seed_work(conn, source_id="arxiv", doi="10.48550/arxiv.1")
+    _seed_target(conn, source_id="arxiv", doi="10.48550/arxiv.1")
     wp = _seed_datacite(
         conn,
         source_id="wp",
@@ -450,7 +450,7 @@ def test_la_regle_lit_le_type_de_l_enregistrement_source_qui_mentionne_la_cible(
 
 def test_le_doi_d_une_copie_de_l_article_a_pour_cible_l_article(sa_sync_conn):
     conn = sa_sync_conn
-    _seed_work(conn, source_id="article", doi="10.1007/article")
+    _seed_target(conn, source_id="article", doi="10.1007/article")
     copie = _seed_datacite(
         conn,
         source_id="copie",
@@ -480,7 +480,7 @@ def test_le_doi_d_une_copie_de_l_article_absent_de_la_base_n_a_pas_de_cible(sa_s
 def test_une_cible_inconnue_de_doi_org_n_est_pas_une_cible(sa_sync_conn):
     """L'article déclaré par une copie de repository, inconnu de doi.org, reste hors des cibles."""
     conn = sa_sync_conn
-    _seed_work(conn, source_id="article", doi="10.1103/inconnu")
+    _seed_target(conn, source_id="article", doi="10.1103/inconnu")
     _seed_datacite(
         conn,
         source_id="copie",
@@ -500,7 +500,7 @@ def test_une_cible_inconnue_de_doi_org_n_est_pas_une_cible(sa_sync_conn):
 
 def test_un_doi_inconnu_de_doi_org_n_a_pas_de_cible(sa_sync_conn):
     conn = sa_sync_conn
-    _seed_work(conn, source_id="concept", doi="10.5281/zenodo.9")
+    _seed_target(conn, source_id="concept", doi="10.5281/zenodo.9")
     _seed_datacite(
         conn,
         source_id="v",
@@ -521,8 +521,8 @@ def test_un_doi_inconnu_de_doi_org_n_a_pas_de_cible(sa_sync_conn):
 def test_la_version_prime_sur_la_variante(sa_sync_conn):
     """Un enregistrement source qui mentionne un concept et une variante : son DOI a pour cible le concept."""
     conn = sa_sync_conn
-    _seed_work(conn, source_id="variante", doi="10.5281/zenodo.1")
-    _seed_work(conn, source_id="concept", doi="10.5281/zenodo.9")
+    _seed_target(conn, source_id="variante", doi="10.5281/zenodo.1")
+    _seed_target(conn, source_id="concept", doi="10.5281/zenodo.9")
     _seed_datacite(
         conn,
         source_id="v",
@@ -549,7 +549,7 @@ def test_les_versions_d_un_preprint_ont_pour_cible_la_plus_recente(sa_sync_conn)
 
 def test_les_versions_ont_pour_cible_le_doi_concept_moissonne(sa_sync_conn):
     conn = sa_sync_conn
-    _seed_work(conn, source_id="concept", doi="10.6084/m9.figshare.1")
+    _seed_target(conn, source_id="concept", doi="10.6084/m9.figshare.1")
     _typed_source_record(conn, source_id="W1", doi="10.6084/m9.figshare.1.v1")
 
     _apply_identifier_tasks(conn)
@@ -569,7 +569,7 @@ def test_les_versions_ont_pour_cible_le_doi_concept_derive_d_openalex(sa_sync_co
             )
         ],
     )
-    _seed_work(conn, source_id="v1", doi="10.6084/m9.figshare.c.1.v1")
+    _seed_target(conn, source_id="v1", doi="10.6084/m9.figshare.c.1.v1")
 
     _apply_identifier_tasks(conn)
 
@@ -581,7 +581,7 @@ def test_la_version_datacite_reste_en_jeu_tant_que_sa_cible_est_sans_enregistrem
 ):
     """Un dépôt Figshare en v1 a pour cible son DOI concept. Il est écarté de la réconciliation seulement quand le concept est le DOI `primary` d'un autre enregistrement source."""
     conn = sa_sync_conn
-    version = _seed_work(conn, source_id="v1", doi="10.6084/m9.figshare.1.v1")
+    version = _seed_target(conn, source_id="v1", doi="10.6084/m9.figshare.1.v1")
     conn.execute(
         text("UPDATE source_records SET source = 'datacite' WHERE id = :id"), {"id": version}
     )
@@ -597,7 +597,7 @@ def test_la_version_datacite_reste_en_jeu_tant_que_sa_cible_est_sans_enregistrem
         return next(r for r in rows if r.id == version).facts.primary_doi_target_recorded
 
     assert not target_recorded()
-    _seed_work(conn, source_id="concept", doi="10.6084/m9.figshare.1")
+    _seed_target(conn, source_id="concept", doi="10.6084/m9.figshare.1")
     assert target_recorded()
 
 
@@ -624,14 +624,14 @@ def test_le_doublon_retire_est_reconnu_quand_l_original_est_en_base(sa_sync_conn
         return {r.id: r.facts.withdrawn_duplicate_dois for r in rows}
 
     assert withdrawn()[duplicate] == frozenset()
-    _seed_work(conn, source_id="10.1/original", doi="10.1/original")
+    _seed_target(conn, source_id="10.1/original", doi="10.1/original")
     facts = withdrawn()
     assert facts[duplicate] == facts[aggregator] == frozenset({"10.1/doublon"})
 
 
 def test_un_changement_de_cible_marque_les_enregistrements_sources_du_doi(sa_sync_conn):
     conn = sa_sync_conn
-    _seed_work(conn, source_id="concept", doi="10.5281/zenodo.9")
+    _seed_target(conn, source_id="concept", doi="10.5281/zenodo.9")
     version = _seed_datacite(
         conn,
         source_id="v",
@@ -955,7 +955,7 @@ def test_dataset_piece_target_idempotent_and_self_heals_when_parent_retyped(sa_s
     parent = _typed_source_record(conn, source_id="d-parent", doi="10.9001/set", doc_type="dataset")
     _seed_datacite_piece(conn, source_id="d-piece", doi="10.9002/file1", parent_doi="10.9001/set")
     store = SourceRecordCorrectionStore(conn)
-    targets = compute_doi_targets(store.fetch_secondary_form_declarations())
+    targets = compute_doi_targets(store.fetch_doi_target_declarations())
     assert store.replace_doi_targets(targets) == 1
     assert store.replace_doi_targets(targets) == 0  # idempotent
 

@@ -135,7 +135,7 @@ class TestIsCandidate:
 
 
 class TestDistinctDocumentSignals:
-    def test_same_first_page_is_the_same_work(self):
+    def test_same_first_page_is_the_same_document(self):
         french = replace(_FRENCH, pages=(58, 65), author_names=frozenset({"vorilhon", "cambon"}))
         english = replace(_ENGLISH, pages=(58, 64), author_names=frozenset({"vorilhon"}))
         assert distinct_document_signals(french, english) == []
@@ -267,7 +267,7 @@ class TestDistinctDocumentSignals:
             DistinctDocumentSignal.CONTAINER_TYPE
         ]
 
-    def test_hal_container_with_the_same_first_page_is_the_same_work(self):
+    def test_hal_container_with_the_same_first_page_is_the_same_document(self):
         """Dépôt HAL typé ouvrage d'un article, à la même pagination."""
         deposit = _record(
             "vins vignobles et viticultures atlantiques", doc_type="book", pages=(7, 19)

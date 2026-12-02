@@ -1,4 +1,4 @@
-"""Lecture de `doi_targets` : un DOI, remplacé par sa cible quand c'est le DOI d'une forme secondaire. Forme sans version d'un DOI en SQL."""
+"""Lecture de `doi_targets` : un DOI, remplacé par sa cible quand il en a une. Forme sans version d'un DOI en SQL."""
 
 from collections.abc import Iterable
 

@@ -25,7 +25,7 @@ class PublicationDoi(NamedTuple):
 
 
 def check_mergeable(publications: Iterable[PublicationDoi]) -> None:
-    """Refuse la fusion de publications à DOI distincts : un DOI désigne une seule œuvre. Un DOI de dépôt (`is_deposit_doi`) reste hors du compte, comme à la réconciliation.
+    """Refuse la fusion de publications à DOI distincts : un DOI désigne une seule publication. Un DOI de dépôt (`is_deposit_doi`) reste hors du compte, comme à la réconciliation.
 
     Raises:
         ValidationError: DOI distincts.

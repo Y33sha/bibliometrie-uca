@@ -61,7 +61,7 @@ def _normalize_doi_step(s: str) -> str:
     s = s.translate(_DASH_TRANSLATION)
     # Paramètres de suivi d'une URL (`?utm_…`).
     s = s.split("?", 1)[0]
-    # Liste de DOI : le premier désigne l'œuvre, les suivants des formes liées (versions, rapports de relecture).
+    # Liste de DOI : le premier désigne le document, les suivants des documents liés (versions, rapports de relecture).
     s = s.split(";", 1)[0].strip()
     # Barre oblique finale d'une URL.
     s = s.rstrip("/")

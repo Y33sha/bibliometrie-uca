@@ -7,15 +7,15 @@ from enum import StrEnum
 from domain.serials.containers import (
     SerialDocument,
     holds_mostly_articles,
-    holds_mostly_conference_works,
+    holds_mostly_conference_publications,
     is_dated_event_without_issn,
     is_proceedings_title_without_issn,
 )
 from domain.serials.openalex_sources import serial_type_of_source
 from domain.serials.serial import SerialType
 
-MIN_WORKS_FOR_CONFERENCE_MAJORITY = 3
-"""Nombre d'œuvres à partir duquel la majorité d'œuvres de congrès type la revue."""
+MIN_PUBLICATIONS_FOR_CONFERENCE_MAJORITY = 3
+"""Nombre de publications à partir duquel la majorité de publications de congrès type la revue."""
 
 
 class TypeEvidence(StrEnum):
@@ -24,7 +24,7 @@ class TypeEvidence(StrEnum):
     DATED_TITLE = "titre daté"
     PROCEEDINGS_TITLE = "titre d'actes"
     OPENALEX = "type OpenAlex"
-    CONFERENCE_WORKS = "œuvres de congrès"
+    CONFERENCE_PUBLICATIONS = "publications de congrès"
     ARTICLES = "articles"
     DOAJ = "DOAJ"
     VOLUMES = "volumes"
@@ -51,7 +51,7 @@ def decide_serial_type(facts: SerialFacts) -> tuple[SerialType, TypeEvidence]:
 
     1. titre d'actes ou titre daté, pour une revue sans ISSN : recueil d'actes ;
     2. type `journal` ou `conference` de la source OpenAlex ;
-    3. majorité stricte d'œuvres de congrès, sur `MIN_WORKS_FOR_CONFERENCE_MAJORITY` œuvres au moins : recueil d'actes ;
+    3. majorité stricte de publications de congrès, sur `MIN_PUBLICATIONS_FOR_CONFERENCE_MAJORITY` publications au moins : recueil d'actes ;
     4. type `book series` de la source OpenAlex ;
     5. majorité stricte d'articles parmi les enregistrements sources : revue ;
     6. présence dans le DOAJ, qui répertorie seulement des revues : revue ;
@@ -65,8 +65,10 @@ def decide_serial_type(facts: SerialFacts) -> tuple[SerialType, TypeEvidence]:
     openalex = serial_type_of_source(facts.openalex_type)
     if openalex in (SerialType.JOURNAL, SerialType.PROCEEDINGS):
         return openalex, TypeEvidence.OPENALEX
-    if holds_mostly_conference_works(facts.documents, min_works=MIN_WORKS_FOR_CONFERENCE_MAJORITY):
-        return SerialType.PROCEEDINGS, TypeEvidence.CONFERENCE_WORKS
+    if holds_mostly_conference_publications(
+        facts.documents, min_publications=MIN_PUBLICATIONS_FOR_CONFERENCE_MAJORITY
+    ):
+        return SerialType.PROCEEDINGS, TypeEvidence.CONFERENCE_PUBLICATIONS
     if openalex is not None:
         return openalex, TypeEvidence.OPENALEX
     if holds_mostly_articles(facts.documents):

@@ -17,7 +17,7 @@ class SourceExtra(StrEnum):
     RELATION = "relation"
     """Relations déclarées, par type de relation (Crossref)."""
     UPDATE_TO = "update_to"
-    """Œuvres mises à jour par l'enregistrement source, erratum ou avis : DOI, type de mise à jour et origine de la déclaration (Crossref)."""
+    """Documents mis à jour par l'enregistrement source, erratum ou avis : DOI, type de mise à jour et origine de la déclaration (Crossref)."""
     UPDATED_BY = "updated_by"
     """Mises à jour de l'enregistrement source, errata ou avis : DOI, type de mise à jour et origine de la déclaration (Crossref)."""
     CONFERENCE = "conference"
@@ -71,7 +71,7 @@ class SourceExtra(StrEnum):
 
 
 CROSSREF_PREPRINT_OF = "is-preprint-of"
-"""Type de relation Crossref d'un enregistrement source qui est le preprint d'une autre œuvre."""
+"""Type de relation Crossref d'un enregistrement source qui est le preprint d'un autre document."""
 
 
 def declares_conference(source_extras: Mapping[str, JsonValue] | None) -> bool:

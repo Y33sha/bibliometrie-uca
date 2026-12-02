@@ -42,8 +42,8 @@ class SourceProfile:
     """Moissonnée par le mode quotidien, depuis le dernier moissonnage quotidien réussi."""
     aggregator: bool = False
     """Compile les enregistrements d'autres sources (dépôts HAL, Crossref, PubMed). Un enregistrement source de cette source vaut par les liens et les identifiants cités."""
-    distinct_works: bool = False
-    """Deux enregistrements sources de la source désignent deux œuvres distinctes : une famille de brevets OPS par invention. Chacun est une clé de partition de la réconciliation, comme un DOI."""
+    distinct_publications: bool = False
+    """Deux enregistrements sources de la source désignent deux publications distinctes : une famille de brevets OPS par invention. Chacun est une clé de partition de la réconciliation, comme un DOI."""
     structure_ids: str | None = None
     """Nature des identifiants de structure de la source, affichée par le formulaire des structures (servi par `/api/sources/structure-ids`). Seules les sources qui la déclarent ont une clé dans `structures.api_ids`."""
     ranking: bool = False
@@ -89,7 +89,7 @@ PROFILES: dict[Source, SourceProfile] = {
     Source.OPS: SourceProfile(
         label="OPS",
         harvested=True,
-        distinct_works=True,
+        distinct_publications=True,
         structure_ids="noms des déposants",
     ),
     # Son API se requête par NNT.
@@ -177,10 +177,10 @@ AGGREGATOR_SOURCES: frozenset[Source] = frozenset(s for s, p in PROFILES.items()
 DEFAULT_SOURCES: frozenset[Source] = frozenset(s for s, p in PROFILES.items() if not p.opt_in)
 """Sources d'un run qui n'en nomme aucune : toutes, hors sources sur option (`SourceProfile.opt_in`)."""
 
-DISTINCT_WORK_SOURCES: frozenset[Source] = frozenset(
-    s for s, p in PROFILES.items() if p.distinct_works
+DISTINCT_PUBLICATION_SOURCES: frozenset[Source] = frozenset(
+    s for s, p in PROFILES.items() if p.distinct_publications
 )
-"""Sources dont chaque enregistrement source est une œuvre distincte (`SourceProfile.distinct_works`)."""
+"""Sources dont chaque enregistrement source est une publication distincte (`SourceProfile.distinct_publications`)."""
 
 RANKING_SOURCES: frozenset[Source] = frozenset(s for s, p in PROFILES.items() if p.ranking)
 """Sources lues par les classements internationaux d'établissements (`SourceProfile.ranking`)."""

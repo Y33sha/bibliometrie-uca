@@ -208,7 +208,7 @@ NODES: list[Node] = [
             step(
                 "s4-2",
                 "Nettoyage des identifiants",
-                "Relie le DOI d'une forme secondaire à celui de l'œuvre, et retire les identifiants mal attribués.",
+                "Relie le DOI d'une version, d'une copie de repository ou d'une pièce de dataset au DOI de la publication, et retire les identifiants mal attribués.",
                 [
                     group(
                         phase(
@@ -221,7 +221,7 @@ NODES: list[Node] = [
             step(
                 "s4-3",
                 "Admission à la résolution",
-                "Écarte de la résolution des publications les paratextes, les doublons retirés par l'éditeur, les formes secondaires et les enregistrements OpenAlex ou ScanR sans identifiant ni URL de copie.",
+                "Écarte de la résolution des publications les paratextes, les doublons retirés par l'éditeur, les versions, copies et pièces de dataset à DOI cible et les enregistrements OpenAlex ou ScanR sans identifiant ni URL de copie.",
                 [group(phase("metadata_correction", only=("decide_matchability",)))],
             ),
         ],

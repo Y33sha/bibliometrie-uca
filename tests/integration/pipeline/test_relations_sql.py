@@ -1,6 +1,6 @@
 """Phase `relations`, tâche `rebuild_publication_relations` : comparaison des titres, relations déclarées par les sources, paires de publications à clé partagée, reconstruction de `publication_relations`.
 
-La comparaison des titres relie un preprint (`fetch_preprint_title_matches`, titre identique) à sa version publiée. Le parent doit être la seule publication substantielle de ce titre, hors autres formes de la même œuvre ; sinon, aucun lien. Le parent est désigné par son `publication_id`, avec ou sans DOI.
+La comparaison des titres relie un preprint (`fetch_preprint_title_matches`, titre identique) à sa version publiée. Le parent doit être la seule publication substantielle de ce titre, hors autres versions de la même publication ; sinon, aucun lien. Le parent est désigné par son `publication_id`, avec ou sans DOI.
 """
 
 import json
@@ -165,7 +165,7 @@ def _source_record_datacite(conn, publication_id, *, doi, cible, doc_type=None, 
     )
 
 
-class TestRelationsDeMemeOeuvre:
+class TestRelationsDeVersion:
     def test_l_enregistrement_source_expose_son_doi_d_origine_et_le_type_de_sa_publication(
         self, sa_sync_conn
     ):
@@ -188,7 +188,7 @@ class TestRelationsDeMemeOeuvre:
         assert [(s.doi, s.doc_type) for s in sources] == [("10.48550/arxiv.1", "preprint")]
 
     def test_l_enregistrement_source_expose_aussi_son_propre_type(self, sa_sync_conn):
-        """La règle de même œuvre lit le type de l'enregistrement source, la relation celui de sa publication."""
+        """La règle de même publication lit le type de l'enregistrement source, la relation celui de sa publication."""
         publication = _publication(
             sa_sync_conn, doc_type="article", title_normalized="article", doi="10.3204/pubdb-1"
         )

@@ -528,7 +528,7 @@ class TestEndToEnd:
         )
 
     def test_the_zenodo_doi_of_a_text_deposit_does_not_keep_the_copy_apart(self, sa_sync_conn):
-        """La copie Zenodo d'un article le rejoint ; le jeu de données Zenodo d'un autre article, œuvre distincte, garde sa publication."""
+        """La copie Zenodo d'un article le rejoint ; le jeu de données Zenodo d'un autre article, publication distincte, garde sa publication."""
         conn = sa_sync_conn
         article = _seed_publication(conn, doi="10.1/x")
         copy = _seed_publication(conn, doi="10.5281/zenodo.1")
@@ -614,7 +614,7 @@ class TestManualMerge:
         assert redirect_of(conn, MergedEntity.PUBLICATION, without_doi) == with_doi
 
     def test_publications_with_distinct_dois_kept_apart(self, sa_sync_conn_owner):
-        """La fusion manuelle respecte la règle « un DOI, une œuvre »."""
+        """La fusion manuelle respecte la règle « un DOI, une publication »."""
         conn = sa_sync_conn_owner
         publication_a = _seed_publication(conn, doi="10.1/x")
         publication_b = _seed_publication(conn, doi="10.2/y")

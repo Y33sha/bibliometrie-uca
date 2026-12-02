@@ -163,17 +163,17 @@ class SerialDuplicatesResponse(Model):
 
 
 class LikelyProceedingsItem(Model):
-    """Revue typée `journal` contenant surtout des œuvres de congrès, d'après le type donné par chaque source."""
+    """Revue typée `journal` contenant surtout des publications de congrès, d'après le type donné par chaque source."""
 
     serial: SerialListItem
-    conference_works: int
-    """Œuvres dont un enregistrement source au moins est typé article de congrès."""
-    works: int
-    """Œuvres de la revue."""
+    conference_publications: int
+    """Publications dont un enregistrement source au moins est typé article de congrès."""
+    publications: int
+    """Publications de la revue."""
 
 
 class LikelyProceedingsResponse(Model):
-    """File des recueils d'actes probables : les revues sans ISSN en tête, puis les plus riches en œuvres."""
+    """File des recueils d'actes probables : les revues sans ISSN en tête, puis les plus riches en publications."""
 
     serials: list[LikelyProceedingsItem]
 
