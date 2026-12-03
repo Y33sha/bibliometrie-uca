@@ -10,7 +10,7 @@ from __future__ import annotations
 from domain.sources.registry import PERSON_SEARCHED_SOURCES, Source, source_label
 from pipeline.graph import Block, Phase, Task, TaskRun
 from pipeline.ingestion.adapters import adapter
-from pipeline.ingestion.common.harvester import HarvestWindow, run_harvest
+from pipeline.ingestion.common.harvester import HarvestWindow, assemble_harvest, run_harvest
 from pipeline.runtime.context import PhaseContext
 from pipeline.runtime.observability.metrics import PhaseMetrics
 
@@ -69,5 +69,6 @@ PHASE = Phase(
     _CHILDREN,
     Block.HARVESTING,
     when=lambda ctx: ctx.options.policy.harvest_by_person,
+    assemble=assemble_harvest,
     total_line=True,
 )

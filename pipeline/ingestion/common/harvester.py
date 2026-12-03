@@ -32,6 +32,7 @@ from pipeline.runtime.observability.log_format import (
 from pipeline.runtime.observability.metrics import PhaseMetrics
 from pipeline.runtime.observability.progress import Progress, track_progress
 from pipeline.runtime.observability.signals import (
+    assemble_by_source,
     signal_harvest_error,
     signal_source_unconfigured,
 )
@@ -42,6 +43,7 @@ __all__ = [
     "HarvestWindow",
     "HarvesterFactory",
     "SourceHarvester",
+    "assemble_harvest",
     "run_harvest",
     "stage_document",
     "stage_pages",
@@ -325,3 +327,20 @@ def run_harvest(
         metrics = PhaseMetrics()
         signal_source_unconfigured(metrics, source, str(exc), logger=ctx.logger)
         return metrics
+
+
+def _source_row(metrics: PhaseMetrics) -> dict[str, float | None]:
+    """Renvoie la ligne d'une source dans la table d'observabilité d'une phase de moissonnage."""
+    return {
+        "found": metrics.total,
+        "new": metrics.new,
+        "updated": metrics.updated,
+        "unchanged": metrics.unchanged,
+        "errors": metrics.errors,
+        "duration_s": metrics.duration_s,
+    }
+
+
+def assemble_harvest(by_task: Mapping[str, PhaseMetrics]) -> PhaseMetrics:
+    """Renvoie la somme des métriques des sources d'une phase de moissonnage, avec la table des sources moissonnées."""
+    return assemble_by_source(by_task, _source_row)

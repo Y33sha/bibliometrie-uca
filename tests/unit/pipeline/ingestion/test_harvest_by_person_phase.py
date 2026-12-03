@@ -31,3 +31,20 @@ def test_mode_daily_saute_la_phase(contexte, interrogees):
 def test_mode_full_moissonne_les_sources_demandees(contexte, interrogees):
     run_phase(_PHASE, contexte(mode="full", sources={"openalex"}))
     assert interrogees == ["openalex"]
+
+
+def test_table_des_sources_moissonnees(contexte, monkeypatch):
+    monkeypatch.setattr(
+        harvest_by_person,
+        "run_harvest",
+        lambda _ctx, _source, _harvester, _window: PhaseMetrics(new=2, updated=1, unchanged=4),
+    )
+    metrics = run_phase(_PHASE, contexte(mode="full", sources={"openalex"}))
+    [row] = metrics.details["table"]["rows"]
+    assert (row["key"], row["found"], row["new"], row["updated"], row["unchanged"]) == (
+        "openalex",
+        7,
+        2,
+        1,
+        4,
+    )
