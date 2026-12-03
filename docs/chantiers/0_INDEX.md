@@ -12,6 +12,7 @@
 - [Dashboard, point d'entrée de la vue Statistiques](UI_dashboard-point-d-entree.md)
 - [Financements](DATA_financements.md)
 - [Gestion des publications dans l'administration](METIER_gestion-admin-des-publications.md)
+- [Page d'administration du pipeline](UI_page-admin-pipeline.md)
 
 ## Chantiers archivés
 
