@@ -905,6 +905,48 @@ class TestCompetingClaims:
         )
         assert _groups(plan) == {90: (5,), None: (1,)}
 
+    def test_losing_partition_takes_over_the_publication_of_another_member(self):
+        """La partition de DOI Y perd la publication 10 face au porteur du DOI X. Elle reprend la publication 20 de son enregistrement source 3, sans création ni dissolution."""
+        plan = plan_reconciliation(
+            [
+                _m(
+                    1,
+                    10,
+                    publication_doi="10.1/x",
+                    doi="10.1/x",
+                    tokens=[("hal_id", "h"), ("doi", "10.1/x")],
+                ),
+                _m(
+                    2,
+                    10,
+                    publication_doi="10.1/x",
+                    doi="10.2/y",
+                    tokens=[("hal_id", "h"), ("doi", "10.2/y")],
+                ),
+                _m(3, 20, doi="10.2/y", tokens=[("doi", "10.2/y")]),
+            ]
+        )
+        assert _groups(plan) == {10: (1,), 20: (2, 3)}
+        assert plan.dissolved == ()
+
+    def test_a_first_choice_beats_a_takeover(self):
+        """La partition {2, 4} perd la publication 10, puis revendique la publication 20, premier choix de la partition {3}. La partition {3} garde la publication 20, la partition {2, 4} crée une publication."""
+        plan = plan_reconciliation(
+            [
+                _m(
+                    1,
+                    10,
+                    publication_doi="10.1/x",
+                    doi="10.1/x",
+                    tokens=[("hal_id", "h"), ("doi", "10.1/x")],
+                ),
+                _m(2, 10, doi="10.2/y", tokens=[("hal_id", "h"), ("doi", "10.2/y")]),
+                _m(3, 20, doi="10.3/z", tokens=[("hal_id", "h"), ("doi", "10.3/z")]),
+                _m(4, 20, doi="10.2/y", tokens=[("hal_id", "h"), ("doi", "10.2/y")]),
+            ]
+        )
+        assert _groups(plan) == {10: (1,), 20: (3,), None: (2, 4)}
+
 
 class TestDissolution:
     def test_successor_follows_the_smallest_source_record_of_the_dissolved_publication(self):
