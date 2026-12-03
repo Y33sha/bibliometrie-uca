@@ -4,7 +4,7 @@ Les enregistrements sources du voisinage se répartissent en partitions : compos
 
 Un DOI appartient à une seule partition. Un DOI partagé par plusieurs partitions reste à celle qui l'a en rôle fort, et les enregistrements sources des autres le perdent. Un DOI fort dans aucune partition est retiré de toutes. Le voisinage se repartitionne ensuite sans ces DOI.
 
-Chaque partition aboutit sur une seule publication cible : celle qui a déjà son DOI, sinon celle du plus petit enregistrement source rattaché. La publication cible garde son identifiant, et donc les corrections faites à la main. Une partition d'enregistrements sources orphelins, sans publication, en crée une si l'un d'eux est dans le périmètre ; sinon, elle reste orpheline. Un enregistrement source écarté (`is_matchable`) ou d'un type de document exclu (`OUT_OF_SCOPE_DOC_TYPES`) n'entre dans aucune partition, et quitte sa publication. Les types de `PARTITIONED_OUT_OF_SCOPE_DOC_TYPES` entrent dans les partitions : une partition faite seulement de ces types et d'enregistrements d'agrégateurs de types génériques (`GENERIC_DOC_TYPES`) reste sans publication, et dans une autre partition ils quittent la publication.
+Chaque partition aboutit sur une seule publication cible : celle qui a déjà son DOI, sinon celle du plus petit enregistrement source rattaché. Une partition privée de cette publication par une autre partition reprend une autre publication de ses enregistrements sources, restée libre. La publication cible garde son identifiant, et donc les corrections faites à la main. Une partition d'enregistrements sources orphelins, sans publication, en crée une si l'un d'eux est dans le périmètre ; sinon, elle reste orpheline. Un enregistrement source écarté (`is_matchable`) ou d'un type de document exclu (`OUT_OF_SCOPE_DOC_TYPES`) n'entre dans aucune partition, et quitte sa publication. Les types de `PARTITIONED_OUT_OF_SCOPE_DOC_TYPES` entrent dans les partitions : une partition faite seulement de ces types et d'enregistrements d'agrégateurs de types génériques (`GENERIC_DOC_TYPES`) reste sans publication, et dans une autre partition ils quittent la publication.
 """
 
 from collections import Counter, defaultdict
@@ -325,10 +325,10 @@ def _doi_of(partition_key: PartitionKey | None) -> str | None:
 class _Claim(NamedTuple):
     """Revendication d'une partition."""
 
-    preferred: int | None
-    """Publication revendiquée, `None` pour une création."""
+    candidates: tuple[int, ...]
+    """Publications revendiquées, par ordre de préférence ; vide pour une création."""
     strong: bool
-    """Vrai pour la publication qui a le DOI de la partition."""
+    """Vrai si la première publication revendiquée a le DOI de la partition."""
     source_record_ids: tuple[int, ...]
     """Enregistrements sources de la partition, triés."""
     doi: str | None = None
@@ -340,29 +340,33 @@ def _claim(
 ) -> _Claim | None:
     """Renvoie la revendication d'une partition, ou `None` si la partition reste orpheline. `doi` est sa clé de partition DOI.
 
-    - Partition avec des enregistrements sources rattachés : la publication qui a son DOI (revendication forte), sinon celle du plus petit enregistrement source rattaché (faible).
+    - Partition avec des enregistrements sources rattachés : la publication qui a son DOI (revendication forte), puis les publications de ses enregistrements sources, dans l'ordre de leur plus petit enregistrement source.
     - Partition d'orphelins : création, si un membre est dans le périmètre et un membre a un titre et une année.
 
     Une publication qui a déjà le DOI de la partition sans membre dans le voisinage (`existing_publication_by_doi`) reste la publication cible : une publication créée au même DOI heurterait la contrainte d'unicité.
     """
-    source_record_ids = tuple(sorted(m.source_record_id for m in part))
-    carriers = sorted(
-        {
-            pid
-            for m in part
-            if doi and m.publication_doi == doi and (pid := m.publication_id) is not None
-        }
+    ordered = sorted(part, key=lambda m: m.source_record_id)
+    source_record_ids = tuple(m.source_record_id for m in ordered)
+    member_publications = tuple(
+        dict.fromkeys(m.publication_id for m in ordered if m.publication_id is not None)
     )
-    if carriers:
-        return _Claim(carriers[0], True, source_record_ids, doi)
-    if doi and (external_carrier := existing_publication_by_doi.get(doi)) is not None:
-        return _Claim(external_carrier, True, source_record_ids, doi)
-    materialized = [m for m in part if m.publication_id is not None]
-    if materialized:
-        claimed = min(materialized, key=lambda m: m.source_record_id).publication_id
-        return _Claim(claimed, False, source_record_ids, doi)
+    carrier = next(
+        (
+            m.publication_id
+            for m in ordered
+            if doi and m.publication_doi == doi and m.publication_id is not None
+        ),
+        None,
+    )
+    if carrier is None and doi:
+        carrier = existing_publication_by_doi.get(doi)
+    if carrier is not None:
+        candidates = (carrier, *(p for p in member_publications if p != carrier))
+        return _Claim(candidates, True, source_record_ids, doi)
+    if member_publications:
+        return _Claim(member_publications, False, source_record_ids, doi)
     if any(m.materializable for m in part) and any(m.in_perimeter for m in part):
-        return _Claim(None, False, source_record_ids, doi)
+        return _Claim((), False, source_record_ids, doi)
     return None
 
 
@@ -379,23 +383,27 @@ class _Award(NamedTuple):
 
 
 def _award(claims: Iterable[_Claim], admitted: list[ReconcileMember]) -> _Award:
-    """Attribue les publications revendiquées : revendications fortes, puis faibles, puis créations. La première à revendiquer une publication la garde. Une partition sans publication en crée une si l'un de ses enregistrements sources a une année."""
+    """Attribue les publications revendiquées : revendications fortes, puis faibles, puis créations. La première partition à revendiquer une publication en premier choix la garde. Une partition privée de son premier choix reçoit ensuite la première de ses autres publications restée libre. Une partition sans publication en crée une si l'un de ses enregistrements sources a une année."""
     by_id = {m.source_record_id: m for m in admitted}
+    ordered = sorted(claims, key=lambda c: (not c.candidates, not c.strong, c.source_record_ids[0]))
     awarded: set[int] = set()
+    targets: list[int | None] = [None] * len(ordered)
+    for first_choice in (True, False):
+        for i, claim in enumerate(ordered):
+            if targets[i] is not None:
+                continue
+            choices = claim.candidates[:1] if first_choice else claim.candidates[1:]
+            free = next((p for p in choices if p not in awarded), None)
+            if free is not None:
+                targets[i] = free
+                awarded.add(free)
     groups: list[PublicationGroup] = []
     unfounded: list[int] = []
     target_of_source_record: dict[int, int | None] = {}
-    for claim in sorted(
-        claims, key=lambda c: (c.preferred is None, not c.strong, c.source_record_ids[0])
-    ):
-        if claim.preferred is not None and claim.preferred not in awarded:
-            awarded.add(claim.preferred)
-            target: int | None = claim.preferred
-        else:
-            target = None
-            if not any(by_id[i].publication_year for i in claim.source_record_ids):
-                unfounded.extend(claim.source_record_ids)
-                continue
+    for claim, target in zip(ordered, targets, strict=True):
+        if target is None and not any(by_id[i].publication_year for i in claim.source_record_ids):
+            unfounded.extend(claim.source_record_ids)
+            continue
         groups.append(PublicationGroup(target, claim.source_record_ids, claim.doi))
         target_of_source_record.update(dict.fromkeys(claim.source_record_ids, target))
     return _Award(tuple(groups), tuple(unfounded), frozenset(awarded), target_of_source_record)
@@ -435,7 +443,7 @@ def plan_reconciliation(
 ) -> ReconcilePlan:
     """Planifie la réconciliation du voisinage `members`.
 
-    Une publication existante est la publication cible d'une seule partition : la revendication forte l'emporte, puis le plus petit enregistrement source. Les autres partitions créent une publication. Une publication vidée de ses enregistrements sources est dissoute.
+    Une publication existante est la publication cible d'une seule partition : la revendication forte l'emporte, puis le plus petit enregistrement source. Les autres partitions reprennent une autre publication de leurs enregistrements sources, restée libre, sinon créent une publication. Une publication vidée de ses enregistrements sources est dissoute.
 
     Args:
         existing_publication_by_doi: publication par DOI, pour les publications qui ont un DOI sans membre dans le voisinage.

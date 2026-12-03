@@ -444,6 +444,51 @@ class TestEndToEnd:
         assert _publication_exists(conn, publication)
         assert _publication_exists(conn, y_publication)
 
+    def test_losing_partition_of_a_split_takes_over_the_publication_of_its_neighbor(
+        self, sa_sync_conn
+    ):
+        """L'enregistrement source de DOI Y quitte la publication de DOI X avec son voisin de DOI Y. Ils rejoignent la publication du voisin, recalculée avec le DOI Y."""
+        conn = sa_sync_conn
+        hal_id = _hal(_SECONDARY, "hal-01000009")
+        publication = _seed_publication(conn, doi="10.1/x")
+        _source_record(conn, publication, source_id="x", doi="10.1/x", identifiers=hal_id)
+        source_record_y = _source_record(
+            conn, publication, source_id="y", doi="10.2/y", identifiers=hal_id
+        )
+        neighbor_publication = _seed_publication(conn)
+        neighbor = _source_record(
+            conn, neighbor_publication, source_id="z", doi="10.2/y", marked=False
+        )
+
+        reconcile(conn, logger)
+
+        assert _source_record_state(conn, source_record_y)[0] == neighbor_publication
+        assert _source_record_state(conn, neighbor)[0] == neighbor_publication
+        assert (
+            conn.execute(
+                text("SELECT doi FROM publications WHERE id = :id"), {"id": neighbor_publication}
+            ).scalar_one()
+            == "10.2/y"
+        )
+
+    def test_publication_losing_a_neighbor_is_refreshed(self, sa_sync_conn):
+        """L'enregistrement source voisin rejoint la publication cible. Sa publication garde un autre enregistrement source, hors du voisinage : elle est recalculée."""
+        conn = sa_sync_conn
+        publication_a = _seed_publication(conn)
+        publication_b = _seed_publication(conn)
+        _source_record(conn, publication_a, source_id="a", doi="10.1/x")
+        _source_record(conn, publication_b, source_id="b", doi="10.1/x", marked=False)
+        _source_record(conn, publication_b, source_id="c", doi="10.1/y", marked=False)
+
+        reconcile(conn, logger)
+
+        assert (
+            conn.execute(
+                text("SELECT doi FROM publications WHERE id = :id"), {"id": publication_b}
+            ).scalar_one()
+            == "10.1/y"
+        )
+
     def test_two_theses_sharing_title_year_merged(self, sa_sync_conn):
         """Deux thèses de sources différentes, de même titre long et même année, sans DOI, NNT ni hal-id commun, sont fusionnées par bloc de métadonnées."""
         conn = sa_sync_conn

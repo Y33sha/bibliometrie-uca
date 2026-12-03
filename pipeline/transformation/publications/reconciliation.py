@@ -503,7 +503,7 @@ def _plan(conn: Connection) -> _Planned:
 
 
 def _apply(conn: Connection, planned: _Planned) -> AppliedReconciliation:
-    """Applique le plan : retraits de DOI, rattachements, détachements, dissolutions. Les publications conservées restent à rafraîchir."""
+    """Applique le plan : retraits de DOI, rattachements, détachements, dissolutions, recalcul des publications qui perdent un enregistrement source sans être la cible d'un groupe. Les cibles restent à recalculer."""
     plan, rows_by_source_record = planned.plan, planned.rows_by_source_record
     write_doi_removals(
         conn, list(rows_by_source_record.values()), planned.doi_targets, plan.doi_removals
@@ -536,22 +536,21 @@ def _apply(conn: Connection, planned: _Planned) -> AppliedReconciliation:
     repoint_source_records(conn, assignments)
 
     # Détachements : les enregistrements sources écartés et les membres d'une partition incapable de fonder une publication deviennent orphelins.
-    # Leur ancienne publication est recalculée, et supprimée si elle reste sans enregistrement source.
-    # Une publication dissoute est laissée à l'étape des dissolutions, qui redirige ses paiements APC avant de la supprimer.
-    dissolved_ids = {dissolved.publication_id for dissolved in plan.dissolved}
     if plan.detached:
         detach_source_records(conn, list(plan.detached))
-        left = {
+        membership_changed.update(
             p
             for source_record in plan.detached
             if (p := rows_by_source_record[source_record].publication_id) is not None
-        }
-        membership_changed.update(left)
-        lifecycle.refresh(conn, sorted(left - survivors - dissolved_ids))
+        )
 
     # Dissolutions, avant le recalcul des survivants : la suppression libère le DOI repris par un survivant, refusé sinon par la contrainte unique.
+    dissolved_ids = {dissolved.publication_id for dissolved in plan.dissolved}
     for dissolved in plan.dissolved:
         lifecycle.dissolve(conn, dissolved.publication_id, dissolved.successor_publication_id)
+
+    # Publications qui perdent un enregistrement source sans être la cible d'un groupe : recalculées avant les survivants, pour libérer leur DOI, et supprimées si elles restent sans enregistrement source.
+    lifecycle.refresh(conn, sorted(membership_changed - survivors - dissolved_ids))
 
     return AppliedReconciliation(
         survivors=frozenset(survivors),

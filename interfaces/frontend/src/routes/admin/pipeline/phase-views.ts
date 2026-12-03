@@ -91,23 +91,27 @@ const OA_STATUS_VIEW: PhaseView = {
   ],
 };
 
+/** Vue des phases de moissonnage `harvest` et `harvest_by_person`. */
+const HARVEST_VIEW: PhaseView = {
+  tables: [
+    {
+      source: "table",
+      firstColumnLabel: "Source",
+      columns: [
+        { key: "found", label: "Trouvés" },
+        { key: "new", label: "Nouveaux" },
+        { key: "updated", label: "Màj" },
+        { key: "unchanged", label: "Inchangés" },
+        { key: "duration_s", label: "Durée", duration: true },
+      ],
+      total: true,
+    },
+  ],
+};
+
 export const PHASE_VIEWS: Record<string, PhaseView> = {
-  harvest: {
-    tables: [
-      {
-        source: "table",
-        firstColumnLabel: "Source",
-        columns: [
-          { key: "found", label: "Trouvés" },
-          { key: "new", label: "Nouveaux" },
-          { key: "updated", label: "Màj" },
-          { key: "unchanged", label: "Inchangés" },
-          { key: "duration_s", label: "Durée", duration: true },
-        ],
-        total: true,
-      },
-    ],
-  },
+  harvest: HARVEST_VIEW,
+  harvest_by_person: HARVEST_VIEW,
   fetch_missing: {
     tables: [
       {

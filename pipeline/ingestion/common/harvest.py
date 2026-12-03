@@ -10,7 +10,6 @@ Une source dont le périmètre d'interrogation manque est sautée avec un signal
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from datetime import date, timedelta
 
 from domain.dates import date_to_french, today
@@ -18,24 +17,11 @@ from domain.sources.registry import HARVESTED_SOURCES, Source, source_label
 from infrastructure.observability.phase_executions import get_last_daily_harvest_date
 from pipeline.graph import Block, Phase, Task, TaskRun
 from pipeline.ingestion.adapters import adapter
-from pipeline.ingestion.common.harvester import HarvestWindow, run_harvest
+from pipeline.ingestion.common.harvester import HarvestWindow, assemble_harvest, run_harvest
 from pipeline.runtime.context import PhaseContext
 from pipeline.runtime.observability.log_format import BRANCH
 from pipeline.runtime.observability.metrics import PhaseMetrics
-from pipeline.runtime.observability.signals import assemble_by_source
 from pipeline.transformation.structures.perimeter import check_extraction_perimeter
-
-
-def _source_summary(metrics: PhaseMetrics) -> dict[str, float | None]:
-    """Renvoie la ligne « par source » de la table d'observabilité de la phase."""
-    return {
-        "found": metrics.total,
-        "new": metrics.new,
-        "updated": metrics.updated,
-        "unchanged": metrics.unchanged,
-        "errors": metrics.errors,
-        "duration_s": metrics.duration_s,
-    }
 
 
 def _effective_sources(ctx: PhaseContext) -> frozenset[str]:
@@ -104,17 +90,12 @@ _CHILDREN = tuple(
 """Chaque tâche lit et écrit seulement les lignes de `staging` de sa source : les tâches s'exécutent en parallèle, dans un ordre indifférent."""
 
 
-def assemble(by_task: Mapping[str, PhaseMetrics]) -> PhaseMetrics:
-    """Renvoie la somme des métriques des sources, avec la table des sources moissonnées."""
-    return assemble_by_source(by_task, _source_summary)
-
-
 PHASE = Phase(
     "harvest",
     "Moissonnage par affiliation",
     _CHILDREN,
     Block.HARVESTING,
     check=check_extraction_perimeter,
-    assemble=assemble,
+    assemble=assemble_harvest,
     total_line=True,
 )
