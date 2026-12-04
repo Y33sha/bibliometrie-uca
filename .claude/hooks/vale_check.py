@@ -43,7 +43,7 @@ def lignes_modifiees(chemin: str) -> set[int] | None:
 rapport = subprocess.run(["vale", "--output=JSON", path], capture_output=True, text=True)
 try:
     alertes = [a for fichier in json.loads(rapport.stdout).values() for a in fichier]
-except json.JSONDecodeError, AttributeError:
+except (json.JSONDecodeError, AttributeError):
     sys.exit(0)
 
 modifiees = lignes_modifiees(path)
