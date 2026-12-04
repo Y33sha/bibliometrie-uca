@@ -11,8 +11,11 @@ from __future__ import annotations
 import json
 import re
 import sys
+from pathlib import Path
 
-from memory_guard import strip_heredocs, strip_quotes
+# `memory_guard` est un hook global de Claude Code.
+sys.path.insert(0, str(Path.home() / ".claude" / "hooks"))
+from memory_guard import strip_heredocs, strip_quotes  # noqa: E402
 
 PYTEST = re.compile(r"(?:^|[\s;&|(/])pytest(?=[\s;&|)]|$)")
 SHORT_TRACEBACK = re.compile(r"--tb[= ](?:line|short|no)\b")
