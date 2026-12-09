@@ -1,0 +1,82 @@
+/* Rapport imprimé de la signature des publications. Les couleurs reprennent celles de l'interface ; `--brand-hue` vient de la configuration de l'instance. */
+
+@page {
+	size: A4;
+	margin: 18mm 16mm;
+}
+
+:root {
+	--text: #1d2433;
+	--text-secondary: #5b6474;
+	--border: #e3e6ea;
+	--surface: #f4f5f7;
+	--accent: oklch(0.446 0.064 var(--brand-hue));
+}
+
+body {
+	font-family: "Source Sans 3", system-ui, sans-serif;
+	font-size: 10.5pt;
+	line-height: 1.45;
+	color: var(--text);
+	max-width: none;
+	margin: 0;
+	padding: 0;
+}
+
+h1 {
+	color: var(--accent);
+	font-size: 20pt;
+	line-height: 1.2;
+	margin: 0 0 12pt;
+}
+
+h2 {
+	color: var(--accent);
+	font-size: 15pt;
+	margin: 0 0 10pt;
+	padding-bottom: 4pt;
+	border-bottom: 1px solid var(--border);
+	break-before: page;
+}
+
+p {
+	margin: 0 0 8pt;
+}
+
+table {
+	border-collapse: collapse;
+	margin: 4pt 0 12pt;
+	font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+	padding: 3pt 10pt;
+	border-bottom: 1px solid var(--border);
+}
+
+th {
+	background: var(--surface);
+	font-weight: 600;
+}
+
+td:first-child,
+th:first-child {
+	padding-left: 4pt;
+}
+
+img {
+	display: block;
+	width: 100%;
+	height: auto;
+	margin: 8pt 0 12pt;
+}
+
+/* pandoc entoure l'image seule de son paragraphe d'une figure légendée par le texte alternatif ; la légende double le titre des panneaux. */
+figure {
+	margin: 0;
+}
+
+figcaption {
+	display: none;
+}

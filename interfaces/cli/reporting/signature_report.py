@@ -1,28 +1,34 @@
 # STATUS: recurring (reporting)
-"""Données brutes de la signature des publications, par laboratoire : un fichier CSV par laboratoire membre d'un institut de l'établissement, avec une ligne par contribution.
+"""Rapports sur la signature des publications, par institut de l'établissement : un fichier CSV par laboratoire membre d'un institut, avec une ligne par contribution, et un rapport par institut, avec une page par laboratoire.
 
 Les contributions et leurs adresses sont celles de l'onglet « Adresses » des laboratoires : contributions des membres pendant leur période de présence, adresses brutes des sources lues par les classements, publications de la famille « publications ». Seules les contributions avec au moins une adresse figurent. Une colonne de mention vaut « oui » quand une adresse de la contribution est rattachée à la structure : l'établissement, le laboratoire ou une structure intégrée au laboratoire, un CHU. La dernière colonne vaut « oui » quand une adresse d'un auteur quelconque de la publication est rattachée à l'établissement.
+
+Le rapport d'un institut existe en Markdown, avec un graphique SVG par laboratoire, et en PDF. La conversion passe par pandoc, puis par l'impression de Chrome sans interface, avec la feuille de style `signature_report.css`.
 
 Usage :
     uv run python -m interfaces.cli.reporting.signature_report [--institution CODE] [--structure CODE ...] [--from-year 2020] [--to-year AAAA] [--output-dir data/reports/signature/AAAA-MM-JJ]
 
-Les fichiers vont dans `<output-dir>/<code de l'institut>/<code du laboratoire>.csv`. Un laboratoire membre de deux instituts figure dans les deux dossiers.
+Les fichiers vont dans `<output-dir>` : `<institut>.md` et `<institut>.pdf`, puis, dans `<institut>/`, `<laboratoire>.csv` et `<laboratoire>.svg`, par codes de structure. Un laboratoire membre de deux instituts figure dans les deux.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import shutil
+import subprocess
+import tempfile
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
 from sqlalchemy import Connection, text
 
 from domain.dates import today
-from domain.documents.doc_types import DOC_TYPE_LABELS, DocType
+from domain.documents.doc_types import DOC_TYPE_FAMILIES, DOC_TYPE_LABELS, DocType
 from domain.normalize import to_plain_text
+from domain.sources.registry import RANKING_SOURCES, source_label
 from domain.structures.relations import StructureRelationType
 from domain.structures.structure import StructureType
 from infrastructure.db.engine import get_sync_engine
@@ -33,6 +39,9 @@ from infrastructure.read_models.addresses.scoped import (
     scoped_signatures,
 )
 from infrastructure.read_models.csv_export import CsvWriter
+from infrastructure.read_models.perimeters.queries import PerimetersQueries
+from interfaces.cli.reporting.markdown import percent, table
+from interfaces.cli.reporting.svg_charts import Part, part_color, year_share_panels
 
 log = setup_logger("signature_report", os.path.dirname(__file__))
 
@@ -40,10 +49,15 @@ log = setup_logger("signature_report", os.path.dirname(__file__))
 REPORTS_DIR = Path("data/reports/signature")
 """Dossier des fichiers, avec un sous-dossier par date de génération."""
 
+STYLESHEET = Path(__file__).with_suffix(".css")
+
 INSTITUTION = "institution"
 LABORATORY = "laboratory"
 HOSPITAL = "hospital"
 """Noms des mentions passées à `scoped_signatures`."""
+
+HOSPITAL_MIN_SHARE = 0.10
+"""Part minimale des contributions qui mentionnent un CHU pour que le rapport du laboratoire montre cette mention."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,9 +70,30 @@ class Institution:
 class Laboratory:
     id: int
     code: str
-    institute_code: str
+    acronym: str | None
+    name: str
     structure_ids: list[int]
     """Le laboratoire et les structures intégrées au laboratoire."""
+
+    @property
+    def label(self) -> str:
+        return self.acronym or self.name
+
+    @property
+    def title(self) -> str:
+        return f"{self.acronym} — {self.name}" if self.acronym else self.name
+
+
+@dataclass(slots=True)
+class Institute:
+    code: str
+    acronym: str | None
+    name: str
+    laboratories: list[Laboratory] = field(default_factory=list)
+
+    @property
+    def title(self) -> str:
+        return f"{self.name} ({self.acronym})" if self.acronym else self.name
 
 
 def institution(conn: Connection, code: str) -> Institution | None:
@@ -69,13 +104,14 @@ def institution(conn: Connection, code: str) -> Institution | None:
     return Institution(row.id, row.label) if row else None
 
 
-def laboratories(
+def institutes(
     conn: Connection, institution_id: int, period: tuple[date, date], codes: Sequence[str] | None
-) -> list[Laboratory]:
-    """Structures membres des instituts de l'établissement, ouvertes pendant la période, ou celles désignées par `codes` parmi elles. Une structure membre de deux instituts figure deux fois."""
+) -> list[Institute]:
+    """Instituts de l'établissement, avec leurs structures membres ouvertes pendant la période, ou celles désignées par `codes` parmi elles. Une structure membre de deux instituts figure dans les deux. Un institut sans structure retenue est absent."""
     rows = conn.execute(
         text("""
-            SELECT l.id, l.code, i.code AS institute_code,
+            SELECT i.code AS institute_code, i.acronym AS institute_acronym,
+                   i.name AS institute_name, l.id, l.code, l.acronym, l.name,
                    ARRAY(
                        SELECT ri.child_id FROM structure_relations ri
                        WHERE ri.parent_id = l.id AND ri.relation_type = :integrated
@@ -100,7 +136,15 @@ def laboratories(
             "codes": list(codes) if codes is not None else None,
         },
     ).all()
-    return [Laboratory(r.id, r.code, r.institute_code, [r.id, *r.integrated_ids]) for r in rows]
+    by_code: dict[str, Institute] = {}
+    for r in rows:
+        institute = by_code.setdefault(
+            r.institute_code, Institute(r.institute_code, r.institute_acronym, r.institute_name)
+        )
+        institute.laboratories.append(
+            Laboratory(r.id, r.code, r.acronym, r.name, [r.id, *r.integrated_ids])
+        )
+    return list(by_code.values())
 
 
 def hospital_ids(conn: Connection) -> list[int]:
@@ -110,6 +154,9 @@ def hospital_ids(conn: Connection) -> list[int]:
             {"chu": StructureType.CHU.value},
         ).scalars()
     )
+
+
+# --- CSV ---
 
 
 def _yes_no(value: bool) -> str:
@@ -165,6 +212,174 @@ def signatures_csv(signatures: Sequence[ContributionSignature], institution_labe
     return header + "".join(rows)
 
 
+# --- Rapport ---
+
+
+def _number(value: int) -> str:
+    """Entier avec une espace fine insécable comme séparateur des milliers."""
+    return f"{value:,}".replace(",", " ")
+
+
+def mentions_shown(signatures: Sequence[ContributionSignature]) -> list[str]:
+    """Mentions montrées dans la page du laboratoire : l'établissement, le laboratoire, puis le CHU quand au moins `HOSPITAL_MIN_SHARE` des contributions le mentionnent."""
+    hospital = sum(s.mentions[HOSPITAL] for s in signatures)
+    shown = [INSTITUTION, LABORATORY]
+    if signatures and hospital / len(signatures) >= HOSPITAL_MIN_SHARE:
+        shown.append(HOSPITAL)
+    return shown
+
+
+def lab_chart(
+    signatures: Sequence[ContributionSignature],
+    years: Sequence[int],
+    labels: dict[str, str],
+    color: str,
+) -> str:
+    """Graphique SVG des contributions par année, avec un panneau par mention montrée."""
+    totals = [sum(s.year == y for s in signatures) for y in years]
+    parts = [
+        Part(labels[m], [sum(s.year == y and s.mentions[m] for s in signatures) for y in years])
+        for m in mentions_shown(signatures)
+    ]
+    return year_share_panels(
+        years, totals, parts, color=color, title="Contributions par année, par mention"
+    )
+
+
+def lab_section(
+    lab: Laboratory,
+    signatures: Sequence[ContributionSignature],
+    labels: dict[str, str],
+    chart_path: str,
+    institution_label: str,
+) -> list[str]:
+    """Page Markdown du laboratoire : mentions des contributions, graphique par année, publications sans mention de l'établissement."""
+    lines = [f"## {lab.title}", ""]
+    if not signatures:
+        return [*lines, "Aucune contribution avec adresse.", ""]
+    total = len(signatures)
+    publications = {s.publication_id: s for s in signatures}
+    without_institution = sum(
+        not s.publication_mentions[INSTITUTION] for s in publications.values()
+    )
+    rows = [
+        [
+            labels[m],
+            _number(n := sum(s.mentions[m] for s in signatures)),
+            percent(n, total, decimals=0),
+        ]
+        for m in mentions_shown(signatures)
+    ]
+    return [
+        *lines,
+        f"**{_number(total)} contributions**, sur {_number(len(publications))} publications.",
+        "",
+        *table(["", "Contributions", "Part"], rows),
+        "",
+        f"![Contributions par année : total en gris, part qui mentionne la structure en couleur]({chart_path})",
+        "",
+        (
+            f"**Publications sans mention {institution_label}**,"
+            f" tous auteurs confondus : {_number(without_institution)} sur"
+            f" {_number(len(publications))}"
+            f" ({percent(without_institution, len(publications), decimals=0)})."
+        ),
+        "",
+    ]
+
+
+def _method(institution_label: str) -> str:
+    type_labels = [
+        DOC_TYPE_LABELS[t].singular.lower() for t in DOC_TYPE_FAMILIES["publications"].types
+    ]
+    sources = " et ".join(sorted(source_label(s) for s in RANKING_SOURCES))
+    return (
+        "Une contribution est la participation d'une personne du laboratoire à une publication :"
+        f" {', '.join(type_labels[:-1])} ou {type_labels[-1]}."
+        " Les personnes du laboratoire sont celles du SI RH, pendant leur période de présence."
+        f" Les signatures sont les adresses des auteurs dans {sources}."
+        " Seules les contributions avec au moins une adresse sont comptées."
+        " Une contribution a la mention d'une structure quand une de ses adresses nomme la structure."
+        f" La mention CHU figure pour les laboratoires où au moins {percent(round(HOSPITAL_MIN_SHARE * 100), 100, decimals=0)}"
+        " des contributions ont cette mention."
+        f" Une publication a la mention {institution_label} quand une adresse d'un de ses auteurs, du laboratoire ou non, nomme {institution_label}."
+    )
+
+
+def institute_report(
+    institute: Institute,
+    sections: Sequence[str],
+    *,
+    institution_label: str,
+    years: Sequence[int],
+    generated_on: str,
+) -> str:
+    """Rapport Markdown de l'institut : en-tête, méthode, puis une page par laboratoire."""
+    lines = [
+        f"# Signature des publications — {institute.title}",
+        "",
+        f"Contributions de {years[0]} à {years[-1]}. Données au {generated_on}.",
+        "",
+        _method(institution_label),
+        "",
+        *sections,
+    ]
+    return "\n".join(lines)
+
+
+def markdown_to_pdf(markdown: Path, *, brand_hue: int) -> Path | None:
+    """Convertit le rapport Markdown en PDF, à côté du fichier Markdown. Renvoie `None` quand pandoc ou Chrome manque."""
+    pandoc = shutil.which("pandoc")
+    chrome = next(
+        (
+            p
+            for name in ("google-chrome", "chromium", "chromium-browser")
+            if (p := shutil.which(name))
+        ),
+        None,
+    )
+    if pandoc is None or chrome is None:
+        log.warning("PDF non produit : pandoc ou Chrome introuvable")
+        return None
+    pdf = markdown.with_suffix(".pdf")
+    with tempfile.TemporaryDirectory() as tmp:
+        header = Path(tmp) / "header.html"
+        header.write_text(
+            f"<style>:root {{ --brand-hue: {brand_hue}; }}</style>\n", encoding="utf-8"
+        )
+        html = Path(tmp) / "report.html"
+        subprocess.run(  # noqa: S603 — commande écrite ici, chemins produits par le script
+            [
+                pandoc,
+                markdown.name,
+                "--from=markdown",
+                "--to=html5",
+                "--standalone",
+                "--self-contained",
+                f"--css={STYLESHEET}",
+                f"--include-in-header={header}",
+                "--metadata=lang:fr",
+                f"--metadata=pagetitle:{markdown.stem}",
+                f"--output={html}",
+            ],
+            cwd=markdown.parent,
+            check=True,
+        )
+        subprocess.run(  # noqa: S603 — commande écrite ici, chemins produits par le script
+            [
+                chrome,
+                "--headless=new",
+                "--no-pdf-header-footer",
+                f"--print-to-pdf={pdf.resolve()}",
+                html.as_uri(),
+            ],
+            check=True,
+            capture_output=True,
+            timeout=120,
+        )
+    return pdf
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -197,14 +412,17 @@ def main() -> int:
         if home is None:
             log.error("Établissement inconnu : %s", args.institution)
             return 1
-        labs = laboratories(conn, home.id, period, args.structures)
-        unknown = set(args.structures or ()) - {lab.code for lab in labs}
+        selected = institutes(conn, home.id, period, args.structures)
+        found = {lab.code for i in selected for lab in i.laboratories}
+        unknown = set(args.structures or ()) - found
         if unknown:
             log.error("Laboratoires hors des instituts : %s", ", ".join(sorted(unknown)))
             return 1
         hospitals = hospital_ids(conn)
-        for lab in labs:
-            signatures = scoped_signatures(
+        brand_hue = PerimetersQueries(conn).institution().brand_hue
+        signatures: dict[int, list[ContributionSignature]] = {}
+        for lab in {lab.id: lab for i in selected for lab in i.laboratories}.values():
+            signatures[lab.id] = scoped_signatures(
                 conn,
                 lab_members_scope(lab.id),
                 first_year=args.from_year,
@@ -216,10 +434,43 @@ def main() -> int:
                 },
                 publication_mentions={INSTITUTION: [home.id]},
             )
-            path = args.output_dir / lab.institute_code / f"{lab.code}.csv"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(signatures_csv(signatures, home.label), encoding="utf-8", newline="")
-            log.info("%s : %d contributions", path, len(signatures))
+
+    # Les années du rapport commencent à la première année où une contribution figure.
+    first_year = min((s.year for rows in signatures.values() for s in rows), default=args.from_year)
+    years = list(range(first_year, args.to_year + 1))
+    color = part_color(brand_hue)
+    for institute in selected:
+        folder = args.output_dir / institute.code
+        folder.mkdir(parents=True, exist_ok=True)
+        sections: list[str] = []
+        for lab in institute.laboratories:
+            rows = signatures[lab.id]
+            labels = {
+                INSTITUTION: f"Mention {home.label}",
+                LABORATORY: f"Mention {lab.label}",
+                HOSPITAL: "Mention CHU",
+            }
+            (folder / f"{lab.code}.csv").write_text(
+                signatures_csv(rows, home.label), encoding="utf-8", newline=""
+            )
+            chart = folder / f"{lab.code}.svg"
+            if rows:
+                chart.write_text(lab_chart(rows, years, labels, color), encoding="utf-8")
+            sections += lab_section(lab, rows, labels, f"{institute.code}/{chart.name}", home.label)
+            log.info("%s : %d contributions", lab.code, len(rows))
+        markdown = args.output_dir / f"{institute.code}.md"
+        markdown.write_text(
+            institute_report(
+                institute,
+                sections,
+                institution_label=home.label,
+                years=years,
+                generated_on=generated_on,
+            ),
+            encoding="utf-8",
+        )
+        pdf = markdown_to_pdf(markdown, brand_hue=brand_hue)
+        log.info("Rapport écrit : %s%s", markdown, f", {pdf.name}" if pdf else "")
     return 0
 
 
