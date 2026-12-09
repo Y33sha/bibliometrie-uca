@@ -391,6 +391,11 @@ def synthesis_table(
     )
 
 
+def _of(label: str) -> str:
+    """Complément du nom introduit par « de », élidé devant une voyelle : « de l'UCA »."""
+    return f"de l'{label}" if label[:1].upper() in "AEIOUYÉÈÊÂÎÔÛ" else f"de {label}"
+
+
 def _criteria(institution_label: str, years: Sequence[int], hr_export: date | None) -> list[str]:
     type_labels = [
         DOC_TYPE_LABELS[t].singular.lower() for t in DOC_TYPE_FAMILIES["publications"].types
@@ -404,7 +409,7 @@ def _criteria(institution_label: str, years: Sequence[int], hr_export: date | No
         f"- **type de document** : {', '.join(type_labels)} ;",
         f"- **année de publication** : {years[0]} à {years[-1]} ;",
         f"- présence d'une **signature institutionnelle** exploitable dans les métadonnées du document (sources {sources} uniquement) ;",
-        f"- auteur présent dans le **SI RH**{export} et rattaché au laboratoire.",
+        f"- auteur présent dans le **SI RH** {_of(institution_label)}{export} et rattaché au laboratoire.",
         "",
         "Pour un auteur arrivé ou parti en cours de période, seules comptent les publications parues pendant sa présence au laboratoire.",
         "",
