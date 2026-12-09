@@ -1,12 +1,12 @@
 # STATUS: recurring (reporting)
-"""Rapports sur la signature des publications, par institut de l'établissement : un fichier CSV par unité de recherche membre d'un institut, avec une ligne par contribution, et un rapport par institut, avec un tableau de synthèse et une page par unité. Une unité sans contribution est absente.
+"""Rapports sur la signature des publications, par institut de l'établissement : un fichier CSV par unité de recherche membre d'un institut, ou fille d'une structure traitée comme un institut (`--extra-institute`), avec une ligne par contribution, et un rapport par institut, avec un tableau de synthèse et une page par unité. Une unité sans contribution est absente.
 
 Les contributions et leurs adresses sont celles de l'onglet « Adresses » des laboratoires : contributions des membres pendant leur période de présence, adresses brutes des sources lues par les classements, publications de la famille « publications ». Seules les contributions avec au moins une adresse figurent. Une colonne de mention vaut « oui » quand une adresse de la contribution est rattachée à la structure : l'établissement, le laboratoire ou une structure intégrée au laboratoire, un CHU. La dernière colonne vaut « oui » quand une adresse d'un auteur quelconque de la publication est rattachée à l'établissement.
 
 Le rapport d'un institut existe en Markdown, avec un graphique SVG par laboratoire, et en PDF. La conversion passe par pandoc, puis par l'impression de Chrome sans interface, avec la feuille de style `signature_report.css`.
 
 Usage :
-    uv run python -m interfaces.cli.reporting.signature_report [--institution CODE] [--structure CODE ...] [--from-year 2021] [--to-year AAAA] [--output-dir data/reports/signature/AAAA-MM-JJ]
+    uv run python -m interfaces.cli.reporting.signature_report [--institution CODE] [--structure CODE ...] [--extra-institute [CODE ...]] [--from-year 2021] [--to-year AAAA] [--output-dir data/reports/signature/AAAA-MM-JJ]
 
 Les fichiers vont dans `<output-dir>` : `<institut>.md` et `<institut>.pdf`, puis, dans `<institut>/`, `<laboratoire>.csv` et `<laboratoire>.svg`, par codes de structure. Un laboratoire membre de deux instituts figure dans les deux.
 """
@@ -111,29 +111,42 @@ def institution(conn: Connection, code: str) -> Institution | None:
 
 
 def institutes(
-    conn: Connection, institution_id: int, period: tuple[date, date], codes: Sequence[str] | None
+    conn: Connection,
+    institution_id: int,
+    period: tuple[date, date],
+    codes: Sequence[str] | None,
+    extra_codes: Sequence[str] = (),
 ) -> list[Institute]:
-    """Instituts de l'établissement, avec leurs unités de recherche membres ouvertes pendant la période, ou celles désignées par `codes` parmi elles. Une unité membre de deux instituts figure dans les deux. Un institut sans unité retenue est absent."""
+    """Instituts de l'établissement, avec leurs unités de recherche membres ouvertes pendant la période, ou celles désignées par `codes` parmi elles. Les structures de `extra_codes` comptent comme des instituts : leurs unités sont leurs unités filles, quelle que soit la relation. Une unité de deux instituts figure dans les deux. Un institut sans unité retenue est absent."""
     rows = conn.execute(
         text("""
-            SELECT i.code AS institute_code, i.acronym AS institute_acronym,
+            WITH report_institutes AS (
+                SELECT ru.child_id AS id, TRUE AS members_only
+                FROM structure_relations ru
+                JOIN structures i ON i.id = ru.child_id AND i.structure_type = :institute
+                WHERE ru.parent_id = :institution_id
+                UNION
+                SELECT id, FALSE FROM structures WHERE code = ANY(:extra_codes)
+            )
+            SELECT DISTINCT i.code AS institute_code, i.acronym AS institute_acronym,
                    i.name AS institute_name, l.id, l.code, l.acronym, l.name,
                    ARRAY(
                        SELECT ri.child_id FROM structure_relations ri
                        WHERE ri.parent_id = l.id AND ri.relation_type = :integrated
                    ) AS integrated_ids
-            FROM structure_relations ru
-            JOIN structures i ON i.id = ru.child_id AND i.structure_type = :institute
-            JOIN structure_relations rm ON rm.parent_id = i.id AND rm.relation_type = :member
+            FROM report_institutes ri
+            JOIN structures i ON i.id = ri.id
+            JOIN structure_relations rm
+              ON rm.parent_id = i.id AND (NOT ri.members_only OR rm.relation_type = :member)
             JOIN structures l ON l.id = rm.child_id AND l.structure_type = :research_unit
-            WHERE ru.parent_id = :institution_id
-              AND (l.start_date IS NULL OR l.start_date <= :period_end)
+            WHERE (l.start_date IS NULL OR l.start_date <= :period_end)
               AND (l.end_date IS NULL OR l.end_date >= :period_start)
               AND (CAST(:codes AS text[]) IS NULL OR l.code = ANY(:codes))
             ORDER BY i.code, l.code
         """),
         {
             "institution_id": institution_id,
+            "extra_codes": list(extra_codes),
             "institute": StructureType.INSTITUT.value,
             "research_unit": StructureType.LABO.value,
             "member": StructureRelationType.MEMBER.value,
@@ -498,6 +511,14 @@ def main() -> int:
         metavar="CODE",
         help="code du laboratoire (option répétable) ; tous les laboratoires des instituts par défaut",
     )
+    parser.add_argument(
+        "--extra-institute",
+        nargs="*",
+        dest="extra_institutes",
+        default=["inp_clermont"],
+        metavar="CODE",
+        help="codes des structures traitées comme des instituts, avec leurs unités filles (inp_clermont) ; sans code, aucune",
+    )
     generated_on = today()
     parser.add_argument("--from-year", type=int, default=2021, help="première année (2021)")
     parser.add_argument(
@@ -516,7 +537,16 @@ def main() -> int:
         if home is None:
             log.error("Établissement inconnu : %s", args.institution)
             return 1
-        selected = institutes(conn, home.id, period, args.structures)
+        known_extra = set(
+            conn.execute(
+                text("SELECT code FROM structures WHERE code = ANY(:codes)"),
+                {"codes": args.extra_institutes},
+            ).scalars()
+        )
+        if unknown_extra := set(args.extra_institutes) - known_extra:
+            log.error("Structures inconnues : %s", ", ".join(sorted(unknown_extra)))
+            return 1
+        selected = institutes(conn, home.id, period, args.structures, args.extra_institutes)
         found = {lab.code for i in selected for lab in i.laboratories}
         unknown = set(args.structures or ()) - found
         if unknown:
