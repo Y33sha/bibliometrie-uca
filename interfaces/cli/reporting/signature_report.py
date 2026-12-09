@@ -249,20 +249,15 @@ def mentions_shown(signatures: Sequence[ContributionSignature]) -> list[str]:
     return shown
 
 
-def lab_chart(
-    signatures: Sequence[ContributionSignature],
-    years: Sequence[int],
-    labels: dict[str, str],
-    color: str,
-) -> str:
+def lab_chart(summary: LabSummary, labels: dict[str, str], color: str) -> str:
     """Graphique SVG des contributions par année, avec un panneau par mention montrée."""
-    totals = [sum(s.year == y for s in signatures) for y in years]
-    parts = [
-        Part(labels[m], [sum(s.year == y and s.mentions[m] for s in signatures) for y in years])
-        for m in mentions_shown(signatures)
-    ]
+    parts = [Part(labels[m], summary.yearly_mentions[m]) for m in summary.shown]
     return year_share_panels(
-        years, totals, parts, color=color, title="Contributions par année, par mention"
+        summary.years,
+        summary.yearly_contributions,
+        parts,
+        color=color,
+        title="Contributions par année, par mention",
     )
 
 
@@ -285,6 +280,11 @@ class LabSummary:
     """Contributions par mention."""
     shown: list[str]
     """Mentions montrées (`mentions_shown`)."""
+    years: list[int]
+    yearly_contributions: list[int]
+    """Contributions par année de `years`."""
+    yearly_mentions: dict[str, list[int]]
+    """Contributions par mention et par année de `years`."""
     publications: int
     without_institution: int
     """Publications sans mention de l'établissement, tous auteurs confondus."""
@@ -296,6 +296,7 @@ class LabSummary:
 
 def summarize(
     signatures: Sequence[ContributionSignature],
+    years: Sequence[int],
     members: set[int],
     lab_publications: LabPublications,
 ) -> LabSummary:
@@ -311,6 +312,12 @@ def summarize(
         contributions=len(signatures),
         mentions={m: sum(s.mentions[m] for s in signatures) for m in MENTIONS},
         shown=mentions_shown(signatures),
+        years=list(years),
+        yearly_contributions=[sum(s.year == y for s in signatures) for y in years],
+        yearly_mentions={
+            m: [sum(s.year == y and s.mentions[m] for s in signatures) for y in years]
+            for m in MENTIONS
+        },
         publications=len(publications),
         without_institution=len(without),
         fwci_with=_mean([p.fwci for p in with_institution]),
@@ -330,13 +337,21 @@ def lab_section(
     chart_path: str,
     institution_label: str,
 ) -> list[str]:
-    """Page Markdown du laboratoire : personnes, publications qui mentionnent le laboratoire, mentions des contributions, graphique par année, publications avec et sans mention de l'établissement."""
+    """Page Markdown du laboratoire : personnes, publications qui mentionnent le laboratoire, mentions des contributions, graphique et tableau par année, publications avec et sans mention de l'établissement."""
     total = summary.contributions
     # Les panneaux gardent la même largeur d'une page à l'autre : le graphique à trois panneaux occupe toute la largeur du texte.
     chart_width = round(100 * panels_width(len(summary.shown)) / panels_width(len(MENTIONS)))
     mention_rows = [
         [labels[m], _number(summary.mentions[m]), _share(summary.mentions[m], total)]
         for m in summary.shown
+    ]
+    year_rows = [
+        [
+            str(year),
+            _number(summary.yearly_contributions[i]),
+            *(_number(summary.yearly_mentions[m][i]) for m in summary.shown),
+        ]
+        for i, year in enumerate(summary.years)
     ]
     with_institution = summary.publications - summary.without_institution
     publication_rows = [
@@ -376,6 +391,8 @@ def lab_section(
             "![Contributions par année : total en gris, part qui mentionne la structure en couleur]"
             f"({chart_path}){{width={chart_width}%}}"
         ),
+        "",
+        *table(["Année", "Contributions", *(labels[m] for m in summary.shown)], year_rows),
         "",
         *table(["", "Publications", "Part", "FWCI moyen"], publication_rows),
         "",
@@ -621,8 +638,8 @@ def main() -> int:
                 signatures_csv(rows, home.label), encoding="utf-8", newline=""
             )
             chart = folder / f"{lab.code}.svg"
-            chart.write_text(lab_chart(rows, years, labels, color), encoding="utf-8")
-            summary = summarize(rows, members[lab.id], publications[lab.id])
+            summary = summarize(rows, years, members[lab.id], publications[lab.id])
+            chart.write_text(lab_chart(summary, labels, color), encoding="utf-8")
             summaries.append((lab, summary))
             sections += lab_section(
                 lab, summary, labels, f"{institute.code}/{chart.name}", home.label
