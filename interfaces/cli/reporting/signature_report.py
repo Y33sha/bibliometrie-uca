@@ -40,8 +40,13 @@ from infrastructure.read_models.addresses.scoped import (
 )
 from infrastructure.read_models.csv_export import CsvWriter
 from infrastructure.read_models.perimeters.queries import PerimetersQueries
-from interfaces.cli.reporting.markdown import decimal, percent, table
-from interfaces.cli.reporting.svg_charts import Part, part_color, year_share_panels
+from interfaces.cli.reporting.markdown import decimal, long_date, percent, table
+from interfaces.cli.reporting.svg_charts import (
+    Part,
+    panels_width,
+    part_color,
+    year_share_panels,
+)
 
 log = setup_logger("signature_report", os.path.dirname(__file__))
 
@@ -54,7 +59,8 @@ STYLESHEET = Path(__file__).with_suffix(".css")
 INSTITUTION = "institution"
 LABORATORY = "laboratory"
 HOSPITAL = "hospital"
-"""Noms des mentions passées à `scoped_signatures`."""
+MENTIONS = (INSTITUTION, LABORATORY, HOSPITAL)
+"""Noms des mentions passées à `scoped_signatures`, dans l'ordre des pages."""
 
 HOSPITAL_MIN_SHARE = 0.10
 """Part minimale des contributions qui mentionnent un CHU pour que le rapport du laboratoire montre cette mention."""
@@ -155,6 +161,11 @@ def hospital_ids(conn: Connection) -> list[int]:
             {"chu": StructureType.CHU.value},
         ).scalars()
     )
+
+
+def last_hr_export(conn: Connection) -> date | None:
+    """Date de la dernière extraction du SI RH importée."""
+    return conn.execute(text("SELECT max(hr_export_date) FROM hr_records")).scalar_one()
 
 
 # --- CSV ---
@@ -276,9 +287,7 @@ def summarize(signatures: Sequence[ContributionSignature]) -> LabSummary:
     without = [p for p in publications if not p.publication_mentions[INSTITUTION]]
     return LabSummary(
         contributions=len(signatures),
-        mentions={
-            m: sum(s.mentions[m] for s in signatures) for m in (INSTITUTION, LABORATORY, HOSPITAL)
-        },
+        mentions={m: sum(s.mentions[m] for s in signatures) for m in MENTIONS},
         shown=mentions_shown(signatures),
         publications=len(publications),
         without_institution=len(without),
@@ -301,6 +310,8 @@ def lab_section(
 ) -> list[str]:
     """Page Markdown du laboratoire : mentions des contributions, graphique par année, publications avec et sans mention de l'établissement."""
     total = summary.contributions
+    # Les panneaux gardent la même largeur d'une page à l'autre : le graphique à trois panneaux occupe toute la largeur du texte.
+    chart_width = round(100 * panels_width(len(summary.shown)) / panels_width(len(MENTIONS)))
     mention_rows = [
         [labels[m], _number(summary.mentions[m]), _share(summary.mentions[m], total)]
         for m in summary.shown
@@ -328,7 +339,10 @@ def lab_section(
         "",
         *table(["", "Contributions", "Part"], mention_rows),
         "",
-        f"![Contributions par année : total en gris, part qui mentionne la structure en couleur]({chart_path})",
+        (
+            "![Contributions par année : total en gris, part qui mentionne la structure en couleur]"
+            f"({chart_path}){{width={chart_width}%}}"
+        ),
         "",
         *table(["", "Publications", "Part", "FWCI moyen"], publication_rows),
         "",
@@ -364,21 +378,22 @@ def synthesis_table(
     )
 
 
-def _criteria(institution_label: str, years: Sequence[int]) -> list[str]:
+def _criteria(institution_label: str, years: Sequence[int], hr_export: date | None) -> list[str]:
     type_labels = [
         DOC_TYPE_LABELS[t].singular.lower() for t in DOC_TYPE_FAMILIES["publications"].types
     ]
     sources = " et ".join(sorted(source_label(s) for s in RANKING_SOURCES))
     threshold = _share(round(HOSPITAL_MIN_SHARE * 100), 100)
+    export = f" (extraction du {long_date(hr_export)})" if hr_export else ""
     lines = [
         "Critères de sélection des publications :",
         "",
         f"- **type de document** : {', '.join(type_labels)} ;",
         f"- **année de publication** : {years[0]} à {years[-1]} ;",
         f"- présence d'une **signature institutionnelle** exploitable dans les métadonnées du document (sources {sources} uniquement) ;",
-        "- auteur présent dans le **SI RH** et rattaché au laboratoire.",
+        f"- auteur présent dans le **SI RH**{export} et rattaché au laboratoire.",
         "",
-        "Pour un auteur arrivé ou parti en cours de période, seules comptent les publications parues pendant sa présence au laboratoire. Une publication datée seulement à l'année compte quand toute l'année tient dans cette présence.",
+        "Pour un auteur arrivé ou parti en cours de période, seules comptent les publications parues pendant sa présence au laboratoire.",
         "",
         "Définitions :",
         "",
@@ -398,17 +413,18 @@ def institute_report(
     *,
     institution_label: str,
     years: Sequence[int],
-    generated_on: str,
+    generated_on: date,
+    hr_export: date | None,
 ) -> str:
     """Rapport Markdown de l'institut : critères, définitions, synthèse, puis une page par laboratoire."""
     lines = [
         f"# Signature des publications — {institute.title}",
         "",
-        f"Données au {generated_on}.",
+        f"Données au {long_date(generated_on)}.",
         "",
-        *_criteria(institution_label, years),
+        *_criteria(institution_label, years, hr_export),
         "",
-        "### Synthèse",
+        "## Synthèse",
         "",
         *synthesis_table(rows, institution_label),
         "",
@@ -482,18 +498,16 @@ def main() -> int:
         metavar="CODE",
         help="code du laboratoire (option répétable) ; tous les laboratoires des instituts par défaut",
     )
-    current_year = today().year
-    generated_on = today().isoformat()
+    generated_on = today()
     parser.add_argument("--from-year", type=int, default=2021, help="première année (2021)")
     parser.add_argument(
-        "--to-year", type=int, default=current_year - 1, help=f"dernière année ({current_year - 1})"
+        "--to-year",
+        type=int,
+        default=generated_on.year - 1,
+        help=f"dernière année ({generated_on.year - 1})",
     )
-    parser.add_argument(
-        "--output-dir",
-        type=Path,
-        default=REPORTS_DIR / generated_on,
-        help=f"({REPORTS_DIR / generated_on})",
-    )
+    output_dir = REPORTS_DIR / generated_on.isoformat()
+    parser.add_argument("--output-dir", type=Path, default=output_dir, help=f"({output_dir})")
     args = parser.parse_args()
     period = (date(args.from_year, 1, 1), date(args.to_year, 12, 31))
 
@@ -510,6 +524,7 @@ def main() -> int:
             return 1
         hospitals = hospital_ids(conn)
         brand_hue = PerimetersQueries(conn).institution().brand_hue
+        hr_export = last_hr_export(conn)
         signatures: dict[int, list[ContributionSignature]] = {}
         for lab in {lab.id: lab for i in selected for lab in i.laboratories}.values():
             signatures[lab.id] = scoped_signatures(
@@ -561,6 +576,7 @@ def main() -> int:
                 institution_label=home.label,
                 years=years,
                 generated_on=generated_on,
+                hr_export=hr_export,
             ),
             encoding="utf-8",
         )

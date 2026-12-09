@@ -15,6 +15,18 @@ TOTAL = "#a3a9b3"
 TOTAL_OPACITY = 0.8
 BAR_MAX_WIDTH = 24
 BAR_RADIUS = 4
+LABEL_SIZE = 12
+SHARE_SIZE = 11
+TITLE_SIZE = 15
+
+PANEL_WIDTH = 190
+LEFT, RIGHT, TOP, BOTTOM, GAP = 40, 4, 34, 24, 22
+"""Géométrie des petits multiples, en pixels : largeur d'un panneau, marges, écart entre panneaux."""
+
+
+def panels_width(count: int) -> int:
+    """Largeur d'un graphique de `count` panneaux."""
+    return LEFT + RIGHT + count * PANEL_WIDTH + GAP * (count - 1)
 
 
 def part_color(brand_hue: int) -> str:
@@ -29,7 +41,7 @@ class Part:
     """Une valeur par année, dans l'ordre des années du graphique."""
 
 
-def _nice_step(maximum: int, ticks: int = 4) -> int:
+def _nice_step(maximum: int, ticks: int = 8) -> int:
     """Pas de graduation 1, 2 ou 5 × 10ⁿ, pour environ `ticks` graduations jusqu'à `maximum`."""
     raw = max(maximum / ticks, 1)
     magnitude = 10 ** math.floor(math.log10(raw))
@@ -52,16 +64,15 @@ def year_share_panels(
     *,
     color: str,
     title: str,
-    width: int = 640,
-    height: int = 250,
+    height: int = 300,
 ) -> str:
-    """Graphique en petits multiples, un panneau par part. Dans chaque panneau, le total de l'année forme une barre grise. La part, en couleur, est superposée au bas de la barre. Son pourcentage figure au-dessus. L'échelle verticale est commune aux panneaux. Les graduations figurent à gauche du premier panneau."""
-    left, right, top, bottom, gap = 34, 4, 26, 20, 18
-    label_room = 14
-    panel_width = (width - left - right - gap * (len(parts) - 1)) / len(parts)
+    """Graphique en petits multiples, un panneau par part. Dans chaque panneau, le total de l'année forme une barre grise. La part, en couleur, est superposée au bas de la barre. Son pourcentage figure au-dessus. L'échelle verticale est commune aux panneaux. Les graduations figurent à gauche du premier panneau. La largeur des panneaux est fixe : la largeur du graphique suit le nombre de panneaux (`panels_width`)."""
+    panel_width, left, top, gap = PANEL_WIDTH, LEFT, TOP, GAP
+    label_room = 18
+    width = panels_width(len(parts))
     slot = panel_width / len(years)
     bar_width = min(BAR_MAX_WIDTH, slot * 0.6)
-    base = height - bottom
+    base = height - BOTTOM
     plot_height = base - top - label_room
     step = _nice_step(max(totals, default=0))
     scale_max = max(step, math.ceil(max(totals, default=0) / step) * step)
@@ -69,17 +80,17 @@ def year_share_panels(
     def y(value: int) -> float:
         return base - plot_height * value / scale_max
 
-    text_style = f'font-family="{FONT}" font-size="10" fill="{TEXT_SECONDARY}"'
+    text_style = f'font-family="{FONT}" font-size="{LABEL_SIZE}" fill="{TEXT_SECONDARY}"'
     ticks = range(0, scale_max + 1, step)
     elements = [
-        f'<text x="{left - 6}" y="{y(tick) + 3:.1f}" text-anchor="end" {text_style}>{tick}</text>'
+        f'<text x="{left - 6}" y="{y(tick) + 4:.1f}" text-anchor="end" {text_style}>{tick}</text>'
         for tick in ticks
     ]
     for p, part in enumerate(parts):
         x0 = left + p * (panel_width + gap)
         elements.append(
-            f'<text x="{x0:.1f}" y="12" font-family="{FONT}" font-size="12" font-weight="600"'
-            f' fill="{TEXT}">{escape(part.label)}</text>'
+            f'<text x="{x0 + panel_width / 2:.1f}" y="16" text-anchor="middle" font-family="{FONT}"'
+            f' font-size="{TITLE_SIZE}" font-weight="600" fill="{TEXT}">{escape(part.label)}</text>'
         )
         elements.extend(
             f'<line x1="{x0:.1f}" x2="{x0 + panel_width:.1f}" y1="{y(tick):.1f}"'
@@ -90,7 +101,7 @@ def year_share_panels(
             center = x0 + (i + 0.5) * slot
             x = center - bar_width / 2
             elements.append(
-                f'<text x="{center:.1f}" y="{base + 14}" text-anchor="middle" {text_style}>{year}</text>'
+                f'<text x="{center:.1f}" y="{base + 18}" text-anchor="middle" {text_style}>{year}</text>'
             )
             if not total:
                 continue
@@ -101,8 +112,9 @@ def year_share_panels(
             if value:
                 elements.append(f'{_bar(x, y(value), bar_width, base)} fill="{color}"/>')
             elements.append(
-                f'<text x="{center:.1f}" y="{y(total) - 4:.1f}" text-anchor="middle"'
-                f" {text_style}>{escape(percent(value, total, decimals=0))}</text>"
+                f'<text x="{center:.1f}" y="{y(total) - 5:.1f}" text-anchor="middle"'
+                f' font-family="{FONT}" font-size="{SHARE_SIZE}" fill="{TEXT_SECONDARY}">'
+                f"{escape(percent(value, total, decimals=0))}</text>"
             )
     body = "\n  ".join(elements)
     return (
