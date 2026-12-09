@@ -1,7 +1,7 @@
 # STATUS: recurring (reporting)
 """Données brutes de la signature des publications, par laboratoire : un fichier CSV par laboratoire membre d'un institut de l'établissement, avec une ligne par contribution.
 
-Les contributions et leurs adresses sont celles de l'onglet « Adresses » des laboratoires : contributions des membres pendant leur période de présence, adresses brutes des sources lues par les classements, publications de la famille « publications ». Seules les contributions avec au moins une adresse figurent. Une colonne de mention vaut « oui » quand une adresse de la contribution est rattachée à la structure : l'établissement, le laboratoire ou une structure intégrée au laboratoire, un CHU.
+Les contributions et leurs adresses sont celles de l'onglet « Adresses » des laboratoires : contributions des membres pendant leur période de présence, adresses brutes des sources lues par les classements, publications de la famille « publications ». Seules les contributions avec au moins une adresse figurent. Une colonne de mention vaut « oui » quand une adresse de la contribution est rattachée à la structure : l'établissement, le laboratoire ou une structure intégrée au laboratoire, un CHU. La dernière colonne vaut « oui » quand une adresse d'un auteur quelconque de la publication est rattachée à l'établissement.
 
 Usage :
     uv run python -m interfaces.cli.reporting.signature_report [--institution CODE] [--structure CODE ...] [--from-year 2020] [--to-year AAAA] [--output-dir data/reports/signature/AAAA-MM-JJ]
@@ -121,35 +121,43 @@ def signatures_csv(signatures: Sequence[ContributionSignature], institution_labe
     writer = CsvWriter()
     header = writer.header(
         [
+            "ID contribution",
+            "Nom",
+            "Prénom",
+            "ID publication",
             "DOI",
             "Titre",
             "Année",
             "Type",
             "Revue",
             "Éditeur",
-            "Nom",
-            "Prénom",
+            "FWCI",
             "Signatures",
             f"Mention {institution_label}",
             "Mention laboratoire",
             "Mention CHU",
+            f"Mention {institution_label} dans la publication",
         ]
     )
     rows = (
         writer.line(
             [
+                s.contribution_id,
+                s.last_name,
+                s.first_name,
+                s.publication_id,
                 f"https://doi.org/{s.doi}" if s.doi else "",
                 to_plain_text(s.title),
                 s.year,
                 DOC_TYPE_LABELS[DocType(s.doc_type)].singular,
                 s.serial or "",
                 s.publisher or "",
-                s.last_name,
-                s.first_name,
+                "" if s.fwci is None else f"{s.fwci:.2f}",
                 " | ".join(s.addresses),
                 _yes_no(s.mentions[INSTITUTION]),
                 _yes_no(s.mentions[LABORATORY]),
                 _yes_no(s.mentions[HOSPITAL]),
+                _yes_no(s.publication_mentions[INSTITUTION]),
             ]
         )
         for s in signatures
@@ -206,6 +214,7 @@ def main() -> int:
                     LABORATORY: lab.structure_ids,
                     HOSPITAL: hospitals,
                 },
+                publication_mentions={INSTITUTION: [home.id]},
             )
             path = args.output_dir / lab.institute_code / f"{lab.code}.csv"
             path.parent.mkdir(parents=True, exist_ok=True)

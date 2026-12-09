@@ -305,15 +305,26 @@ class TestGetLaboratoryAddresses:
         assert [p.id for p in items] == [publications["shared"]]
 
     def test_signatures_of_member_contributions(self, sa_sync_conn):
-        """Une ligne par contribution d'un membre avec adresse, sur les années demandées. La mention suit les rattachements de ses adresses, hors rattachement rejeté. La contribution de Bruno sans adresse, en 2022, est exclue ; sa publication de 2024 est hors des années."""
-        lab, uca, lab_address, _, _ = self._setup(sa_sync_conn)
+        """Une ligne par contribution d'un membre avec adresse, sur les années demandées. La mention de la contribution suit les rattachements de ses adresses, hors rattachement rejeté. La mention de la publication suit les adresses de tous ses auteurs, membres ou non. La contribution de Bruno sans adresse, en 2022, est exclue ; sa publication de 2024 est hors des années."""
+        lab, uca, lab_address, uca_address, _ = self._setup(sa_sync_conn)
         insert_address_structure(sa_sync_conn, lab_address, structure_id=uca, is_confirmed=False)
-        bruno = sa_sync_conn.execute(
-            text("SELECT id FROM persons WHERE last_name = 'Bruno'")
-        ).scalar_one()
-        without_address = insert_publication(sa_sync_conn, publication_year=2022)
-        insert_contribution(sa_sync_conn, without_address, person_id=bruno, roles=["author"])
-        insert_aligned_source_contribution(sa_sync_conn, without_address, bruno)
+        bruno, outsider = (
+            sa_sync_conn.execute(
+                text("SELECT id FROM persons WHERE last_name = :n"), {"n": name}
+            ).scalar_one()
+            for name in ("Bruno", "Externe")
+        )
+        for year, authors in (
+            (2022, [(bruno, None)]),
+            (2022, [(bruno, lab_address)]),
+            (2023, [(bruno, lab_address), (outsider, uca_address)]),
+        ):
+            publication = insert_publication(sa_sync_conn, publication_year=year)
+            for person, address in authors:
+                insert_contribution(sa_sync_conn, publication, person_id=person, roles=["author"])
+                member = insert_aligned_source_contribution(sa_sync_conn, publication, person)
+                if address is not None:
+                    insert_source_contribution_address(sa_sync_conn, member, address_id=address)
 
         rows = scoped_signatures(
             sa_sync_conn,
@@ -321,11 +332,17 @@ class TestGetLaboratoryAddresses:
             first_year=2021,
             last_year=2023,
             mentions={"uca": [uca], "lab": [lab]},
+            publication_mentions={"uca": [uca]},
         )
 
-        assert [(r.last_name, r.year, r.addresses, r.mentions) for r in rows] == [
-            ("Alice", 2021, ["LAB, Clermont-Ferrand, France"], {"uca": False, "lab": True}),
-            ("Bruno", 2021, ["Université Clermont Auvergne, France"], {"uca": True, "lab": False}),
+        lab_text, uca_text = "LAB, Clermont-Ferrand, France", "Université Clermont Auvergne, France"
+        assert [
+            (r.last_name, r.year, r.addresses, r.mentions, r.publication_mentions) for r in rows
+        ] == [
+            ("Bruno", 2023, [lab_text], {"uca": False, "lab": True}, {"uca": True}),
+            ("Bruno", 2022, [lab_text], {"uca": False, "lab": True}, {"uca": False}),
+            ("Alice", 2021, [lab_text], {"uca": False, "lab": True}, {"uca": True}),
+            ("Bruno", 2021, [uca_text], {"uca": True, "lab": False}, {"uca": True}),
         ]
 
 

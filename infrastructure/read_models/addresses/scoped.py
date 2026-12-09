@@ -16,7 +16,7 @@ from infrastructure.read_models.addresses.models import (
     ScopedAddressYear,
 )
 from infrastructure.read_models.sql_fragments import EFFECTIVE_HR_PERIODS
-from infrastructure.sql_fragments import is_ranking_record, is_raw_address
+from infrastructure.sql_fragments import fwci, is_ranking_record, is_raw_address
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,8 +72,27 @@ _ADDRESS_ROWS = f"""
 """Adresses brutes des contributions sources des contributions `sg` du périmètre, issues des sources lues par les classements, sur les publications de la famille « publications »."""
 
 
+_PUBLICATION_ADDRESS_ROWS = f"""
+    FROM source_records psr
+    JOIN source_contributions psc ON psc.source_record_id = psr.id
+    JOIN source_contribution_addresses psca ON psca.source_contribution_id = psc.id
+    JOIN addresses pa ON pa.id = psca.address_id
+    WHERE psr.publication_id = p.id AND {is_raw_address("pa")} AND {is_ranking_record("psr", "p")}
+"""
+"""Adresses brutes `pa` de toutes les contributions sources de la publication `p`, issues des sources lues par les classements, sur les publications de la famille « publications »."""
+
+
 _RETAINED_LINK = "ast.is_confirmed IS DISTINCT FROM FALSE"
 """Rattachement `ast` d'une adresse à une structure, hors rattachements rejetés."""
+
+
+def _linked_to(address: str, bind: str) -> str:
+    """Renvoie la condition vraie quand l'adresse aliasée `address` est rattachée à une des structures du paramètre `bind`, hors rattachements rejetés."""
+    return f"""EXISTS (
+        SELECT 1 FROM address_structures ast
+        WHERE ast.address_id = {address}.id AND {_RETAINED_LINK}
+          AND ast.structure_id = ANY(:{bind})
+    )"""
 
 
 def _scope_cte(scope: AddressScope) -> str:
@@ -201,20 +220,25 @@ def scoped_address_summary(conn: Connection, scope: AddressScope) -> ScopedAddre
 
 @dataclass(frozen=True, slots=True)
 class ContributionSignature:
-    """Contribution du périmètre, avec sa publication, sa personne et ses adresses brutes."""
+    """Contribution du périmètre, avec sa personne, sa publication et ses adresses brutes."""
 
+    contribution_id: int
+    last_name: str
+    first_name: str
+    publication_id: int
     doi: str | None
     title: str
     year: int
     doc_type: str
     serial: str | None
     publisher: str | None
-    last_name: str
-    first_name: str
+    fwci: float | None
     addresses: list[str]
     """Textes distincts des adresses brutes, dans l'ordre alphabétique."""
     mentions: dict[str, bool]
-    """Pour chaque nom du paramètre `mentions` de `scoped_signatures`, vrai quand une adresse est rattachée à une des structures associées."""
+    """Pour chaque nom du paramètre `mentions` de `scoped_signatures`, vrai quand une adresse de la contribution est rattachée à une des structures associées."""
+    publication_mentions: dict[str, bool]
+    """Pour chaque nom du paramètre `publication_mentions` de `scoped_signatures`, vrai quand une adresse de la publication est rattachée à une des structures associées."""
 
 
 def scoped_signatures(
@@ -224,19 +248,29 @@ def scoped_signatures(
     first_year: int,
     last_year: int,
     mentions: Mapping[str, Collection[int]],
+    publication_mentions: Mapping[str, Collection[int]],
 ) -> list[ContributionSignature]:
-    """Renvoie les contributions du périmètre qui ont au moins une adresse brute (`_ADDRESS_ROWS`), sur les publications parues de `first_year` à `last_year`. `mentions` associe un nom à des identifiants de structures. Une contribution mentionne ce nom quand une de ses adresses est rattachée à une de ces structures, hors rattachements rejetés. Tri par année décroissante, titre, nom et prénom."""
+    """Renvoie les contributions du périmètre qui ont au moins une adresse brute (`_ADDRESS_ROWS`), sur les publications parues de `first_year` à `last_year`.
+
+    `mentions` et `publication_mentions` associent un nom à des identifiants de structures. Une contribution mentionne un nom de `mentions` quand une de ses adresses est rattachée à une de ses structures. Sa publication mentionne un nom de `publication_mentions` quand une adresse d'un auteur quelconque de la publication (`_PUBLICATION_ADDRESS_ROWS`) est rattachée à une de ses structures. Les rattachements rejetés sont exclus. Tri par année décroissante, titre, nom et prénom.
+    """
     names = list(mentions)
+    publication_names = list(publication_mentions)
     mention_columns = "".join(
-        f""",
-                bool_or(EXISTS (
-                    SELECT 1 FROM address_structures ast
-                    WHERE ast.address_id = a.id AND {_RETAINED_LINK}
-                      AND ast.structure_id = ANY(:mention_{i})
-                )) AS mention_{i}"""
-        for i in range(len(names))
+        f",\n bool_or({_linked_to('a', f'mention_{i}')}) AS mention_{i}" for i in range(len(names))
     )
-    mention_binds = {f"mention_{i}": list(mentions[name]) for i, name in enumerate(names)}
+    publication_mention_columns = "".join(
+        f",\n EXISTS (SELECT 1 {_PUBLICATION_ADDRESS_ROWS}"
+        f" AND {_linked_to('pa', f'publication_mention_{i}')}) AS publication_mention_{i}"
+        for i in range(len(publication_names))
+    )
+    binds = {
+        **{f"mention_{i}": list(mentions[name]) for i, name in enumerate(names)},
+        **{
+            f"publication_mention_{i}": list(publication_mentions[name])
+            for i, name in enumerate(publication_names)
+        },
+    }
     rows = conn.execute(
         text(f"""
             {_scope_cte(scope)},
@@ -248,8 +282,10 @@ def scoped_signatures(
                   AND p.publication_year BETWEEN :first_year AND :last_year
                 GROUP BY g.id
             )
-            SELECT sig.*, p.doi, p.title, p.publication_year, p.doc_type::text AS doc_type,
+            SELECT sig.*, p.id AS publication_id, p.doi, p.title, p.publication_year,
+                   p.doc_type::text AS doc_type, {fwci()} AS fwci,
                    j.title AS serial, pub.name AS publisher, pe.last_name, pe.first_name
+                   {publication_mention_columns}
             FROM signatures sig
             JOIN contributions g ON g.id = sig.contribution_id
             JOIN publications p ON p.id = g.publication_id
@@ -258,20 +294,27 @@ def scoped_signatures(
             LEFT JOIN publishers pub ON pub.id = p.publisher_id
             ORDER BY p.publication_year DESC, p.title, pe.last_name, pe.first_name, g.id
         """),
-        {**scope.binds, **mention_binds, "first_year": first_year, "last_year": last_year},
+        {**scope.binds, **binds, "first_year": first_year, "last_year": last_year},
     ).all()
     return [
         ContributionSignature(
+            contribution_id=r.contribution_id,
+            last_name=r.last_name,
+            first_name=r.first_name,
+            publication_id=r.publication_id,
             doi=r.doi,
             title=r.title,
             year=r.publication_year,
             doc_type=r.doc_type,
             serial=r.serial,
             publisher=r.publisher,
-            last_name=r.last_name,
-            first_name=r.first_name,
+            fwci=r.fwci,
             addresses=list(r.addresses),
             mentions={name: getattr(r, f"mention_{i}") for i, name in enumerate(names)},
+            publication_mentions={
+                name: getattr(r, f"publication_mention_{i}")
+                for i, name in enumerate(publication_names)
+            },
         )
         for r in rows
     ]
