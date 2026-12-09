@@ -325,7 +325,7 @@ def get_structure_addresses(
     per_page: int = Query(50, ge=1, le=200),
     queries: StructuresQueries = Depends(structures_queries),
 ) -> ScopedAddressesResponse:
-    """Liste les adresses brutes des publications des membres de la structure parues pendant leur présence, issues des sources lues par les classements, sur la famille « publications », les plus fréquentes d'abord."""
+    """Liste les adresses brutes des contributions des membres de la structure, issues des sources lues par les classements, sur la famille « publications », les plus fréquentes d'abord. Une contribution compte quand elle paraît pendant la présence du membre, ou quand une de ses adresses est rattachée à la structure."""
     return queries.get_structure_addresses(structure_id, page=page, per_page=per_page)
 
 
@@ -334,7 +334,7 @@ def get_structure_address_summary(
     structure_id: int,
     queries: StructuresQueries = Depends(structures_queries),
 ) -> ScopedAddressSummary:
-    """Compte, par année, les publications des membres de la structure parues pendant leur présence avec une adresse brute dans une source lue par les classements, sur la famille « publications », puis, par structure, celles dont une adresse brute est rattachée à la structure."""
+    """Compte, par année, les publications des membres de la structure avec une adresse brute dans une source lue par les classements, sur la famille « publications », puis, par structure, celles dont une adresse brute est rattachée à la structure. Une contribution compte quand elle paraît pendant la présence du membre, ou quand une de ses adresses est rattachée à la structure."""
     return queries.get_structure_address_summary(structure_id)
 
 

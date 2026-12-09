@@ -163,7 +163,7 @@ class StructureDetailResponse(Model):
     has_partners: bool
     """La structure a au moins une organisation des coauteurs (`get_structure_partners`)."""
     has_addresses: bool
-    """Les publications des membres pendant leur présence ont au moins une adresse brute (`get_structure_addresses`)."""
+    """Les contributions des membres (`lab_members_scope`) ont au moins une adresse brute (`get_structure_addresses`)."""
 
 
 class StructurePartner(Model):

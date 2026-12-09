@@ -1,10 +1,12 @@
-"""Adresses brutes des publications d'un périmètre (une personne, ou les membres d'un laboratoire pendant leur présence), lues dans les sources des classements sur la famille « publications »."""
+"""Adresses brutes des publications d'un périmètre (une personne, ou les membres d'un laboratoire), lues dans les sources des classements sur la famille « publications »."""
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
+from datetime import date
 
 from sqlalchemy import Connection, text
 
+from domain.structures.relations import StructureRelationType
 from domain.types import JsonValue
 from infrastructure.read_models._common import page_count
 from infrastructure.read_models.addresses.models import (
@@ -35,41 +37,163 @@ def person_scope(person_id: int) -> AddressScope:
     )
 
 
-def lab_members_scope(structure_id: int) -> AddressScope:
-    """Renvoie le périmètre des contributions des personnes à période de présence dans la structure, sur les publications parues pendant la période. Une date à l'année ou au mois vaut jusqu'au dernier jour de l'année ou du mois : une publication de l'année du départ, datée à l'année, est exclue."""
-    return AddressScope(
-        # `LATERAL` et `OFFSET 0` : une recherche indexée des contributions par membre, plutôt qu'un parcours de toutes les contributions.
-        f"""SELECT member.id
-        FROM {EFFECTIVE_HR_PERIODS} hp
-        CROSS JOIN LATERAL (
-            SELECT g.id
-            FROM contributions g
-            JOIN publications p ON p.id = g.publication_id
-            WHERE g.person_id = hp.person_id
-              AND p.publication_date >= hp.start_date
-              AND (hp.end_date IS NULL
-                   OR p.publication_date
-                      + ('1 ' || p.publication_date_precision::text)::interval
-                      - interval '1 day' <= hp.end_date)
-            OFFSET 0
-        ) member
-        WHERE hp.structure_id = :scope_structure_id""",
-        {"scope_structure_id": structure_id},
-    )
-
-
-_ADDRESS_ROWS = f"""
-    JOIN contributions g ON g.id = sg.id
-    JOIN publications p ON p.id = g.publication_id
-    JOIN aligned_source_contributions m ON m.contribution_id = g.id
+_SOURCE_ADDRESS_JOINS = """
     JOIN source_contributions sc ON sc.id = m.source_contribution_id
     JOIN source_records sr ON sr.id = sc.source_record_id
     JOIN source_contribution_addresses sca
       ON sca.source_contribution_id = m.source_contribution_id
     JOIN addresses a ON a.id = sca.address_id
-    WHERE {is_raw_address("a")} AND {is_ranking_record("sr", "p")}
 """
-"""Adresses brutes des contributions sources des contributions `sg` du périmètre, issues des sources lues par les classements, sur les publications de la famille « publications »."""
+"""Adresses `a` de la contribution source alignée `m`, avec son enregistrement source `sr`."""
+
+_RANKING_RAW_ADDRESS = f"{is_raw_address('a')} AND {is_ranking_record('sr', 'p')}"
+"""Adresse `a` brute, issue d'un enregistrement source `sr` d'une source lue par les classements, sur une publication `p` de la famille « publications »."""
+
+_ADDRESS_ROWS = f"""
+    JOIN contributions g ON g.id = sg.id
+    JOIN publications p ON p.id = g.publication_id
+    JOIN aligned_source_contributions m ON m.contribution_id = g.id
+    {_SOURCE_ADDRESS_JOINS}
+    WHERE {_RANKING_RAW_ADDRESS}
+"""
+"""Adresses brutes des contributions sources des contributions `sg` du périmètre (`_RANKING_RAW_ADDRESS`)."""
+
+_RETAINED_LINK = "ast.is_confirmed IS DISTINCT FROM FALSE"
+"""Rattachement `ast` d'une adresse à une structure, hors rattachements rejetés."""
+
+_LAB_STRUCTURES = f"""
+    SELECT CAST(:scope_structure_id AS integer) AS id
+    UNION
+    SELECT child_id FROM structure_relations
+    WHERE parent_id = :scope_structure_id
+      AND relation_type = '{StructureRelationType.INTEGRATED.value}'
+"""
+"""La structure `:scope_structure_id` et les structures intégrées à la structure."""
+
+_LAB_PERIODS = f"""
+    SELECT hp.person_id, hp.start_date, hp.end_date
+    FROM {EFFECTIVE_HR_PERIODS} hp
+    WHERE hp.structure_id = :scope_structure_id
+"""
+"""Périodes de présence des personnes dans la structure `:scope_structure_id`."""
+
+_LAB_RAW_ADDRESSES = f"""
+    SELECT DISTINCT a.id
+    FROM address_structures ast
+    JOIN addresses a ON a.id = ast.address_id
+    WHERE {_RETAINED_LINK} AND {is_raw_address("a")}
+      AND ast.structure_id IN ({_LAB_STRUCTURES})
+"""
+"""Adresses brutes rattachées à la structure `:scope_structure_id` ou à une structure intégrée à la structure (`_LAB_STRUCTURES`)."""
+
+_IN_PRESENCE = """
+    p.publication_date >= hp.start_date
+    AND (hp.end_date IS NULL
+         OR p.publication_date
+            + ('1 ' || p.publication_date_precision::text)::interval
+            - interval '1 day' <= hp.end_date)
+"""
+"""Publication `p` parue pendant la période de présence `hp`. Une date à l'année ou au mois vaut jusqu'au dernier jour de l'année ou du mois."""
+
+
+def laboratory_structure_ids(conn: Connection, structure_id: int) -> list[int]:
+    """Renvoie la structure et les structures intégrées à la structure (`_LAB_STRUCTURES`)."""
+    return list(
+        conn.execute(
+            text(f"SELECT id FROM ({_LAB_STRUCTURES}) s ORDER BY id"),
+            {"scope_structure_id": structure_id},
+        ).scalars()
+    )
+
+
+def lab_members_scope(structure_id: int) -> AddressScope:
+    """Renvoie le périmètre des contributions des personnes à période de présence dans la structure. Une contribution compte quand sa publication paraît pendant une période de présence (`_IN_PRESENCE`). Hors des périodes de présence, elle compte quand une de ses adresses brutes (`_RANKING_RAW_ADDRESS`) est rattachée à la structure ou à une structure intégrée à la structure (`_LAB_RAW_ADDRESSES`)."""
+    return AddressScope(
+        # `LATERAL` et `OFFSET 0` : une recherche indexée des contributions par membre, plutôt qu'un parcours de toutes les contributions.
+        # Deux branches réunies par `UNION` : un seul `EXISTS ... OR EXISTS ...` coûte trois fois plus cher sur les grands laboratoires.
+        f"""WITH lab_periods AS MATERIALIZED ({_LAB_PERIODS}),
+        lab_addresses AS MATERIALIZED ({_LAB_RAW_ADDRESSES})
+        SELECT member.id
+        FROM (SELECT DISTINCT person_id FROM lab_periods) lm
+        CROSS JOIN LATERAL (
+            SELECT g.id
+            FROM contributions g
+            JOIN publications p ON p.id = g.publication_id
+            WHERE g.person_id = lm.person_id
+              AND EXISTS (
+                  SELECT 1 FROM lab_periods hp
+                  WHERE hp.person_id = g.person_id AND {_IN_PRESENCE}
+              )
+            OFFSET 0
+        ) member
+        UNION
+        SELECT g.id
+        FROM lab_addresses la
+        JOIN source_contribution_addresses sca ON sca.address_id = la.id
+        JOIN aligned_source_contributions m ON m.source_contribution_id = sca.source_contribution_id
+        JOIN contributions g ON g.id = m.contribution_id
+        JOIN publications p ON p.id = g.publication_id
+        JOIN source_contributions sc ON sc.id = m.source_contribution_id
+        JOIN source_records sr ON sr.id = sc.source_record_id
+        WHERE g.person_id IN (SELECT person_id FROM lab_periods)
+          AND {is_ranking_record("sr", "p")}""",
+        {"scope_structure_id": structure_id},
+    )
+
+
+def lab_member_ids(
+    conn: Connection, structure_id: int, *, first_day: date, last_day: date
+) -> set[int]:
+    """Renvoie les personnes à période de présence dans la structure (`_LAB_PERIODS`) entre `first_day` et `last_day`."""
+    return set(
+        conn.execute(
+            text(f"""
+                SELECT DISTINCT person_id FROM ({_LAB_PERIODS}) hp
+                WHERE (hp.start_date IS NULL OR hp.start_date <= :last_day)
+                  AND (hp.end_date IS NULL OR hp.end_date >= :first_day)
+            """),
+            {"scope_structure_id": structure_id, "first_day": first_day, "last_day": last_day},
+        ).scalars()
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class LabPublications:
+    """Publications dont une adresse brute est rattachée à un laboratoire."""
+
+    total: int
+    with_hr_contributor: int
+    """Publications avec au moins un contributeur présent dans le SI RH."""
+
+
+def lab_publications(
+    conn: Connection, structure_id: int, *, first_year: int, last_year: int
+) -> LabPublications:
+    """Compte les publications parues de `first_year` à `last_year` dont une adresse brute d'un auteur quelconque, issue d'une source lue par les classements, est rattachée à la structure ou à une structure intégrée à la structure (`_LAB_RAW_ADDRESSES`). Seules comptent les publications de la famille « publications »."""
+    row = conn.execute(
+        text(f"""
+            WITH lab_addresses AS MATERIALIZED ({_LAB_RAW_ADDRESSES}),
+            lab_publications AS (
+                SELECT DISTINCT p.id
+                FROM lab_addresses la
+                JOIN source_contribution_addresses sca ON sca.address_id = la.id
+                JOIN source_contributions sc ON sc.id = sca.source_contribution_id
+                JOIN source_records sr ON sr.id = sc.source_record_id
+                JOIN publications p ON p.id = sr.publication_id
+                WHERE {is_ranking_record("sr", "p")}
+                  AND p.publication_year BETWEEN :first_year AND :last_year
+            )
+            SELECT count(*) AS total,
+                   count(*) FILTER (WHERE EXISTS (
+                       SELECT 1 FROM contributions g
+                       JOIN hr_records hr ON hr.person_id = g.person_id
+                       WHERE g.publication_id = lp.id
+                   )) AS with_hr_contributor
+            FROM lab_publications lp
+        """),
+        {"scope_structure_id": structure_id, "first_year": first_year, "last_year": last_year},
+    ).one()
+    return LabPublications(total=row.total, with_hr_contributor=row.with_hr_contributor)
 
 
 _PUBLICATION_ADDRESS_ROWS = f"""
@@ -80,10 +204,6 @@ _PUBLICATION_ADDRESS_ROWS = f"""
     WHERE psr.publication_id = p.id AND {is_raw_address("pa")} AND {is_ranking_record("psr", "p")}
 """
 """Adresses brutes `pa` de toutes les contributions sources de la publication `p`, issues des sources lues par les classements, sur les publications de la famille « publications »."""
-
-
-_RETAINED_LINK = "ast.is_confirmed IS DISTINCT FROM FALSE"
-"""Rattachement `ast` d'une adresse à une structure, hors rattachements rejetés."""
 
 
 def _linked_to(address: str, bind: str) -> str:
@@ -223,6 +343,7 @@ class ContributionSignature:
     """Contribution du périmètre, avec sa personne, sa publication et ses adresses brutes."""
 
     contribution_id: int
+    person_id: int
     last_name: str
     first_name: str
     publication_id: int
@@ -284,7 +405,8 @@ def scoped_signatures(
             )
             SELECT sig.*, p.id AS publication_id, p.doi, p.title, p.publication_year,
                    p.doc_type::text AS doc_type, {fwci()} AS fwci,
-                   j.title AS serial, pub.name AS publisher, pe.last_name, pe.first_name
+                   j.title AS serial, pub.name AS publisher, pe.id AS person_id,
+                   pe.last_name, pe.first_name
                    {publication_mention_columns}
             FROM signatures sig
             JOIN contributions g ON g.id = sig.contribution_id
@@ -299,6 +421,7 @@ def scoped_signatures(
     return [
         ContributionSignature(
             contribution_id=r.contribution_id,
+            person_id=r.person_id,
             last_name=r.last_name,
             first_name=r.first_name,
             publication_id=r.publication_id,

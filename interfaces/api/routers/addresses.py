@@ -153,7 +153,7 @@ def get_address_publications(
     lab_id: int | None = Query(None),
     queries: AddressesQueries = Depends(addresses_queries),
 ) -> AddressPublicationsResponse:
-    """Renvoie un échantillon de publications liées à une adresse. `person_id` restreint aux publications de la personne, `lab_id` à celles des membres du laboratoire parues pendant leur présence ; les deux lisent les sources des classements, sur la famille « publications »."""
+    """Renvoie un échantillon de publications liées à une adresse. `person_id` restreint aux publications de la personne, `lab_id` à celles des membres du laboratoire, parues pendant leur présence ou signées avec le laboratoire ; les deux lisent les sources des classements, sur la famille « publications »."""
     raw_text = queries.get_address_raw_text(addr_id)
     if raw_text is None:
         raise HTTPException(status_code=404, detail="Adresse introuvable")

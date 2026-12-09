@@ -444,13 +444,13 @@ class StructuresQueries:
     def get_structure_addresses(
         self, structure_id: int, *, page: int, per_page: int
     ) -> ScopedAddressesResponse:
-        """Renvoie les adresses brutes des publications des membres de la structure pendant leur présence (`scoped_addresses`)."""
+        """Renvoie les adresses brutes des contributions des membres de la structure (`lab_members_scope`, `scoped_addresses`)."""
         return scoped_addresses(
             self._conn, lab_members_scope(structure_id), page=page, per_page=per_page
         )
 
     def get_structure_address_summary(self, structure_id: int) -> ScopedAddressSummary:
-        """Compte, par année et par structure, les publications avec adresse des membres de la structure pendant leur présence (`scoped_address_summary`)."""
+        """Compte, par année et par structure, les publications avec adresse des membres de la structure (`lab_members_scope`, `scoped_address_summary`)."""
         return scoped_address_summary(self._conn, lab_members_scope(structure_id))
 
     def get_structure_subjects(self, structure_id: int, *, limit: int) -> list[SubjectFrequency]:

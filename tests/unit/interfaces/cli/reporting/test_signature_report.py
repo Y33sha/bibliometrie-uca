@@ -11,6 +11,7 @@ from interfaces.cli.reporting.svg_charts import Part, year_share_panels
 def _signature(*, hospital: bool) -> ContributionSignature:
     return ContributionSignature(
         contribution_id=1,
+        person_id=1,
         last_name="A",
         first_name="B",
         publication_id=1,
