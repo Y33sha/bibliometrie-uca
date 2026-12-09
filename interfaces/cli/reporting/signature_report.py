@@ -412,8 +412,7 @@ def _criteria(institution_label: str, years: Sequence[int], hr_export: date | No
         "",
         "- **contribution** : participation d'un auteur du laboratoire à une publication ;",
         "- **mention d'une structure** : une adresse de la contribution nomme la structure ;",
-        f"- **mention CHU** : montrée pour les laboratoires où au moins {threshold} des contributions mentionnent le CHU ;",
-        f"- **mention {institution_label} d'une publication** : mention {institution_label} d'au moins un de ses auteurs, du laboratoire ou non.",
+        f"- **mention CHU** : montrée pour les laboratoires où au moins {threshold} des contributions mentionnent le CHU.",
     ]
     # Espace insécable devant les deux-points et les points-virgules.
     return [line.replace(" :", " :").replace(" ;", " ;") for line in lines]
