@@ -40,6 +40,7 @@ from infrastructure.sql_fragments import (
     is_laboratory,
     reaches_citation_top,
 )
+from interfaces.cli.reporting.markdown import decimal, percent, table
 from interfaces.cli.reporting.scimago import (
     SCIMAGO_DIR,
     ScimagoRanking,
@@ -508,16 +509,6 @@ def _year_header(year: int, current_year: int) -> str:
     return f"{year}*" if year == current_year else str(year)
 
 
-def _table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> list[str]:
-    numeric = "---:"
-    lines = [
-        "| " + " | ".join(header) + " |",
-        "| " + " | ".join(["---", *([numeric] * (len(header) - 1))]) + " |",
-    ]
-    lines += ["| " + " | ".join(row) + " |" for row in rows]
-    return lines
-
-
 def _synthesis_rows(
     data: StructureReportData, years: Sequence[int], scimago_year: int
 ) -> list[list[str]]:
@@ -526,14 +517,14 @@ def _synthesis_rows(
     return [
         ["Publications", *(str(data.by_year.get(y, 0)) for y in years)],
         [f"Avec {role_label}", *(str(data.key_role_by_year.get(y, 0)) for y in years)],
-        ["Part dans le top 10 %", *(_percent(c.top_10, c.with_percentile) for c in top_10)],
+        ["Part dans le top 10 %", *(percent(c.top_10, c.with_percentile) for c in top_10)],
         [
             f"Dans le top 10 %, avec {role_label}",
             *(str(data.top_10_key_role_by_year.get(y, 0)) for y in years),
         ],
         [
             f"Part dans une revue Q1 (SCImago {scimago_year})",
-            *(_percent(data.q1_by_year.get(y, 0), data.by_year.get(y, 0)) for y in years),
+            *(percent(data.q1_by_year.get(y, 0), data.by_year.get(y, 0)) for y in years),
         ],
     ]
 
@@ -541,7 +532,7 @@ def _synthesis_rows(
 _IMPACT_INDICATORS: tuple[tuple[str, str, Callable[[ImpactSummary], str]], ...] = (
     ("Publications", "Avec {}", lambda s: str(s.publications)),
     ("Citations", "Citations, avec {}", lambda s: str(s.citations)),
-    ("FWCI moyen", "FWCI moyen, avec {}", lambda s: _decimal(s.mean_fwci)),
+    ("FWCI moyen", "FWCI moyen, avec {}", lambda s: decimal(s.mean_fwci)),
     ("Dans le top 10 % des plus citées", "Dans le top 10 %, avec {}", lambda s: str(s.top_10)),
 )
 """Indicateurs du tableau d'impact : libellé sur toutes les publications, libellé sur les publications avec rôle clé, valeur."""
@@ -571,7 +562,7 @@ def _impact_section(
         lines += [
             f"### {label}",
             "",
-            *_table(["", *year_headers], _impact_rows(impacts, years, role_label)),
+            *table(["", *year_headers], _impact_rows(impacts, years, role_label)),
             "",
         ]
     return lines
@@ -599,14 +590,6 @@ def _journal_rows(journals: Sequence[JournalCounts]) -> list[list[str]]:
 
 def _source_rows(by_source: Mapping[str, int]) -> list[list[str]]:
     return [[source_label(source), str(n)] for source, n in by_source.items()]
-
-
-def _percent(part: int, whole: int) -> str:
-    return f"{100 * part / whole:.1f} %".replace(".", ",") if whole else "–"
-
-
-def _decimal(value: float | None) -> str:
-    return "–" if value is None else f"{value:.2f}".replace(".", ",")
 
 
 def _capitalized(label: str) -> str:
@@ -638,14 +621,14 @@ def render_report(
         "",
         "## Synthèse",
         "",
-        *_table(["", *year_headers], _synthesis_rows(data, years, scimago_year)),
+        *table(["", *year_headers], _synthesis_rows(data, years, scimago_year)),
         "",
         "## Impact",
         "",
         *_impact_section(data, years, year_headers),
         "## Revues",
         "",
-        *_table(
+        *table(
             [
                 "Revue",
                 "Publications",
@@ -658,7 +641,7 @@ def render_report(
         "",
         "## Sources",
         "",
-        *_table(["Source", "Publications"], _source_rows(data.by_source)),
+        *table(["Source", "Publications"], _source_rows(data.by_source)),
     ]
     return "\n".join(lines) + "\n"
 
