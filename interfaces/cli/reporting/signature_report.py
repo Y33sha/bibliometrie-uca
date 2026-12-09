@@ -1,7 +1,7 @@
 # STATUS: recurring (reporting)
 """Rapports sur la signature des publications, par institut de l'établissement : un fichier CSV par unité de recherche membre d'un institut, ou fille d'une structure traitée comme un institut (`--extra-institute`), avec une ligne par contribution, et un rapport par institut, avec un tableau de synthèse et une page par unité. Une unité sans contribution est absente.
 
-Les contributions et leurs adresses sont celles de l'onglet « Adresses » des laboratoires : contributions des membres pendant leur période de présence, adresses brutes des sources lues par les classements, publications de la famille « publications ». Seules les contributions avec au moins une adresse figurent. Une colonne de mention vaut « oui » quand une adresse de la contribution est rattachée à la structure : l'établissement, le laboratoire ou une structure intégrée au laboratoire, un CHU. La dernière colonne vaut « oui » quand une adresse d'un auteur quelconque de la publication est rattachée à l'établissement.
+Les contributions et leurs adresses sont celles de l'onglet « Adresses » des laboratoires : contributions des membres (`lab_members_scope`), adresses brutes des sources lues par les classements, publications de la famille « publications ». Seules les contributions avec au moins une adresse figurent. Une colonne de mention vaut « oui » quand une adresse de la contribution est rattachée à la structure : l'établissement, le laboratoire ou une structure intégrée au laboratoire, un CHU. La dernière colonne vaut « oui » quand une adresse d'un auteur quelconque de la publication est rattachée à l'établissement.
 
 Le rapport d'un institut existe en Markdown, avec un graphique SVG par laboratoire, et en PDF. La conversion passe par pandoc, puis par l'impression de Chrome sans interface, avec la feuille de style `signature_report.css`.
 
@@ -35,7 +35,11 @@ from infrastructure.db.engine import get_sync_engine
 from infrastructure.observability.log import setup_logger
 from infrastructure.read_models.addresses.scoped import (
     ContributionSignature,
+    LabPublications,
+    lab_member_ids,
     lab_members_scope,
+    lab_publications,
+    laboratory_structure_ids,
     scoped_signatures,
 )
 from infrastructure.read_models.csv_export import CsvWriter
@@ -78,8 +82,6 @@ class Laboratory:
     code: str
     acronym: str | None
     name: str
-    structure_ids: list[int]
-    """Le laboratoire et les structures intégrées au laboratoire."""
 
     @property
     def label(self) -> str:
@@ -129,11 +131,7 @@ def institutes(
                 SELECT id, FALSE FROM structures WHERE code = ANY(:extra_codes)
             )
             SELECT DISTINCT i.code AS institute_code, i.acronym AS institute_acronym,
-                   i.name AS institute_name, l.id, l.code, l.acronym, l.name,
-                   ARRAY(
-                       SELECT ri.child_id FROM structure_relations ri
-                       WHERE ri.parent_id = l.id AND ri.relation_type = :integrated
-                   ) AS integrated_ids
+                   i.name AS institute_name, l.id, l.code, l.acronym, l.name
             FROM report_institutes ri
             JOIN structures i ON i.id = ri.id
             JOIN structure_relations rm
@@ -150,7 +148,6 @@ def institutes(
             "institute": StructureType.INSTITUT.value,
             "research_unit": StructureType.LABO.value,
             "member": StructureRelationType.MEMBER.value,
-            "integrated": StructureRelationType.INTEGRATED.value,
             "period_start": period[0],
             "period_end": period[1],
             "codes": list(codes) if codes is not None else None,
@@ -161,9 +158,7 @@ def institutes(
         institute = by_code.setdefault(
             r.institute_code, Institute(r.institute_code, r.institute_acronym, r.institute_name)
         )
-        institute.laboratories.append(
-            Laboratory(r.id, r.code, r.acronym, r.name, [r.id, *r.integrated_ids])
-        )
+        institute.laboratories.append(Laboratory(r.id, r.code, r.acronym, r.name))
     return list(by_code.values())
 
 
@@ -280,6 +275,11 @@ def _mean(values: Sequence[float | None]) -> float | None:
 class LabSummary:
     """Chiffres d'un laboratoire, communs à sa page et au tableau de synthèse de l'institut."""
 
+    persons: int
+    """Personnes rattachées au laboratoire dans le SI RH pendant la période, et contributeurs."""
+    contributors: int
+    """Personnes avec au moins une contribution."""
+    lab_publications: LabPublications
     contributions: int
     mentions: dict[str, int]
     """Contributions par mention."""
@@ -294,11 +294,20 @@ class LabSummary:
     fwci_all: float | None
 
 
-def summarize(signatures: Sequence[ContributionSignature]) -> LabSummary:
+def summarize(
+    signatures: Sequence[ContributionSignature],
+    members: set[int],
+    lab_publications: LabPublications,
+) -> LabSummary:
+    """Chiffres du laboratoire. `members` : personnes rattachées au laboratoire pendant la période (`lab_member_ids`). Les contributeurs rattachés au laboratoire hors de la période comptent aussi parmi les personnes."""
     publications = list({s.publication_id: s for s in signatures}.values())
     with_institution = [p for p in publications if p.publication_mentions[INSTITUTION]]
     without = [p for p in publications if not p.publication_mentions[INSTITUTION]]
+    contributors = {s.person_id for s in signatures}
     return LabSummary(
+        persons=len(members | contributors),
+        contributors=len(contributors),
+        lab_publications=lab_publications,
         contributions=len(signatures),
         mentions={m: sum(s.mentions[m] for s in signatures) for m in MENTIONS},
         shown=mentions_shown(signatures),
@@ -321,7 +330,7 @@ def lab_section(
     chart_path: str,
     institution_label: str,
 ) -> list[str]:
-    """Page Markdown du laboratoire : mentions des contributions, graphique par année, publications avec et sans mention de l'établissement."""
+    """Page Markdown du laboratoire : personnes, publications qui mentionnent le laboratoire, mentions des contributions, graphique par année, publications avec et sans mention de l'établissement."""
     total = summary.contributions
     # Les panneaux gardent la même largeur d'une page à l'autre : le graphique à trois panneaux occupe toute la largeur du texte.
     chart_width = round(100 * panels_width(len(summary.shown)) / panels_width(len(MENTIONS)))
@@ -347,6 +356,17 @@ def lab_section(
     ]
     return [
         f"## {lab.title}",
+        "",
+        (
+            f"**{_number(summary.persons)} personnes** rattachées au laboratoire dans le SI RH,"
+            f" dont {_number(summary.contributors)} avec au moins une contribution."
+        ),
+        "",
+        (
+            f"**{_number(summary.lab_publications.total)} publications** mentionnent le laboratoire,"
+            f" dont {_number(summary.lab_publications.with_hr_contributor)} avec au moins"
+            f" un contributeur présent dans le SI RH {_of(institution_label)}."
+        ),
         "",
         f"**{_number(total)} contributions**, sur {_number(summary.publications)} publications.",
         "",
@@ -411,7 +431,7 @@ def _criteria(institution_label: str, years: Sequence[int], hr_export: date | No
         f"- présence d'une **signature institutionnelle** exploitable dans les métadonnées du document (sources {sources} uniquement) ;",
         f"- auteur présent dans le **SI RH** {_of(institution_label)}{export} et rattaché au laboratoire.",
         "",
-        "Pour un auteur arrivé ou parti en cours de période, seules comptent les publications parues pendant sa présence au laboratoire.",
+        "Hors de la période de présence de l'auteur au laboratoire, une contribution compte quand elle mentionne le laboratoire.",
         "",
         "Définitions :",
         "",
@@ -560,6 +580,8 @@ def main() -> int:
         brand_hue = PerimetersQueries(conn).institution().brand_hue
         hr_export = last_hr_export(conn)
         signatures: dict[int, list[ContributionSignature]] = {}
+        members: dict[int, set[int]] = {}
+        publications: dict[int, LabPublications] = {}
         for lab in {lab.id: lab for i in selected for lab in i.laboratories}.values():
             signatures[lab.id] = scoped_signatures(
                 conn,
@@ -568,10 +590,14 @@ def main() -> int:
                 last_year=args.to_year,
                 mentions={
                     INSTITUTION: [home.id],
-                    LABORATORY: lab.structure_ids,
+                    LABORATORY: laboratory_structure_ids(conn, lab.id),
                     HOSPITAL: hospitals,
                 },
                 publication_mentions={INSTITUTION: [home.id]},
+            )
+            members[lab.id] = lab_member_ids(conn, lab.id, first_day=period[0], last_day=period[1])
+            publications[lab.id] = lab_publications(
+                conn, lab.id, first_year=args.from_year, last_year=args.to_year
             )
 
     years = list(range(args.from_year, args.to_year + 1))
@@ -596,7 +622,7 @@ def main() -> int:
             )
             chart = folder / f"{lab.code}.svg"
             chart.write_text(lab_chart(rows, years, labels, color), encoding="utf-8")
-            summary = summarize(rows)
+            summary = summarize(rows, members[lab.id], publications[lab.id])
             summaries.append((lab, summary))
             sections += lab_section(
                 lab, summary, labels, f"{institute.code}/{chart.name}", home.label
