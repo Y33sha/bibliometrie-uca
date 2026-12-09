@@ -1,5 +1,6 @@
 """Adresses brutes des publications d'un périmètre (une personne, ou les membres d'un laboratoire pendant leur présence), lues dans les sources des classements sur la famille « publications »."""
 
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 
 from sqlalchemy import Connection, text
@@ -71,12 +72,22 @@ _ADDRESS_ROWS = f"""
 """Adresses brutes des contributions sources des contributions `sg` du périmètre, issues des sources lues par les classements, sur les publications de la famille « publications »."""
 
 
-def _cte(scope: AddressScope) -> str:
-    """Renvoie la CTE `scoped_address_publications` : triplets (publication, adresse brute, année) des adresses du périmètre (`_ADDRESS_ROWS`). Le périmètre, dédoublonné, est calculé d'abord (`MATERIALIZED`) : le planificateur sous-estime sa taille."""
+_RETAINED_LINK = "ast.is_confirmed IS DISTINCT FROM FALSE"
+"""Rattachement `ast` d'une adresse à une structure, hors rattachements rejetés."""
+
+
+def _scope_cte(scope: AddressScope) -> str:
+    """Renvoie la clause `WITH` de la CTE `scope_contributions` : contributions du périmètre, dédoublonnées. Elles sont calculées d'abord (`MATERIALIZED`) : le planificateur sous-estime leur nombre."""
     return f"""
         WITH scope_contributions AS MATERIALIZED (
             SELECT DISTINCT id FROM ({scope.contributions}) scope
-        ),
+        )"""
+
+
+def _cte(scope: AddressScope) -> str:
+    """Renvoie les CTE `scope_contributions` (`_scope_cte`) et `scoped_address_publications` : triplets (publication, adresse brute, année) des adresses du périmètre (`_ADDRESS_ROWS`)."""
+    return f"""
+        {_scope_cte(scope)},
         scoped_address_publications AS (
             SELECT DISTINCT g.publication_id, sca.address_id, p.publication_year
             FROM scope_contributions sg
@@ -115,7 +126,7 @@ def scoped_addresses(
                     FROM address_structures ast
                     JOIN structures s ON s.id = ast.structure_id
                     WHERE ast.address_id = a.id
-                      AND ast.is_confirmed IS DISTINCT FROM FALSE
+                      AND {_RETAINED_LINK}
                    ) AS structures
             FROM scoped_address_publications sap
             JOIN addresses a ON a.id = sap.address_id
@@ -158,7 +169,7 @@ def scoped_address_summary(conn: Connection, scope: AddressScope) -> ScopedAddre
                    sap.publication_year, COUNT(DISTINCT sap.publication_id) AS publications
             FROM scoped_address_publications sap
             LEFT JOIN address_structures ast
-              ON ast.address_id = sap.address_id AND ast.is_confirmed IS DISTINCT FROM FALSE
+              ON ast.address_id = sap.address_id AND {_RETAINED_LINK}
             LEFT JOIN structures s ON s.id = ast.structure_id
             WHERE sap.publication_year IS NOT NULL
             GROUP BY GROUPING SETS (
@@ -186,3 +197,81 @@ def scoped_address_summary(conn: Connection, scope: AddressScope) -> ScopedAddre
         ],
         structures=sorted(structures.values(), key=lambda s: (-sum(s.publications), s.name)),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class ContributionSignature:
+    """Contribution du périmètre, avec sa publication, sa personne et ses adresses brutes."""
+
+    doi: str | None
+    title: str
+    year: int
+    doc_type: str
+    serial: str | None
+    publisher: str | None
+    last_name: str
+    first_name: str
+    addresses: list[str]
+    """Textes distincts des adresses brutes, dans l'ordre alphabétique."""
+    mentions: dict[str, bool]
+    """Pour chaque nom du paramètre `mentions` de `scoped_signatures`, vrai quand une adresse est rattachée à une des structures associées."""
+
+
+def scoped_signatures(
+    conn: Connection,
+    scope: AddressScope,
+    *,
+    first_year: int,
+    last_year: int,
+    mentions: Mapping[str, Collection[int]],
+) -> list[ContributionSignature]:
+    """Renvoie les contributions du périmètre qui ont au moins une adresse brute (`_ADDRESS_ROWS`), sur les publications parues de `first_year` à `last_year`. `mentions` associe un nom à des identifiants de structures. Une contribution mentionne ce nom quand une de ses adresses est rattachée à une de ces structures, hors rattachements rejetés. Tri par année décroissante, titre, nom et prénom."""
+    names = list(mentions)
+    mention_columns = "".join(
+        f""",
+                bool_or(EXISTS (
+                    SELECT 1 FROM address_structures ast
+                    WHERE ast.address_id = a.id AND {_RETAINED_LINK}
+                      AND ast.structure_id = ANY(:mention_{i})
+                )) AS mention_{i}"""
+        for i in range(len(names))
+    )
+    mention_binds = {f"mention_{i}": list(mentions[name]) for i, name in enumerate(names)}
+    rows = conn.execute(
+        text(f"""
+            {_scope_cte(scope)},
+            signatures AS (
+                SELECT g.id AS contribution_id,
+                       array_agg(DISTINCT a.raw_text ORDER BY a.raw_text) AS addresses{mention_columns}
+                FROM scope_contributions sg
+                {_ADDRESS_ROWS}
+                  AND p.publication_year BETWEEN :first_year AND :last_year
+                GROUP BY g.id
+            )
+            SELECT sig.*, p.doi, p.title, p.publication_year, p.doc_type::text AS doc_type,
+                   j.title AS serial, pub.name AS publisher, pe.last_name, pe.first_name
+            FROM signatures sig
+            JOIN contributions g ON g.id = sig.contribution_id
+            JOIN publications p ON p.id = g.publication_id
+            JOIN persons pe ON pe.id = g.person_id
+            LEFT JOIN serials j ON j.id = p.serial_id
+            LEFT JOIN publishers pub ON pub.id = p.publisher_id
+            ORDER BY p.publication_year DESC, p.title, pe.last_name, pe.first_name, g.id
+        """),
+        {**scope.binds, **mention_binds, "first_year": first_year, "last_year": last_year},
+    ).all()
+    return [
+        ContributionSignature(
+            doi=r.doi,
+            title=r.title,
+            year=r.publication_year,
+            doc_type=r.doc_type,
+            serial=r.serial,
+            publisher=r.publisher,
+            last_name=r.last_name,
+            first_name=r.first_name,
+            addresses=list(r.addresses),
+            mentions={name: getattr(r, f"mention_{i}") for i, name in enumerate(names)},
+        )
+        for r in rows
+    ]
