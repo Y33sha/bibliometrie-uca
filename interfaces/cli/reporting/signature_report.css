@@ -39,8 +39,19 @@ h2 {
 	break-before: page;
 }
 
-p {
+h3 {
+	color: var(--accent);
+	font-size: 12pt;
+	margin: 14pt 0 6pt;
+}
+
+p,
+ul {
 	margin: 0 0 8pt;
+}
+
+ul {
+	padding-left: 16pt;
 }
 
 table {

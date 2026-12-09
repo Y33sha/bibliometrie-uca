@@ -1,12 +1,12 @@
 # STATUS: recurring (reporting)
-"""Rapports sur la signature des publications, par institut de l'établissement : un fichier CSV par laboratoire membre d'un institut, avec une ligne par contribution, et un rapport par institut, avec une page par laboratoire.
+"""Rapports sur la signature des publications, par institut de l'établissement : un fichier CSV par unité de recherche membre d'un institut, avec une ligne par contribution, et un rapport par institut, avec un tableau de synthèse et une page par unité. Une unité sans contribution est absente.
 
 Les contributions et leurs adresses sont celles de l'onglet « Adresses » des laboratoires : contributions des membres pendant leur période de présence, adresses brutes des sources lues par les classements, publications de la famille « publications ». Seules les contributions avec au moins une adresse figurent. Une colonne de mention vaut « oui » quand une adresse de la contribution est rattachée à la structure : l'établissement, le laboratoire ou une structure intégrée au laboratoire, un CHU. La dernière colonne vaut « oui » quand une adresse d'un auteur quelconque de la publication est rattachée à l'établissement.
 
 Le rapport d'un institut existe en Markdown, avec un graphique SVG par laboratoire, et en PDF. La conversion passe par pandoc, puis par l'impression de Chrome sans interface, avec la feuille de style `signature_report.css`.
 
 Usage :
-    uv run python -m interfaces.cli.reporting.signature_report [--institution CODE] [--structure CODE ...] [--from-year 2020] [--to-year AAAA] [--output-dir data/reports/signature/AAAA-MM-JJ]
+    uv run python -m interfaces.cli.reporting.signature_report [--institution CODE] [--structure CODE ...] [--from-year 2021] [--to-year AAAA] [--output-dir data/reports/signature/AAAA-MM-JJ]
 
 Les fichiers vont dans `<output-dir>` : `<institut>.md` et `<institut>.pdf`, puis, dans `<institut>/`, `<laboratoire>.csv` et `<laboratoire>.svg`, par codes de structure. Un laboratoire membre de deux instituts figure dans les deux.
 """
@@ -40,7 +40,7 @@ from infrastructure.read_models.addresses.scoped import (
 )
 from infrastructure.read_models.csv_export import CsvWriter
 from infrastructure.read_models.perimeters.queries import PerimetersQueries
-from interfaces.cli.reporting.markdown import percent, table
+from interfaces.cli.reporting.markdown import decimal, percent, table
 from interfaces.cli.reporting.svg_charts import Part, part_color, year_share_panels
 
 log = setup_logger("signature_report", os.path.dirname(__file__))
@@ -107,7 +107,7 @@ def institution(conn: Connection, code: str) -> Institution | None:
 def institutes(
     conn: Connection, institution_id: int, period: tuple[date, date], codes: Sequence[str] | None
 ) -> list[Institute]:
-    """Instituts de l'établissement, avec leurs structures membres ouvertes pendant la période, ou celles désignées par `codes` parmi elles. Une structure membre de deux instituts figure dans les deux. Un institut sans structure retenue est absent."""
+    """Instituts de l'établissement, avec leurs unités de recherche membres ouvertes pendant la période, ou celles désignées par `codes` parmi elles. Une unité membre de deux instituts figure dans les deux. Un institut sans unité retenue est absent."""
     rows = conn.execute(
         text("""
             SELECT i.code AS institute_code, i.acronym AS institute_acronym,
@@ -119,7 +119,7 @@ def institutes(
             FROM structure_relations ru
             JOIN structures i ON i.id = ru.child_id AND i.structure_type = :institute
             JOIN structure_relations rm ON rm.parent_id = i.id AND rm.relation_type = :member
-            JOIN structures l ON l.id = rm.child_id
+            JOIN structures l ON l.id = rm.child_id AND l.structure_type = :research_unit
             WHERE ru.parent_id = :institution_id
               AND (l.start_date IS NULL OR l.start_date <= :period_end)
               AND (l.end_date IS NULL OR l.end_date >= :period_start)
@@ -129,6 +129,7 @@ def institutes(
         {
             "institution_id": institution_id,
             "institute": StructureType.INSTITUT.value,
+            "research_unit": StructureType.LABO.value,
             "member": StructureRelationType.MEMBER.value,
             "integrated": StructureRelationType.INTEGRATED.value,
             "period_start": period[0],
@@ -246,81 +247,170 @@ def lab_chart(
     )
 
 
+def _mean(values: Sequence[float | None]) -> float | None:
+    known = [v for v in values if v is not None]
+    return sum(known) / len(known) if known else None
+
+
+@dataclass(frozen=True, slots=True)
+class LabSummary:
+    """Chiffres d'un laboratoire, communs à sa page et au tableau de synthèse de l'institut."""
+
+    contributions: int
+    mentions: dict[str, int]
+    """Contributions par mention."""
+    shown: list[str]
+    """Mentions montrées (`mentions_shown`)."""
+    publications: int
+    without_institution: int
+    """Publications sans mention de l'établissement, tous auteurs confondus."""
+    fwci_with: float | None
+    """FWCI moyen des publications avec mention de l'établissement, sur les FWCI connus."""
+    fwci_without: float | None
+    fwci_all: float | None
+
+
+def summarize(signatures: Sequence[ContributionSignature]) -> LabSummary:
+    publications = list({s.publication_id: s for s in signatures}.values())
+    with_institution = [p for p in publications if p.publication_mentions[INSTITUTION]]
+    without = [p for p in publications if not p.publication_mentions[INSTITUTION]]
+    return LabSummary(
+        contributions=len(signatures),
+        mentions={
+            m: sum(s.mentions[m] for s in signatures) for m in (INSTITUTION, LABORATORY, HOSPITAL)
+        },
+        shown=mentions_shown(signatures),
+        publications=len(publications),
+        without_institution=len(without),
+        fwci_with=_mean([p.fwci for p in with_institution]),
+        fwci_without=_mean([p.fwci for p in without]),
+        fwci_all=_mean([p.fwci for p in publications]),
+    )
+
+
+def _share(part: int, whole: int) -> str:
+    return percent(part, whole, decimals=0)
+
+
 def lab_section(
     lab: Laboratory,
-    signatures: Sequence[ContributionSignature],
+    summary: LabSummary,
     labels: dict[str, str],
     chart_path: str,
     institution_label: str,
 ) -> list[str]:
-    """Page Markdown du laboratoire : mentions des contributions, graphique par année, publications sans mention de l'établissement."""
-    lines = [f"## {lab.title}", ""]
-    if not signatures:
-        return [*lines, "Aucune contribution avec adresse.", ""]
-    total = len(signatures)
-    publications = {s.publication_id: s for s in signatures}
-    without_institution = sum(
-        not s.publication_mentions[INSTITUTION] for s in publications.values()
-    )
-    rows = [
+    """Page Markdown du laboratoire : mentions des contributions, graphique par année, publications avec et sans mention de l'établissement."""
+    total = summary.contributions
+    mention_rows = [
+        [labels[m], _number(summary.mentions[m]), _share(summary.mentions[m], total)]
+        for m in summary.shown
+    ]
+    with_institution = summary.publications - summary.without_institution
+    publication_rows = [
         [
-            labels[m],
-            _number(n := sum(s.mentions[m] for s in signatures)),
-            percent(n, total, decimals=0),
-        ]
-        for m in mentions_shown(signatures)
+            f"Avec mention {institution_label}",
+            _number(with_institution),
+            _share(with_institution, summary.publications),
+            decimal(summary.fwci_with),
+        ],
+        [
+            f"Sans mention {institution_label}",
+            _number(summary.without_institution),
+            _share(summary.without_institution, summary.publications),
+            decimal(summary.fwci_without),
+        ],
+        ["Total", _number(summary.publications), "", decimal(summary.fwci_all)],
     ]
     return [
-        *lines,
-        f"**{_number(total)} contributions**, sur {_number(len(publications))} publications.",
+        f"## {lab.title}",
         "",
-        *table(["", "Contributions", "Part"], rows),
+        f"**{_number(total)} contributions**, sur {_number(summary.publications)} publications.",
+        "",
+        *table(["", "Contributions", "Part"], mention_rows),
         "",
         f"![Contributions par année : total en gris, part qui mentionne la structure en couleur]({chart_path})",
         "",
-        (
-            f"**Publications sans mention {institution_label}**,"
-            f" tous auteurs confondus : {_number(without_institution)} sur"
-            f" {_number(len(publications))}"
-            f" ({percent(without_institution, len(publications), decimals=0)})."
-        ),
+        *table(["", "Publications", "Part", "FWCI moyen"], publication_rows),
         "",
     ]
 
 
-def _method(institution_label: str) -> str:
+def synthesis_table(
+    rows: Sequence[tuple[Laboratory, LabSummary]], institution_label: str
+) -> list[str]:
+    """Tableau de synthèse de l'institut : une ligne par laboratoire. La part de la mention CHU figure seulement pour les laboratoires où elle est montrée."""
+    return table(
+        [
+            "Laboratoire",
+            "Contributions",
+            f"Mention {institution_label}",
+            "Mention laboratoire",
+            "Mention CHU",
+            "Publications",
+            f"Sans mention {institution_label}",
+        ],
+        [
+            [
+                lab.label,
+                _number(s.contributions),
+                _share(s.mentions[INSTITUTION], s.contributions),
+                _share(s.mentions[LABORATORY], s.contributions),
+                _share(s.mentions[HOSPITAL], s.contributions) if HOSPITAL in s.shown else "–",
+                _number(s.publications),
+                _share(s.without_institution, s.publications),
+            ]
+            for lab, s in rows
+        ],
+    )
+
+
+def _criteria(institution_label: str, years: Sequence[int]) -> list[str]:
     type_labels = [
         DOC_TYPE_LABELS[t].singular.lower() for t in DOC_TYPE_FAMILIES["publications"].types
     ]
     sources = " et ".join(sorted(source_label(s) for s in RANKING_SOURCES))
-    return (
-        "Une contribution est la participation d'une personne du laboratoire à une publication :"
-        f" {', '.join(type_labels[:-1])} ou {type_labels[-1]}."
-        " Les personnes du laboratoire sont celles du SI RH, pendant leur période de présence."
-        f" Les signatures sont les adresses des auteurs dans {sources}."
-        " Seules les contributions avec au moins une adresse sont comptées."
-        " Une contribution a la mention d'une structure quand une de ses adresses nomme la structure."
-        f" La mention CHU figure pour les laboratoires où au moins {percent(round(HOSPITAL_MIN_SHARE * 100), 100, decimals=0)}"
-        " des contributions ont cette mention."
-        f" Une publication a la mention {institution_label} quand une adresse d'un de ses auteurs, du laboratoire ou non, nomme {institution_label}."
-    )
+    threshold = _share(round(HOSPITAL_MIN_SHARE * 100), 100)
+    lines = [
+        "Critères de sélection des publications :",
+        "",
+        f"- **type de document** : {', '.join(type_labels)} ;",
+        f"- **année de publication** : {years[0]} à {years[-1]} ;",
+        f"- présence d'une **signature institutionnelle** exploitable dans les métadonnées du document (sources {sources} uniquement) ;",
+        "- auteur présent dans le **SI RH** et rattaché au laboratoire.",
+        "",
+        "Pour un auteur arrivé ou parti en cours de période, seules comptent les publications parues pendant sa présence au laboratoire. Une publication datée seulement à l'année compte quand toute l'année tient dans cette présence.",
+        "",
+        "Définitions :",
+        "",
+        "- **contribution** : participation d'un auteur du laboratoire à une publication ;",
+        "- **mention d'une structure** : une adresse de la contribution nomme la structure ;",
+        f"- **mention CHU** : montrée pour les laboratoires où au moins {threshold} des contributions mentionnent le CHU ;",
+        f"- **mention {institution_label} d'une publication** : mention {institution_label} d'au moins un de ses auteurs, du laboratoire ou non.",
+    ]
+    # Espace insécable devant les deux-points et les points-virgules.
+    return [line.replace(" :", " :").replace(" ;", " ;") for line in lines]
 
 
 def institute_report(
     institute: Institute,
+    rows: Sequence[tuple[Laboratory, LabSummary]],
     sections: Sequence[str],
     *,
     institution_label: str,
     years: Sequence[int],
     generated_on: str,
 ) -> str:
-    """Rapport Markdown de l'institut : en-tête, méthode, puis une page par laboratoire."""
+    """Rapport Markdown de l'institut : critères, définitions, synthèse, puis une page par laboratoire."""
     lines = [
         f"# Signature des publications — {institute.title}",
         "",
-        f"Contributions de {years[0]} à {years[-1]}. Données au {generated_on}.",
+        f"Données au {generated_on}.",
         "",
-        _method(institution_label),
+        *_criteria(institution_label, years),
+        "",
+        "### Synthèse",
+        "",
+        *synthesis_table(rows, institution_label),
         "",
         *sections,
     ]
@@ -394,7 +484,7 @@ def main() -> int:
     )
     current_year = today().year
     generated_on = today().isoformat()
-    parser.add_argument("--from-year", type=int, default=2020, help="première année (2020)")
+    parser.add_argument("--from-year", type=int, default=2021, help="première année (2021)")
     parser.add_argument(
         "--to-year", type=int, default=current_year - 1, help=f"dernière année ({current_year - 1})"
     )
@@ -435,16 +525,18 @@ def main() -> int:
                 publication_mentions={INSTITUTION: [home.id]},
             )
 
-    # Les années du rapport commencent à la première année où une contribution figure.
-    first_year = min((s.year for rows in signatures.values() for s in rows), default=args.from_year)
-    years = list(range(first_year, args.to_year + 1))
+    years = list(range(args.from_year, args.to_year + 1))
     color = part_color(brand_hue)
     for institute in selected:
         folder = args.output_dir / institute.code
         folder.mkdir(parents=True, exist_ok=True)
+        summaries: list[tuple[Laboratory, LabSummary]] = []
         sections: list[str] = []
         for lab in institute.laboratories:
             rows = signatures[lab.id]
+            log.info("%s : %d contributions", lab.code, len(rows))
+            if not rows:
+                continue
             labels = {
                 INSTITUTION: f"Mention {home.label}",
                 LABORATORY: f"Mention {lab.label}",
@@ -454,14 +546,17 @@ def main() -> int:
                 signatures_csv(rows, home.label), encoding="utf-8", newline=""
             )
             chart = folder / f"{lab.code}.svg"
-            if rows:
-                chart.write_text(lab_chart(rows, years, labels, color), encoding="utf-8")
-            sections += lab_section(lab, rows, labels, f"{institute.code}/{chart.name}", home.label)
-            log.info("%s : %d contributions", lab.code, len(rows))
+            chart.write_text(lab_chart(rows, years, labels, color), encoding="utf-8")
+            summary = summarize(rows)
+            summaries.append((lab, summary))
+            sections += lab_section(
+                lab, summary, labels, f"{institute.code}/{chart.name}", home.label
+            )
         markdown = args.output_dir / f"{institute.code}.md"
         markdown.write_text(
             institute_report(
                 institute,
+                summaries,
                 sections,
                 institution_label=home.label,
                 years=years,
