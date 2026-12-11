@@ -12,6 +12,7 @@ from domain.structures.relations import StructureRelationType
 from infrastructure.read_models.addresses.queries import AddressesQueries
 from infrastructure.read_models.addresses.scoped import (
     LabPublications,
+    lab_arrivals,
     lab_member_ids,
     lab_members_scope,
     lab_publications,
@@ -367,13 +368,30 @@ class TestGetLaboratoryAddresses:
             ("Bruno", 2021, [uca_text], {"uca": True, "lab": False}, {"uca": True}),
         ]
         # Le rattachement rejeté de l'adresse du laboratoire à l'UCA est absent des structures.
-        assert [(r.last_name, r.arrival, r.structures) for r in rows] == [
-            ("Bruno", date(2021, 1, 1), ["LAB"]),
-            ("Alice", date(2020, 1, 1), ["LAB"]),
-            ("Bruno", date(2021, 1, 1), ["LAB"]),
-            ("Alice", date(2020, 1, 1), ["LAB"]),
-            ("Bruno", date(2021, 1, 1), ["UCA"]),
+        assert [(r.last_name, r.structures) for r in rows] == [
+            ("Bruno", ["LAB"]),
+            ("Alice", ["LAB"]),
+            ("Bruno", ["LAB"]),
+            ("Alice", ["LAB"]),
+            ("Bruno", ["UCA"]),
         ]
+
+    def test_arrivals_at_the_lab(self, sa_sync_conn):
+        """Débuts des périodes de présence au laboratoire seulement : la période de Bruno dans une autre structure est absente."""
+        lab, uca, _, _, _ = self._setup(sa_sync_conn)
+        alice, bruno = (
+            sa_sync_conn.execute(
+                text("SELECT id FROM persons WHERE last_name = :n"), {"n": name}
+            ).scalar_one()
+            for name in ("Alice", "Bruno")
+        )
+        insert_hr_period(sa_sync_conn, bruno, structure_id=uca, start_date=date(2015, 9, 1))
+        insert_hr_period(sa_sync_conn, alice, structure_id=lab, start_date=date(2024, 1, 1))
+
+        assert lab_arrivals(sa_sync_conn, lab) == {
+            alice: [date(2020, 1, 1), date(2024, 1, 1)],
+            bruno: [date(2021, 1, 1)],
+        }
 
     def test_members_present_during_the_period(self, sa_sync_conn):
         """Alice part le 30 juin 2022 ; Bruno arrive en 2021."""

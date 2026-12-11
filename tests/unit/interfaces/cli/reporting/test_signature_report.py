@@ -19,7 +19,6 @@ def _signature(
     institution: bool = True,
     laboratory: bool = True,
     published: date | None = None,
-    arrival: date | None = None,
 ) -> ContributionSignature:
     return ContributionSignature(
         contribution_id=1,
@@ -31,7 +30,6 @@ def _signature(
         title="T",
         year=2024,
         publication_date=published,
-        arrival=arrival,
         doc_type="article",
         serial=None,
         publisher=None,
@@ -43,22 +41,20 @@ def _signature(
     )
 
 
-def test_contribution_without_mention_ignored_during_first_year_after_arrival() -> None:
-    arrival = date(2023, 3, 15)
+def test_contribution_without_mention_ignored_during_first_year_after_each_arrival() -> None:
+    """La personne arrive au laboratoire le 15 mars 2023, puis y revient le 1er octobre 2025."""
+    arrivals = [date(2023, 3, 15), date(2025, 10, 1)]
 
     def kept(published: date, *, institution: bool = False, laboratory: bool = False) -> bool:
         return counts(
-            _signature(
-                institution=institution,
-                laboratory=laboratory,
-                published=published,
-                arrival=arrival,
-            )
+            _signature(institution=institution, laboratory=laboratory, published=published),
+            arrivals,
         )
 
     assert not kept(date(2023, 3, 15))
     assert not kept(date(2024, 3, 14))
     assert kept(date(2024, 3, 15))
+    assert not kept(date(2026, 1, 1))
     assert kept(date(2023, 3, 15), institution=True)
     assert kept(date(2023, 3, 15), laboratory=True)
     assert kept(date(2023, 3, 14))

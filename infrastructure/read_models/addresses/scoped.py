@@ -157,6 +157,21 @@ def lab_member_ids(
     )
 
 
+def lab_arrivals(conn: Connection, structure_id: int) -> dict[int, list[date]]:
+    """Renvoie, par personne, les débuts de ses périodes de présence dans la structure (`_LAB_PERIODS`), dans l'ordre."""
+    arrivals: dict[int, list[date]] = {}
+    for person_id, start in conn.execute(
+        text(f"""
+            SELECT DISTINCT person_id, start_date FROM ({_LAB_PERIODS}) hp
+            WHERE start_date IS NOT NULL
+            ORDER BY person_id, start_date
+        """),
+        {"scope_structure_id": structure_id},
+    ):
+        arrivals.setdefault(person_id, []).append(start)
+    return arrivals
+
+
 @dataclass(frozen=True, slots=True)
 class LabPublications:
     """Publications dont une adresse brute est rattachée à un laboratoire."""
@@ -352,8 +367,6 @@ class ContributionSignature:
     year: int
     publication_date: date | None
     """Premier jour de la date de publication, à l'année, au mois ou au jour."""
-    arrival: date | None
-    """Début de la première période de présence de la personne dans le SI RH."""
     doc_type: str
     serial: str | None
     publisher: str | None
@@ -412,8 +425,6 @@ def scoped_signatures(
             )
             SELECT sig.*, p.id AS publication_id, p.doi, p.title, p.publication_year,
                    p.publication_date,
-                   (SELECT min(hp.start_date) FROM hr_periods hp
-                    WHERE hp.person_id = pe.id) AS arrival,
                    ARRAY(
                        SELECT DISTINCT coalesce(s.acronym, s.name)
                        FROM address_structures ast
@@ -446,7 +457,6 @@ def scoped_signatures(
             title=r.title,
             year=r.publication_year,
             publication_date=r.publication_date,
-            arrival=r.arrival,
             doc_type=r.doc_type,
             serial=r.serial,
             publisher=r.publisher,

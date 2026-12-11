@@ -39,6 +39,7 @@ from infrastructure.observability.log import setup_logger
 from infrastructure.read_models.addresses.scoped import (
     ContributionSignature,
     LabPublications,
+    lab_arrivals,
     lab_member_ids,
     lab_members_scope,
     lab_publications,
@@ -80,7 +81,7 @@ UNIVERSITY_WORDS = ("Université", "University", "Univ")
 """Mots qui accompagnent le nom de l'établissement dans une mention en toutes lettres (`Institution.named_in`)."""
 
 ARRIVAL_DELAY_MONTHS = 12
-"""Délai après l'arrivée d'une personne dans le SI RH pendant lequel une contribution compte seulement si elle mentionne l'établissement ou le laboratoire."""
+"""Délai après l'arrivée d'une personne au laboratoire pendant lequel une contribution compte seulement si elle mentionne l'établissement ou le laboratoire."""
 
 UNMENTIONED_MIN_SHARE = 0.05
 """Part minimale des contributions sans mention de l'établissement pour que la page du laboratoire liste les structures de leurs adresses."""
@@ -131,16 +132,14 @@ def _add_months(day: date, months: int) -> date:
     )
 
 
-def counts(signature: ContributionSignature) -> bool:
-    """Faux pour une contribution parue dans les `ARRIVAL_DELAY_MONTHS` mois qui suivent l'arrivée de la personne, sans mention de l'établissement ni du laboratoire."""
-    if signature.arrival is None or signature.publication_date is None:
+def counts(signature: ContributionSignature, arrivals: Sequence[date]) -> bool:
+    """Faux pour une contribution parue dans les `ARRIVAL_DELAY_MONTHS` mois qui suivent une arrivée de la personne au laboratoire (`arrivals`), sans mention de l'établissement ni du laboratoire."""
+    published = signature.publication_date
+    if published is None or signature.mentions[INSTITUTION] or signature.mentions[LABORATORY]:
         return True
-    just_arrived = (
-        signature.arrival
-        <= signature.publication_date
-        < _add_months(signature.arrival, ARRIVAL_DELAY_MONTHS)
+    return not any(
+        arrival <= published < _add_months(arrival, ARRIVAL_DELAY_MONTHS) for arrival in arrivals
     )
-    return not just_arrived or signature.mentions[INSTITUTION] or signature.mentions[LABORATORY]
 
 
 @dataclass(frozen=True, slots=True)
@@ -566,11 +565,6 @@ def _of(label: str) -> str:
     return f"de {_the(label)}"
 
 
-def _at(label: str) -> str:
-    """Complément introduit par « à » : « à l'UCA »."""
-    return f"à {_the(label)}"
-
-
 def _quoted_list(words: Sequence[str]) -> str:
     """« A », « B » ou « C »."""
     quoted = [f"« {w} »" for w in words]
@@ -594,13 +588,13 @@ def _criteria(
         f"- présence d'une **signature institutionnelle** exploitable dans les métadonnées du document (sources {sources} uniquement) ;",
         f"- auteur présent dans le **SI RH** {_of(institution.label)}{export} et rattaché au laboratoire.",
         "",
-        "Hors de la période de présence de l'auteur au laboratoire, une contribution compte quand elle mentionne le laboratoire.",
+        "Sont ignorées, car elles relèvent souvent d'une autre affiliation :",
         "",
+        "- les contributions parues hors de la période de présence de l'auteur au laboratoire, sauf si elles mentionnent le laboratoire ;",
         (
-            f"Les contributions parues dans les {ARRIVAL_DELAY_MONTHS} mois qui suivent l'arrivée"
-            f" de l'auteur {_at(institution.label)} sont ignorées quand elles ne mentionnent"
-            f" ni {_the(institution.label)} ni le laboratoire : elles portent souvent"
-            " l'affiliation précédente de l'auteur."
+            f"- les contributions parues dans les {ARRIVAL_DELAY_MONTHS} mois qui suivent"
+            f" son arrivée au laboratoire, sauf si elles mentionnent {_the(institution.label)}"
+            " ou le laboratoire."
         ),
         *(
             [
@@ -789,7 +783,12 @@ def main() -> int:
             )
             present = lab_member_ids(conn, lab.id, first_day=period[0], last_day=period[1])
             excluded_members[lab.id] = len((present | {s.person_id for s in rows}) & excluded)
-            signatures[lab.id] = [s for s in rows if s.person_id not in excluded and counts(s)]
+            arrivals = lab_arrivals(conn, lab.id)
+            signatures[lab.id] = [
+                s
+                for s in rows
+                if s.person_id not in excluded and counts(s, arrivals.get(s.person_id, ()))
+            ]
             members[lab.id] = present - excluded
             publications[lab.id] = lab_publications(
                 conn, lab.id, first_year=args.from_year, last_year=args.to_year
