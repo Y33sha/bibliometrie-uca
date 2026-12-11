@@ -28,6 +28,9 @@
 	let canvas = $state<HTMLCanvasElement | undefined>();
 	let chart: Chart | null = null;
 
+	/** Rayon du point survolé, en pixels. */
+	const HOVER_RADIUS = 6;
+
 	// Décalage dans ]-0,35 ; 0,35[, fixe pour un élément donné : le nuage garde sa forme d'un affichage à l'autre.
 	const jitter = (key: number) => (((key * 2654435761) >>> 0) / 2 ** 32 - 0.5) * 0.7;
 
@@ -67,7 +70,7 @@
 						backgroundColor: `${color}80`,
 						borderWidth: 0,
 						pointRadius: 3,
-						pointHoverRadius: 6,
+						pointHoverRadius: HOVER_RADIUS,
 						pointHoverBackgroundColor: color,
 					},
 					...(referenceLine.length
@@ -107,6 +110,9 @@
 					legend: { display: false },
 					datalabels: { display: false },
 					tooltip: {
+						position: 'aboveOrBelow',
+						// La pointe de l'infobulle s'arrête au bord du point survolé.
+						caretPadding: HOVER_RADIUS,
 						displayColors: false,
 						filter: (item) => item.datasetIndex === 0,
 						callbacks: {
