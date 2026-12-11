@@ -42,7 +42,7 @@ dev = [
     "pyrefly==1.5.2",
     "types-defusedxml==0.7.0.20260504", # stubs lus par pyrefly
     "types-PyYAML==6.0.12.20261122",
-    "types-tqdm==4.70.0.20261122",
+    "types-tqdm==4.70.0.20261204",
     "deptry==0.25.1",
     "pip-audit==2.10.1",
     "pre-commit==4.7.0",
