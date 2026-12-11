@@ -38,29 +38,21 @@ def test_hospital_shown_from_ten_percent_of_contributions() -> None:
     assert mentions_shown(under) == [INSTITUTION, LABORATORY]
 
 
-def test_institution_named_without_its_first_word() -> None:
-    """Le nom vaut sans son premier mot, à la casse, aux accents et aux tirets près, et en mots entiers."""
+def test_institution_named_with_a_university_word() -> None:
+    """Le nom sans son premier mot, précédé ou suivi d'un mot d'université, à la casse, aux accents et aux tirets près."""
     uca = Institution(1, "UCA", "Université Clermont Auvergne")
 
     assert uca.named_in(["Univ Clermont Auvergne, CNRS, LPCA"])
     assert uca.named_in(["CLERMONT-AUVERGNE UNIV, Inst Pascal"])
     assert uca.named_in(["LMV", "Université Clermont Auvergne"])
+    assert uca.named_in(["University of Clermont Auvergne, IMoST"])
+    assert uca.named_in(["Université de Clermont-Auvergne, CROC"])
+    assert uca.named_in(["Clermont Auvergne INP, Université Clermont Auvergne"])
     assert not uca.named_in(["UCA, CNRS, Clermont-Ferrand"])
     assert not uca.named_in(["Univ Clermont Auvergnes"])
-
-
-def test_institution_named_apart_from_other_names() -> None:
-    """Les noms d'autres structures sont retirés avant la recherche du nom de l'établissement."""
-    uca = Institution(
-        1,
-        "UCA",
-        "Université Clermont Auvergne",
-        other_names=("clermont auvergne inp", "iae clermont auvergne"),
-    )
-
     assert not uca.named_in(["Clermont Auvergne INP, Institut Pascal"])
     assert not uca.named_in(["IAE Clermont Auvergne, CleRMa"])
-    assert uca.named_in(["Clermont Auvergne INP, Université Clermont Auvergne"])
+    assert not uca.named_in(["INRAE Centre Clermont-Auvergne-Rhône-Alpes"])
 
 
 def test_excluded_persons_ignore_comments(tmp_path) -> None:
