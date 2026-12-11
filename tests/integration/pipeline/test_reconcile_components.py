@@ -1,4 +1,4 @@
-"""Réconciliation des enregistrements sources : voisinage direct des enregistrements sources marqués, relevé de la file, et passe complète `reconcile()` (rattachement, création, fusion et scission de publications, suppression des marquages traités)."""
+"""Réconciliation des enregistrements sources : voisinage des enregistrements sources marqués, relevé de la file, et passe complète `reconcile()` (rattachement, création, fusion et scission de publications, suppression des marquages traités)."""
 
 import logging
 from functools import partial
@@ -111,7 +111,7 @@ def _add_doi_target(conn, doi, target_doi) -> None:
 
 
 def _universe(conn) -> set[int]:
-    """Relève la file, puis renvoie les identifiants du voisinage direct des enregistrements sources marqués."""
+    """Relève la file, puis renvoie les identifiants du voisinage des enregistrements sources marqués."""
     snapshot_queued_source_records(conn)
     return {r.id for r in fetch_reconciliation_universe(conn)}
 
@@ -1235,3 +1235,77 @@ class TestUniqueDois:
         reconcile(conn, logger)
 
         assert _doi_removal(conn, preprint, _ZENODO) is None
+
+
+class TestDoiClosure:
+    """Trois copies d'un jeu de données, de DOI X, Y et W. Un enregistrement source OpenAlex les fusionne : il a les trois DOI en `secondary`, X et Y retirés par la réconciliation. Il est rattaché à la publication de X. La copie Y, d'une autre année, a sa propre publication. La copie W arrive : le voisinage atteint l'enregistrement OpenAlex par W, et la publication de X par le titre."""
+
+    _TITLE = "in situ resistance supports invertebrate community resilience"
+
+    def _seed(self, conn):
+        dataset = partial(_source_record, doc_type="dataset", title_normalized=self._TITLE)
+        publication_x = _seed_publication(conn, doi="10.1/x")
+        publication_y = _seed_publication(conn, doi="10.2/y")
+        dataset(
+            conn,
+            publication_x,
+            source="datacite",
+            source_id="10.1/x",
+            publication_year=2020,
+            marked=False,
+            identifiers=_ids(SourceIdentifierType.DOI, _PRIMARY, "10.1/x"),
+        )
+        copy_y = dataset(
+            conn,
+            publication_y,
+            source="datacite",
+            source_id="10.2/y",
+            publication_year=2021,
+            marked=False,
+            identifiers=_ids(SourceIdentifierType.DOI, _PRIMARY, "10.2/y"),
+        )
+        merged = dataset(
+            conn,
+            publication_x,
+            source_id="W1",
+            publication_year=2020,
+            marked=False,
+            identifiers=[
+                SourceIdentifier(
+                    SourceIdentifierType.DOI, "10.1/x", _SECONDARY, DOI_OF_ANOTHER_PUBLICATION
+                ),
+                SourceIdentifier(
+                    SourceIdentifierType.DOI, "10.2/y", _SECONDARY, DOI_OF_ANOTHER_PUBLICATION
+                ),
+                *_ids(SourceIdentifierType.DOI, _SECONDARY, "10.3/w"),
+            ],
+        )
+        copy_w = dataset(
+            conn,
+            source="datacite",
+            source_id="10.3/w",
+            publication_year=2020,
+            identifiers=_ids(SourceIdentifierType.DOI, _PRIMARY, "10.3/w"),
+        )
+        return publication_y, copy_y, merged, copy_w
+
+    def test_le_voisinage_contient_les_enregistrements_sources_des_doi_de_ses_membres(
+        self, sa_sync_conn
+    ):
+        conn = sa_sync_conn
+        _, copy_y, merged, _ = self._seed(conn)
+
+        assert {merged, copy_y} <= _universe(conn)
+
+    def test_aucune_publication_creee_au_doi_d_une_autre(self, sa_sync_conn):
+        conn = sa_sync_conn
+        publication_y, copy_y, merged, _ = self._seed(conn)
+
+        reconcile(conn, logger)
+
+        assert _source_record_state(conn, copy_y)[0] == publication_y
+        assert _doi_removal(conn, merged, "10.2/y") == DOI_OF_ANOTHER_PUBLICATION
+        n = conn.execute(
+            text("SELECT count(*) FROM publications WHERE doi = '10.2/y'")
+        ).scalar_one()
+        assert n == 1
