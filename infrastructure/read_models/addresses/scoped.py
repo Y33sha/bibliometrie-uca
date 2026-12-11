@@ -246,6 +246,29 @@ _PUBLICATION_ADDRESS_ROWS = f"""
 """Adresses brutes `pa` de toutes les contributions sources de la publication `p`, issues des sources lues par les classements, sur les publications de la famille « publications »."""
 
 
+def publication_addresses(
+    conn: Connection, publication_ids: Collection[int], *, containing: str
+) -> dict[int, list[str]]:
+    """Renvoie, par publication, les textes distincts des adresses brutes de tous ses auteurs (`_PUBLICATION_ADDRESS_ROWS`) qui contiennent `containing`, à la casse près."""
+    pattern = "%" + containing.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    addresses: dict[int, list[str]] = {}
+    for publication_id, raw_text in conn.execute(
+        text(f"""
+            SELECT p.id, pa.raw_text
+            FROM publications p
+            CROSS JOIN LATERAL (
+                SELECT DISTINCT pa.raw_text {_PUBLICATION_ADDRESS_ROWS}
+                  AND pa.raw_text ILIKE :pattern
+            ) pa
+            WHERE p.id = ANY(:ids)
+            ORDER BY p.id, pa.raw_text
+        """),
+        {"ids": list(publication_ids), "pattern": pattern},
+    ):
+        addresses.setdefault(publication_id, []).append(raw_text)
+    return addresses
+
+
 def _linked_to(address: str, bind: str) -> str:
     """Renvoie la condition vraie quand l'adresse aliasée `address` est rattachée à une des structures du paramètre `bind`, hors rattachements rejetés."""
     return f"""EXISTS (

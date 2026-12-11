@@ -1,7 +1,7 @@
 # STATUS: recurring (reporting)
 """Rapports sur la signature des publications, par institut de l'établissement : un fichier CSV par unité de recherche membre d'un institut, ou fille d'une structure traitée comme un institut (`--extra-institute`), avec une ligne par contribution, et un rapport par institut, avec un tableau de synthèse et une page par unité. Une unité sans contribution est absente.
 
-Les contributions sont celles des personnes à période de présence au laboratoire (`lab_persons_scope`) retenues par `counts`, avec les adresses brutes des sources lues par les classements, sur les publications de la famille « publications ». Seules les contributions avec au moins une adresse figurent. Une colonne de mention vaut « oui » quand une adresse de la contribution est rattachée à la structure : l'établissement, le laboratoire ou une structure intégrée au laboratoire, un CHU. La colonne « en toutes lettres » vaut « oui » quand une adresse de la contribution contient le nom de l'établissement (`Institution.named_in`). La dernière colonne vaut « oui » quand une adresse d'un auteur quelconque de la publication est rattachée à l'établissement. Les personnes du fichier `--excluded-persons` sont absentes des fichiers.
+Les contributions sont celles des personnes à période de présence au laboratoire (`lab_persons_scope`) retenues par `counts`, avec les adresses brutes des sources lues par les classements, sur les publications de la famille « publications ». Seules les contributions avec au moins une adresse figurent. Une colonne de mention vaut « oui » quand une adresse de la contribution est rattachée à la structure : l'établissement, le laboratoire ou une structure intégrée au laboratoire, un CHU. La colonne « en toutes lettres » vaut « oui » quand une adresse de la contribution contient le nom de l'établissement (`Institution.named_in`). Les deux dernières colonnes lisent les adresses de tous les auteurs de la publication. L'avant-dernière vaut « oui » quand une adresse est rattachée à l'établissement, la dernière quand une adresse contient le nom de l'établissement. Le bloc des structures et le partage des publications du rapport suivent la mention en toutes lettres. Les personnes du fichier `--excluded-persons` sont absentes des fichiers.
 
 Le rapport d'un institut existe en Markdown, avec un graphique SVG par laboratoire, et en PDF. La conversion passe par pandoc, puis par l'impression de Chrome sans interface, avec la feuille de style `signature_report.css`.
 
@@ -45,6 +45,7 @@ from infrastructure.read_models.addresses.scoped import (
     lab_persons_scope,
     lab_publications,
     laboratory_structure_ids,
+    publication_addresses,
     scoped_signatures,
 )
 from infrastructure.read_models.csv_export import CsvWriter
@@ -208,6 +209,16 @@ def institution(conn: Connection, code: str) -> Institution | None:
     return Institution(row.id, row.label, row.name) if row else None
 
 
+def publications_named_in_full(
+    conn: Connection, institution: Institution, publication_ids: Collection[int]
+) -> set[int]:
+    """Publications dont une adresse d'un auteur quelconque nomme l'établissement en toutes lettres (`Institution.named_in`). Le premier mot de `Institution.marker` filtre les adresses lues."""
+    addresses = publication_addresses(
+        conn, publication_ids, containing=institution.marker.split()[0]
+    )
+    return {p for p, texts in addresses.items() if institution.named_in(texts)}
+
+
 def institutes(
     conn: Connection,
     institution_id: int,
@@ -279,8 +290,12 @@ def _yes_no(value: bool) -> str:
     return "oui" if value else "non"
 
 
-def signatures_csv(signatures: Sequence[ContributionSignature], institution: Institution) -> str:
-    """Fichier CSV des contributions : une ligne par contribution, adresses séparées par « | »."""
+def signatures_csv(
+    signatures: Sequence[ContributionSignature],
+    institution: Institution,
+    named_publications: Collection[int],
+) -> str:
+    """Fichier CSV des contributions : une ligne par contribution, adresses séparées par « | ». `named_publications` : publications qui nomment l'établissement en toutes lettres (`publications_named_in_full`)."""
     writer = CsvWriter()
     header = writer.header(
         [
@@ -301,6 +316,7 @@ def signatures_csv(signatures: Sequence[ContributionSignature], institution: Ins
             "Mention laboratoire",
             "Mention CHU",
             f"Mention {institution.label} dans la publication",
+            f"{institution.name} en toutes lettres dans la publication",
         ]
     )
     rows = (
@@ -323,6 +339,7 @@ def signatures_csv(signatures: Sequence[ContributionSignature], institution: Ins
                 _yes_no(s.mentions[LABORATORY]),
                 _yes_no(s.mentions[HOSPITAL]),
                 _yes_no(s.publication_mentions[INSTITUTION]),
+                _yes_no(s.publication_id in named_publications),
             ]
         )
         for s in signatures
@@ -386,14 +403,14 @@ class LabSummary:
     yearly_mentions: dict[str, list[int]]
     """Contributions par mention de `TABLE_MENTIONS` et par année de `years`."""
     publications: int
-    without_institution: int
-    """Publications sans mention de l'établissement, tous auteurs confondus."""
+    without_full_name: int
+    """Publications sans l'établissement en toutes lettres, tous auteurs confondus (`publications_named_in_full`)."""
     fwci_with: float | None
-    """FWCI moyen des publications avec mention de l'établissement, sur les FWCI connus."""
+    """FWCI moyen des publications avec l'établissement en toutes lettres, sur les FWCI connus."""
     fwci_without: float | None
     fwci_all: float | None
     unmentioned_structures: list[tuple[str, int]]
-    """Structures les plus fréquentes dans les adresses des contributions sans mention de l'établissement, avec leur nombre de contributions."""
+    """Structures les plus fréquentes dans les adresses des contributions sans l'établissement en toutes lettres, avec leur nombre de contributions."""
 
     @property
     def listed(self) -> list[str]:
@@ -408,17 +425,22 @@ def summarize(
     members: set[int],
     excluded: int,
     lab_publications: LabPublications,
+    named_publications: Collection[int],
 ) -> LabSummary:
-    """Chiffres du laboratoire. `members` : personnes rattachées au laboratoire pendant la période (`lab_member_ids`). Les contributeurs rattachés au laboratoire hors de la période comptent aussi parmi les personnes."""
+    """Chiffres du laboratoire. `members` : personnes rattachées au laboratoire pendant la période (`lab_member_ids`). Les contributeurs rattachés au laboratoire hors de la période comptent aussi parmi les personnes. `named_publications` : publications qui nomment l'établissement en toutes lettres (`publications_named_in_full`)."""
     publications = list({s.publication_id: s for s in signatures}.values())
-    with_institution = [p for p in publications if p.publication_mentions[INSTITUTION]]
-    without = [p for p in publications if not p.publication_mentions[INSTITUTION]]
+    with_full_name = [p for p in publications if p.publication_id in named_publications]
+    without = [p for p in publications if p.publication_id not in named_publications]
     contributors = {s.person_id for s in signatures}
     flags = [
         (s.year, {**s.mentions, FULL_NAME: institution.named_in(s.addresses)}) for s in signatures
     ]
-    unmentioned = [s for s in signatures if not s.mentions[INSTITUTION]]
-    structures = Counter(name for s in unmentioned for name in s.structures)
+    structures = Counter(
+        name
+        for s, (_, f) in zip(signatures, flags, strict=True)
+        if not f[FULL_NAME]
+        for name in s.structures
+    )
     return LabSummary(
         persons=len(members | contributors),
         contributors=len(contributors),
@@ -433,8 +455,8 @@ def summarize(
             m: [sum(year == y and f[m] for year, f in flags) for y in years] for m in TABLE_MENTIONS
         },
         publications=len(publications),
-        without_institution=len(without),
-        fwci_with=_mean([p.fwci for p in with_institution]),
+        without_full_name=len(without),
+        fwci_with=_mean([p.fwci for p in with_full_name]),
         fwci_without=_mean([p.fwci for p in without]),
         fwci_all=_mean([p.fwci for p in publications]),
         unmentioned_structures=sorted(structures.items(), key=lambda kv: (-kv[1], kv[0]))[
@@ -474,18 +496,18 @@ def lab_section(
         ]
         for i, year in enumerate(summary.years)
     ]
-    with_institution = summary.publications - summary.without_institution
+    with_full_name = summary.publications - summary.without_full_name
     publication_rows = [
         [
-            f"Avec mention {institution_label}",
-            _number(with_institution),
-            _share(with_institution, summary.publications),
+            f"Avec {labels[FULL_NAME]}",
+            _number(with_full_name),
+            _share(with_full_name, summary.publications),
             decimal(summary.fwci_with),
         ],
         [
-            f"Sans mention {institution_label}",
-            _number(summary.without_institution),
-            _share(summary.without_institution, summary.publications),
+            f"Sans {labels[FULL_NAME]}",
+            _number(summary.without_full_name),
+            _share(summary.without_full_name, summary.publications),
             decimal(summary.fwci_without),
         ],
         ["Total", _number(summary.publications), "", decimal(summary.fwci_all)],
@@ -523,19 +545,19 @@ def lab_section(
         "",
         *table(["", "Publications", "Part", "FWCI moyen"], publication_rows),
         "",
-        *_unmentioned_section(summary, institution_label),
+        *_unmentioned_section(summary, labels[FULL_NAME]),
     ]
 
 
-def _unmentioned_section(summary: LabSummary, institution_label: str) -> list[str]:
-    """Structures les plus fréquentes dans les adresses des contributions sans mention de l'établissement. Vide sous `UNMENTIONED_MIN_SHARE`."""
-    unmentioned = summary.contributions - summary.mentions[INSTITUTION]
+def _unmentioned_section(summary: LabSummary, full_name_label: str) -> list[str]:
+    """Structures les plus fréquentes dans les adresses des contributions sans l'établissement en toutes lettres. Vide sous `UNMENTIONED_MIN_SHARE`."""
+    unmentioned = summary.contributions - summary.mentions[FULL_NAME]
     if not summary.contributions or unmentioned / summary.contributions < UNMENTIONED_MIN_SHARE:
         return []
     lines = [
-        f"### Structures les plus fréquentes dans les adresses sans mention {institution_label}",
+        f"### Structures les plus fréquentes dans les adresses sans {full_name_label}",
         "",
-        f"{_number(unmentioned)} contributions sans mention {institution_label}.",
+        f"{_number(unmentioned)} contributions sans {full_name_label}.",
         "",
     ]
     if summary.unmentioned_structures:
@@ -565,7 +587,7 @@ def synthesis_table(
             "Mention laboratoire",
             "Mention CHU",
             "Publications",
-            f"Sans mention {institution.label}",
+            f"Sans {institution.name} en toutes lettres",
         ],
         [
             [
@@ -576,7 +598,7 @@ def synthesis_table(
                 _share(s.mentions[LABORATORY], s.contributions),
                 _share(s.mentions[HOSPITAL], s.contributions) if HOSPITAL in s.shown else "–",
                 _number(s.publications),
-                _share(s.without_institution, s.publications),
+                _share(s.without_full_name, s.publications),
             ]
             for lab, s in rows
         ],
@@ -810,6 +832,7 @@ def main() -> int:
         members: dict[int, set[int]] = {}
         excluded_members: dict[int, int] = {}
         publications: dict[int, LabPublications] = {}
+        named_publications: dict[int, set[int]] = {}
         periods = {lab.id: lab_periods(conn, lab.id) for i in every for lab in i.laboratories}
         for lab in {lab.id: lab for i in selected for lab in i.laboratories}.values():
             rows = scoped_signatures(
@@ -847,6 +870,9 @@ def main() -> int:
             publications[lab.id] = lab_publications(
                 conn, lab.id, first_year=args.from_year, last_year=args.to_year
             )
+            named_publications[lab.id] = publications_named_in_full(
+                conn, home, {s.publication_id for s in signatures[lab.id]}
+            )
 
     years = list(range(args.from_year, args.to_year + 1))
     color = part_color(brand_hue)
@@ -867,7 +893,9 @@ def main() -> int:
                 HOSPITAL: "Mention CHU",
             }
             (folder / f"{lab.code}.csv").write_text(
-                signatures_csv(rows, home), encoding="utf-8", newline=""
+                signatures_csv(rows, home, named_publications[lab.id]),
+                encoding="utf-8",
+                newline="",
             )
             chart = folder / f"{lab.code}.svg"
             summary = summarize(
@@ -877,6 +905,7 @@ def main() -> int:
                 members[lab.id],
                 excluded_members[lab.id],
                 publications[lab.id],
+                named_publications[lab.id],
             )
             chart.write_text(lab_chart(summary, labels, color), encoding="utf-8")
             summaries.append((lab, summary))

@@ -18,6 +18,7 @@ from infrastructure.read_models.addresses.scoped import (
     lab_periods,
     lab_persons_scope,
     lab_publications,
+    publication_addresses,
     scoped_signatures,
 )
 from infrastructure.read_models.structures.models import StructureFilters
@@ -401,6 +402,19 @@ class TestGetLaboratoryAddresses:
             ("Bruno", date(2021, 5, 1), date(2021, 5, 1)),
             ("Bruno", date(2024, 1, 1), date(2024, 12, 31)),
         ]
+
+    def test_publication_addresses_of_all_authors(self, sa_sync_conn):
+        """Adresses de tous les auteurs, membres ou non, filtrées à la casse près."""
+        _, _, _, _, publications = self._setup(sa_sync_conn)
+        shared, outsider = publications["shared"], publications["outsider"]
+
+        assert publication_addresses(sa_sync_conn, [shared, outsider], containing="clermont") == {
+            shared: ["LAB, Clermont-Ferrand, France", "Université Clermont Auvergne, France"],
+            outsider: ["LAB, Clermont-Ferrand, France"],
+        }
+        assert publication_addresses(sa_sync_conn, [shared, outsider], containing="AUVERGNE") == {
+            shared: ["Université Clermont Auvergne, France"]
+        }
 
     def test_presence_periods_at_the_lab(self, sa_sync_conn):
         """Périodes de présence au laboratoire seulement : la période de Bruno dans une autre structure est absente."""
