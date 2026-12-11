@@ -69,9 +69,13 @@ LABORATORY = "laboratory"
 HOSPITAL = "hospital"
 MENTIONS = (INSTITUTION, LABORATORY, HOSPITAL)
 """Noms des mentions passées à `scoped_signatures`, dans l'ordre des pages."""
+FULL_NAME = "full_name"
+"""Mention de l'établissement en toutes lettres (`Institution.named_in`)."""
+TABLE_MENTIONS = (INSTITUTION, FULL_NAME, LABORATORY, HOSPITAL)
+"""Mentions des tableaux, dans leur ordre."""
 
-UNIVERSITY_WORDS = ("universite", "university", "univ")
-"""Mots qui accompagnent le nom de l'établissement dans une mention en toutes lettres (`Institution.named_in`), en forme de comparaison."""
+UNIVERSITY_WORDS = ("Université", "University", "Univ")
+"""Mots qui accompagnent le nom de l'établissement dans une mention en toutes lettres (`Institution.named_in`)."""
 
 HOSPITAL_MIN_SHARE = 0.10
 """Part minimale des contributions qui mentionnent un CHU pour que le rapport du laboratoire montre cette mention."""
@@ -84,14 +88,18 @@ class Institution:
     name: str
 
     @property
+    def marker(self) -> str:
+        """Nom sans son premier mot : « Clermont Auvergne » pour « Université Clermont Auvergne »."""
+        return self.name.split(maxsplit=1)[-1]
+
+    @property
     def _full_name(self) -> re.Pattern[str]:
-        # Le nom sans son premier mot, en forme de comparaison (`normalize_text`) : « clermont auvergne ».
-        marker = re.escape(normalize_text(self.name.split(maxsplit=1)[-1]))
-        words = "|".join(UNIVERSITY_WORDS)
+        marker = re.escape(normalize_text(self.marker))
+        words = "|".join(normalize_text(w) for w in UNIVERSITY_WORDS)
         return re.compile(rf"\b(?:(?:{words})(?: (?:of|de))? {marker}|{marker} (?:{words}))\b")
 
     def named_in(self, addresses: Sequence[str]) -> bool:
-        """Vrai quand une des adresses contient le nom de l'établissement sans son premier mot, précédé d'un mot de `UNIVERSITY_WORDS`, éventuellement suivi de « of » ou « de », ou suivi d'un de ces mots : « University of Clermont Auvergne », « Clermont Auvergne Univ ». La comparaison porte sur la forme de `normalize_text`."""
+        """Vrai quand une des adresses contient `marker` précédé d'un mot de `UNIVERSITY_WORDS`, éventuellement suivi de « of » ou « de », ou suivi d'un de ces mots : « University of Clermont Auvergne », « Clermont Auvergne Univ ». La comparaison porte sur la forme de `normalize_text`."""
         return any(self._full_name.search(normalize_text(a)) for a in addresses)
 
 
@@ -312,14 +320,14 @@ class LabSummary:
     lab_publications: LabPublications
     contributions: int
     mentions: dict[str, int]
-    """Contributions par mention."""
+    """Contributions par mention de `TABLE_MENTIONS`."""
     shown: list[str]
-    """Mentions montrées (`mentions_shown`)."""
+    """Mentions montrées dans le graphique (`mentions_shown`)."""
     years: list[int]
     yearly_contributions: list[int]
     """Contributions par année de `years`."""
     yearly_mentions: dict[str, list[int]]
-    """Contributions par mention et par année de `years`."""
+    """Contributions par mention de `TABLE_MENTIONS` et par année de `years`."""
     publications: int
     without_institution: int
     """Publications sans mention de l'établissement, tous auteurs confondus."""
@@ -328,10 +336,16 @@ class LabSummary:
     fwci_without: float | None
     fwci_all: float | None
 
+    @property
+    def listed(self) -> list[str]:
+        """Mentions des tableaux : les mentions montrées, et la mention de l'établissement en toutes lettres."""
+        return [m for m in TABLE_MENTIONS if m in self.shown or m == FULL_NAME]
+
 
 def summarize(
     signatures: Sequence[ContributionSignature],
     years: Sequence[int],
+    institution: Institution,
     members: set[int],
     excluded: int,
     lab_publications: LabPublications,
@@ -341,19 +355,21 @@ def summarize(
     with_institution = [p for p in publications if p.publication_mentions[INSTITUTION]]
     without = [p for p in publications if not p.publication_mentions[INSTITUTION]]
     contributors = {s.person_id for s in signatures}
+    flags = [
+        (s.year, {**s.mentions, FULL_NAME: institution.named_in(s.addresses)}) for s in signatures
+    ]
     return LabSummary(
         persons=len(members | contributors),
         contributors=len(contributors),
         excluded=excluded,
         lab_publications=lab_publications,
         contributions=len(signatures),
-        mentions={m: sum(s.mentions[m] for s in signatures) for m in MENTIONS},
+        mentions={m: sum(f[m] for _, f in flags) for m in TABLE_MENTIONS},
         shown=mentions_shown(signatures),
         years=list(years),
         yearly_contributions=[sum(s.year == y for s in signatures) for y in years],
         yearly_mentions={
-            m: [sum(s.year == y and s.mentions[m] for s in signatures) for y in years]
-            for m in MENTIONS
+            m: [sum(year == y and f[m] for year, f in flags) for y in years] for m in TABLE_MENTIONS
         },
         publications=len(publications),
         without_institution=len(without),
@@ -384,13 +400,13 @@ def lab_section(
     chart_width = round(100 * panels_width(len(summary.shown)) / panels_width(len(MENTIONS)))
     mention_rows = [
         [labels[m], _number(summary.mentions[m]), _share(summary.mentions[m], total)]
-        for m in summary.shown
+        for m in summary.listed
     ]
     year_rows = [
         [
             str(year),
             _number(summary.yearly_contributions[i]),
-            *(_number(summary.yearly_mentions[m][i]) for m in summary.shown),
+            *(_number(summary.yearly_mentions[m][i]) for m in summary.listed),
         ]
         for i, year in enumerate(summary.years)
     ]
@@ -439,7 +455,7 @@ def lab_section(
             f"({chart_path}){{width={chart_width}%}}"
         ),
         "",
-        *table(["Année", "Contributions", *(labels[m] for m in summary.shown)], year_rows),
+        *table(["Année", "Contributions", *(labels[m] for m in summary.listed)], year_rows),
         "",
         *table(["", "Publications", "Part", "FWCI moyen"], publication_rows),
         "",
@@ -447,24 +463,26 @@ def lab_section(
 
 
 def synthesis_table(
-    rows: Sequence[tuple[Laboratory, LabSummary]], institution_label: str
+    rows: Sequence[tuple[Laboratory, LabSummary]], institution: Institution
 ) -> list[str]:
     """Tableau de synthèse de l'institut : une ligne par laboratoire. La part de la mention CHU figure seulement pour les laboratoires où elle est montrée."""
     return table(
         [
             "Laboratoire",
             "Contributions",
-            f"Mention {institution_label}",
+            f"Mention {institution.label}",
+            f"{institution.name} en toutes lettres",
             "Mention laboratoire",
             "Mention CHU",
             "Publications",
-            f"Sans mention {institution_label}",
+            f"Sans mention {institution.label}",
         ],
         [
             [
                 lab.label,
                 _number(s.contributions),
                 _share(s.mentions[INSTITUTION], s.contributions),
+                _share(s.mentions[FULL_NAME], s.contributions),
                 _share(s.mentions[LABORATORY], s.contributions),
                 _share(s.mentions[HOSPITAL], s.contributions) if HOSPITAL in s.shown else "–",
                 _number(s.publications),
@@ -480,8 +498,14 @@ def _of(label: str) -> str:
     return f"de l'{label}" if label[:1].upper() in "AEIOUYÉÈÊÂÎÔÛ" else f"de {label}"
 
 
+def _quoted_list(words: Sequence[str]) -> str:
+    """« A », « B » ou « C »."""
+    quoted = [f"« {w} »" for w in words]
+    return f"{', '.join(quoted[:-1])} ou {quoted[-1]}" if len(quoted) > 1 else quoted[0]
+
+
 def _criteria(
-    institution_label: str, years: Sequence[int], hr_export: date | None, *, exclusions: bool
+    institution: Institution, years: Sequence[int], hr_export: date | None, *, exclusions: bool
 ) -> list[str]:
     type_labels = [
         DOC_TYPE_LABELS[t].singular.lower() for t in DOC_TYPE_FAMILIES["publications"].types
@@ -495,7 +519,7 @@ def _criteria(
         f"- **type de document** : {', '.join(type_labels)} ;",
         f"- **année de publication** : {years[0]} à {years[-1]} ;",
         f"- présence d'une **signature institutionnelle** exploitable dans les métadonnées du document (sources {sources} uniquement) ;",
-        f"- auteur présent dans le **SI RH** {_of(institution_label)}{export} et rattaché au laboratoire.",
+        f"- auteur présent dans le **SI RH** {_of(institution.label)}{export} et rattaché au laboratoire.",
         "",
         "Hors de la période de présence de l'auteur au laboratoire, une contribution compte quand elle mentionne le laboratoire.",
         *(
@@ -511,6 +535,11 @@ def _criteria(
         "",
         "- **contribution** : participation d'un auteur du laboratoire à une publication ;",
         "- **mention d'une structure** : une adresse de la contribution nomme la structure ;",
+        (
+            f"- **{institution.name} en toutes lettres** : une adresse de la contribution contient"
+            f" {_quoted_list([institution.marker])} précédé ou suivi de"
+            f" {_quoted_list(UNIVERSITY_WORDS)} ;"
+        ),
         f"- **mention CHU** : montrée pour les laboratoires où au moins {threshold} des contributions mentionnent le CHU.",
     ]
     # Espace insécable devant les deux-points et les points-virgules.
@@ -522,7 +551,7 @@ def institute_report(
     rows: Sequence[tuple[Laboratory, LabSummary]],
     sections: Sequence[str],
     *,
-    institution_label: str,
+    institution: Institution,
     years: Sequence[int],
     generated_on: date,
     hr_export: date | None,
@@ -533,13 +562,11 @@ def institute_report(
         "",
         f"Données au {long_date(generated_on)}.",
         "",
-        *_criteria(
-            institution_label, years, hr_export, exclusions=any(s.excluded for _, s in rows)
-        ),
+        *_criteria(institution, years, hr_export, exclusions=any(s.excluded for _, s in rows)),
         "",
         "## Synthèse",
         "",
-        *synthesis_table(rows, institution_label),
+        *synthesis_table(rows, institution),
         "",
         *sections,
     ]
@@ -702,6 +729,7 @@ def main() -> int:
                 continue
             labels = {
                 INSTITUTION: f"Mention {home.label}",
+                FULL_NAME: f"{home.name} en toutes lettres",
                 LABORATORY: f"Mention {lab.label}",
                 HOSPITAL: "Mention CHU",
             }
@@ -710,7 +738,12 @@ def main() -> int:
             )
             chart = folder / f"{lab.code}.svg"
             summary = summarize(
-                rows, years, members[lab.id], excluded_members[lab.id], publications[lab.id]
+                rows,
+                years,
+                home,
+                members[lab.id],
+                excluded_members[lab.id],
+                publications[lab.id],
             )
             chart.write_text(lab_chart(summary, labels, color), encoding="utf-8")
             summaries.append((lab, summary))
@@ -723,7 +756,7 @@ def main() -> int:
                 institute,
                 summaries,
                 sections,
-                institution_label=home.label,
+                institution=home,
                 years=years,
                 generated_on=generated_on,
                 hr_export=hr_export,
