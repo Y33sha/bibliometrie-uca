@@ -1609,7 +1609,8 @@ publications = Table(
         name="publications_impact_is_object",
     ),
     _lowercase_doi("publications"),
-    UniqueConstraint("doi", name="publications_doi_key"),
+    # Vérifiée au commit : un DOI passe d'une publication à une autre dans n'importe quel ordre d'écriture.
+    UniqueConstraint("doi", name="publications_doi_key", deferrable=True, initially="DEFERRED"),
     comment=(
         "Document unique : réunit les enregistrements sources qui le décrivent, toutes sources "
         "confondues. Métadonnées consolidées depuis ces enregistrements sources."

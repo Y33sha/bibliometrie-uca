@@ -39,12 +39,6 @@ _MARK_CHANGED_ATTRIBUTE_SOURCES_SQL = text(
 ).bindparams(bindparam("payload", type_=Jsonb))
 """Marque pour la recomposition de leurs attributs les contributions des publications dont le DOI ou le type change (`propagate_contribution_attributes_sql`). Le DOI désigne l'enregistrement OpenAlex éditeur. Le type peut imposer le rôle des contributions."""
 
-_RELEASE_CHANGED_DOIS_SQL = text(f"""
-    UPDATE publications p SET doi = NULL, updated_at = now()
-    FROM {_SAVED}
-    WHERE p.id = t.id AND p.doi IS NOT NULL AND p.doi IS DISTINCT FROM t.doi
-""").bindparams(bindparam("payload", type_=Jsonb))
-
 _SAVE_CHANGED_SQL = text(f"""
     WITH computed AS (
         SELECT t.*,
@@ -159,8 +153,6 @@ class PublicationStore:
         payload = [_save_payload(p) for p in publications]
         params = {"payload": payload}
         self._conn.execute(_MARK_CHANGED_ATTRIBUTE_SOURCES_SQL, params)
-        # Un index unique couvre le DOI, contrôlé ligne à ligne : un DOI qui passe d'une publication du lot à une autre est d'abord retiré de la première.
-        self._conn.execute(_RELEASE_CHANGED_DOIS_SQL, params)
         self._conn.execute(_SAVE_CHANGED_SQL, params)
         self._conn.execute(_SAVE_DETAIL_SQL, params)
         self._conn.execute(

@@ -529,7 +529,7 @@ def _plan(conn: Connection) -> _Planned:
 
 
 def _apply(conn: Connection, planned: _Planned) -> AppliedReconciliation:
-    """Applique le plan : retraits de DOI, rattachements, détachements, dissolutions, recalcul des publications qui perdent un enregistrement source sans être la cible d'un groupe. Les cibles restent à recalculer."""
+    """Applique le plan : retraits de DOI, rattachements, détachements, dissolutions. Les publications touchées restent à recalculer (`_publications_to_refresh`)."""
     plan, rows_by_source_record = planned.plan, planned.rows_by_source_record
     write_doi_removals(
         conn, list(rows_by_source_record.values()), planned.doi_targets, plan.doi_removals
@@ -570,13 +570,9 @@ def _apply(conn: Connection, planned: _Planned) -> AppliedReconciliation:
             if (p := rows_by_source_record[source_record].publication_id) is not None
         )
 
-    # Dissolutions, avant le recalcul des survivants : la suppression libère le DOI repris par un survivant, refusé sinon par la contrainte unique.
     dissolved_ids = {dissolved.publication_id for dissolved in plan.dissolved}
     for dissolved in plan.dissolved:
         lifecycle.dissolve(conn, dissolved.publication_id, dissolved.successor_publication_id)
-
-    # Publications qui perdent un enregistrement source sans être la cible d'un groupe : recalculées avant les survivants, pour libérer leur DOI, et supprimées si elles restent sans enregistrement source.
-    lifecycle.refresh(conn, sorted(membership_changed - survivors - dissolved_ids))
 
     return AppliedReconciliation(
         survivors=frozenset(survivors),
@@ -601,9 +597,11 @@ def _snapshot_publications(conn: Connection) -> set[int]:
 def _publications_to_refresh(
     conn: Connection, plan: ReconcilePlan, applied: AppliedReconciliation, before: set[int]
 ) -> list[int]:
-    """Renvoie les publications à recalculer : celles des enregistrements sources relevés, avant (`before`) comme après la réconciliation, et les cibles des groupes. Les publications dissoutes sont exclues."""
+    """Renvoie les publications à recalculer : celles des enregistrements sources relevés, avant (`before`) comme après la réconciliation, les cibles des groupes, et les publications qui gagnent ou perdent un enregistrement source. Une publication restée sans enregistrement source est supprimée par le recalcul. Les publications dissoutes sont exclues."""
     dissolved = {d.publication_id for d in plan.dissolved}
-    return sorted((before | _snapshot_publications(conn) | applied.survivors) - dissolved)
+    return sorted(
+        (before | _snapshot_publications(conn) | applied.survivors | applied.changed) - dissolved
+    )
 
 
 def reconcile(conn: Connection, logger: logging.Logger, *, rebuild: bool = False) -> ReconcileStats:
