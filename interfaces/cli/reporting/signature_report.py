@@ -6,7 +6,7 @@ Les contributions et leurs adresses sont celles de l'onglet « Adresses » des l
 Le rapport d'un institut existe en Markdown, avec un graphique SVG par laboratoire, et en PDF. La conversion passe par pandoc, puis par l'impression de Chrome sans interface, avec la feuille de style `signature_report.css`.
 
 Usage :
-    uv run python -m interfaces.cli.reporting.signature_report [--institution CODE] [--structure CODE ...] [--extra-institute [CODE ...]] [--from-year 2021] [--to-year AAAA] [--output-dir data/reports/signature/AAAA-MM-JJ] [--excluded-persons FICHIER]
+    uv run python -m interfaces.cli.reporting.signature_report [--institution CODE] [--other-name NOM ...] [--structure CODE ...] [--extra-institute [CODE ...]] [--from-year 2021] [--to-year AAAA] [--output-dir data/reports/signature/AAAA-MM-JJ] [--excluded-persons FICHIER]
 
 Les fichiers vont dans `<output-dir>` : `<institut>.md` et `<institut>.pdf`, puis, dans `<institut>/`, `<laboratoire>.csv` et `<laboratoire>.svg`, par codes de structure. Un laboratoire membre de deux instituts figure dans les deux.
 """
@@ -19,7 +19,7 @@ import shutil
 import subprocess
 import tempfile
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 
@@ -78,11 +78,24 @@ class Institution:
     id: int
     label: str
     name: str
+    other_names: tuple[str, ...] = ()
+    """Noms d'autres structures qui contiennent `marker` (« Clermont Auvergne INP »), en forme de comparaison."""
+
+    @property
+    def marker(self) -> str:
+        """Nom de l'établissement sans son premier mot (« clermont auvergne » pour « Université Clermont Auvergne »), en forme de comparaison (`normalize_text`)."""
+        return normalize_text(self.name.split(maxsplit=1)[-1])
 
     def named_in(self, addresses: Sequence[str]) -> bool:
-        """Vrai quand une des adresses contient le nom de l'établissement sans son premier mot (« Clermont Auvergne » pour « Université Clermont Auvergne »), en forme de comparaison (`normalize_text`)."""
-        marker = f" {normalize_text(self.name.split(maxsplit=1)[-1])} "
-        return any(marker in f" {normalize_text(a)} " for a in addresses)
+        """Vrai quand une des adresses contient `marker`, une fois retirés les noms de `other_names`."""
+        marker = f" {self.marker} "
+        for address in addresses:
+            normalized = f" {normalize_text(address)} "
+            for other in self.other_names:
+                normalized = normalized.replace(f" {other} ", "  ")
+            if marker in normalized:
+                return True
+        return False
 
 
 def excluded_persons(path: Path) -> set[int]:
@@ -123,14 +136,39 @@ class Institute:
         return f"{self.name} ({self.acronym})" if self.acronym else self.name
 
 
-def institution(conn: Connection, code: str) -> Institution | None:
+def institution(conn: Connection, code: str, other_names: Sequence[str] = ()) -> Institution | None:
+    """Établissement de code `code`. Ses `other_names` sont `other_names`, avec les noms et les formes de nom d'autres structures qui contiennent son `marker`."""
     row = conn.execute(
         text(
             "SELECT id, coalesce(acronym, name) AS label, name FROM structures WHERE code = :code"
         ),
         {"code": code},
     ).one_or_none()
-    return Institution(row.id, row.label, row.name) if row else None
+    if row is None:
+        return None
+    home = Institution(row.id, row.label, row.name)
+    known = conn.execute(
+        text("""
+            SELECT name FROM structures WHERE id <> :id
+            UNION
+            SELECT form_text FROM structure_name_forms
+            WHERE structure_id <> :id AND NOT is_excluding
+        """),
+        {"id": row.id},
+    ).scalars()
+    names = {normalize_text(n) for n in (*known, *other_names)}
+    marker = f" {home.marker} "
+    return replace(
+        home,
+        other_names=tuple(
+            # Les plus longs d'abord : un nom contenu dans un autre est retiré après lui.
+            sorted(
+                (n for n in names if marker in f" {n} " and n != home.marker),
+                key=len,
+                reverse=True,
+            )
+        ),
+    )
 
 
 def institutes(
@@ -595,6 +633,13 @@ def main() -> int:
         "--institution", default="uca", help="code de la structure de l'établissement (uca)"
     )
     parser.add_argument(
+        "--other-name",
+        action="append",
+        dest="other_names",
+        metavar="NOM",
+        help="nom d'une autre structure qui contient le nom de l'établissement, absente de la base (option répétable ; « IAE Clermont Auvergne » par défaut)",
+    )
+    parser.add_argument(
         "--structure",
         action="append",
         dest="structures",
@@ -630,7 +675,11 @@ def main() -> int:
     period = (date(args.from_year, 1, 1), date(args.to_year, 12, 31))
 
     with get_sync_engine().connect() as conn:
-        home = institution(conn, args.institution)
+        home = institution(
+            conn,
+            args.institution,
+            args.other_names if args.other_names is not None else ["IAE Clermont Auvergne"],
+        )
         if home is None:
             log.error("Établissement inconnu : %s", args.institution)
             return 1

@@ -49,6 +49,20 @@ def test_institution_named_without_its_first_word() -> None:
     assert not uca.named_in(["Univ Clermont Auvergnes"])
 
 
+def test_institution_named_apart_from_other_names() -> None:
+    """Les noms d'autres structures sont retirés avant la recherche du nom de l'établissement."""
+    uca = Institution(
+        1,
+        "UCA",
+        "Université Clermont Auvergne",
+        other_names=("clermont auvergne inp", "iae clermont auvergne"),
+    )
+
+    assert not uca.named_in(["Clermont Auvergne INP, Institut Pascal"])
+    assert not uca.named_in(["IAE Clermont Auvergne, CleRMa"])
+    assert uca.named_in(["Clermont Auvergne INP, Université Clermont Auvergne"])
+
+
 def test_excluded_persons_ignore_comments(tmp_path) -> None:
     path = tmp_path / "excluded.txt"
     path.write_text(
