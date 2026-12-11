@@ -1,12 +1,13 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { formatNumber } from '#lib/utils.js';
 	import { cssColor } from '#lib/components/charts/cssVar.js';
 	import { Chart } from '#lib/components/charts/chart.js';
 	import { yearAxis } from '#lib/components/charts/yearAxis.js';
 
 	// Nuage de points par année : un point par élément, décalé dans la largeur de son année pour limiter les recouvrements.
-	// `detail` s'affiche sous `label` dans l'infobulle.
-	type Point = { key: number; year: number; value: number; label: string; detail?: string | null };
+	// `detail` s'affiche sous `label` dans l'infobulle. Un clic sur un point pourvu de `href` ouvre cette page ; Ctrl ou Cmd l'ouvre dans un nouvel onglet.
+	type Point = { key: number; year: number; value: number; label: string; detail?: string | null; href?: string };
 	// Coordonnées d'un point du canevas ; `point` manque sur la ligne de référence.
 	type Datum = { x: number; y: number; point?: Point };
 
@@ -36,6 +37,12 @@
 		const sorted = [...values].sort((a, b) => a - b);
 		const mid = Math.floor(sorted.length / 2);
 		return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+	}
+
+	/** Point du nuage parmi les éléments sous le pointeur. */
+	function pointAt(elements: { datasetIndex: number; index: number }[]): Point | undefined {
+		const element = elements.find((e) => e.datasetIndex === 0);
+		return element ? (chart?.data.datasets[0].data[element.index] as Datum | undefined)?.point : undefined;
 	}
 
 	function render() {
@@ -85,6 +92,17 @@
 				animation: false,
 				// Survol et infobulle du seul point le plus proche, même là où les points se recouvrent.
 				interaction: { mode: 'nearest', intersect: true, axis: 'xy' },
+				onHover: (event, elements) => {
+					const target = event.native?.target as HTMLElement | undefined;
+					if (target) target.style.cursor = pointAt(elements)?.href ? 'pointer' : 'default';
+				},
+				onClick: (event, elements) => {
+					const href = pointAt(elements)?.href;
+					if (!href) return;
+					const native = event.native as MouseEvent | null;
+					if (native?.ctrlKey || native?.metaKey) window.open(href, '_blank');
+					else void goto(href);
+				},
 				plugins: {
 					legend: { display: false },
 					datalabels: { display: false },
