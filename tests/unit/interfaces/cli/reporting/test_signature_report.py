@@ -1,16 +1,26 @@
+from datetime import date
+
 from infrastructure.read_models.addresses.scoped import ContributionSignature
 from interfaces.cli.reporting.signature_report import (
     HOSPITAL,
     INSTITUTION,
     LABORATORY,
     Institution,
+    counts,
     excluded_persons,
     mentions_shown,
 )
 from interfaces.cli.reporting.svg_charts import Part, year_share_panels
 
 
-def _signature(*, hospital: bool) -> ContributionSignature:
+def _signature(
+    *,
+    hospital: bool = False,
+    institution: bool = True,
+    laboratory: bool = True,
+    published: date | None = None,
+    arrival: date | None = None,
+) -> ContributionSignature:
     return ContributionSignature(
         contribution_id=1,
         person_id=1,
@@ -20,14 +30,38 @@ def _signature(*, hospital: bool) -> ContributionSignature:
         doi=None,
         title="T",
         year=2024,
+        publication_date=published,
+        arrival=arrival,
         doc_type="article",
         serial=None,
         publisher=None,
         fwci=None,
         addresses=["X"],
-        mentions={INSTITUTION: True, LABORATORY: True, HOSPITAL: hospital},
+        structures=[],
+        mentions={INSTITUTION: institution, LABORATORY: laboratory, HOSPITAL: hospital},
         publication_mentions={INSTITUTION: True},
     )
+
+
+def test_contribution_without_mention_ignored_during_first_year_after_arrival() -> None:
+    arrival = date(2023, 3, 15)
+
+    def kept(published: date, *, institution: bool = False, laboratory: bool = False) -> bool:
+        return counts(
+            _signature(
+                institution=institution,
+                laboratory=laboratory,
+                published=published,
+                arrival=arrival,
+            )
+        )
+
+    assert not kept(date(2023, 3, 15))
+    assert not kept(date(2024, 3, 14))
+    assert kept(date(2024, 3, 15))
+    assert kept(date(2023, 3, 15), institution=True)
+    assert kept(date(2023, 3, 15), laboratory=True)
+    assert kept(date(2023, 3, 14))
 
 
 def test_hospital_shown_from_ten_percent_of_contributions() -> None:

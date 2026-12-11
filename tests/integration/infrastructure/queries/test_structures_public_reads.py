@@ -366,6 +366,14 @@ class TestGetLaboratoryAddresses:
             ("Alice", 2021, [lab_text], {"uca": False, "lab": True}, {"uca": True}),
             ("Bruno", 2021, [uca_text], {"uca": True, "lab": False}, {"uca": True}),
         ]
+        # Le rattachement rejeté de l'adresse du laboratoire à l'UCA est absent des structures.
+        assert [(r.last_name, r.arrival, r.structures) for r in rows] == [
+            ("Bruno", date(2021, 1, 1), ["LAB"]),
+            ("Alice", date(2020, 1, 1), ["LAB"]),
+            ("Bruno", date(2021, 1, 1), ["LAB"]),
+            ("Alice", date(2020, 1, 1), ["LAB"]),
+            ("Bruno", date(2021, 1, 1), ["UCA"]),
+        ]
 
     def test_members_present_during_the_period(self, sa_sync_conn):
         """Alice part le 30 juin 2022 ; Bruno arrive en 2021."""

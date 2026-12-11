@@ -14,11 +14,13 @@ Les fichiers vont dans `<output-dir>` : `<institut>.md` et `<institut>.pdf`, pui
 from __future__ import annotations
 
 import argparse
+import calendar
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
@@ -77,6 +79,16 @@ TABLE_MENTIONS = (INSTITUTION, FULL_NAME, LABORATORY, HOSPITAL)
 UNIVERSITY_WORDS = ("Université", "University", "Univ")
 """Mots qui accompagnent le nom de l'établissement dans une mention en toutes lettres (`Institution.named_in`)."""
 
+ARRIVAL_DELAY_MONTHS = 12
+"""Délai après l'arrivée d'une personne dans le SI RH pendant lequel une contribution compte seulement si elle mentionne l'établissement ou le laboratoire."""
+
+UNMENTIONED_MIN_SHARE = 0.05
+"""Part minimale des contributions sans mention de l'établissement pour que la page du laboratoire liste les structures de leurs adresses."""
+UNMENTIONED_STRUCTURES = 10
+"""Nombre de structures listées."""
+UNMENTIONED_ADDRESSES = 5
+"""Nombre d'adresses sans structure reconnue citées."""
+
 HOSPITAL_MIN_SHARE = 0.10
 """Part minimale des contributions qui mentionnent un CHU pour que le rapport du laboratoire montre cette mention."""
 
@@ -111,6 +123,26 @@ def excluded_persons(path: Path) -> set[int]:
         line.split("#", 1)[0].strip() for line in path.read_text(encoding="utf-8").splitlines()
     )
     return {int(line) for line in lines if line}
+
+
+def _add_months(day: date, months: int) -> date:
+    year, month = divmod(day.month - 1 + months, 12)
+    year += day.year
+    return day.replace(
+        year=year, month=month + 1, day=min(day.day, calendar.monthrange(year, month + 1)[1])
+    )
+
+
+def counts(signature: ContributionSignature) -> bool:
+    """Faux pour une contribution parue dans les `ARRIVAL_DELAY_MONTHS` mois qui suivent l'arrivée de la personne, sans mention de l'établissement ni du laboratoire."""
+    if signature.arrival is None or signature.publication_date is None:
+        return True
+    just_arrived = (
+        signature.arrival
+        <= signature.publication_date
+        < _add_months(signature.arrival, ARRIVAL_DELAY_MONTHS)
+    )
+    return not just_arrived or signature.mentions[INSTITUTION] or signature.mentions[LABORATORY]
 
 
 @dataclass(frozen=True, slots=True)
@@ -335,6 +367,10 @@ class LabSummary:
     """FWCI moyen des publications avec mention de l'établissement, sur les FWCI connus."""
     fwci_without: float | None
     fwci_all: float | None
+    unmentioned_structures: list[tuple[str, int]]
+    """Structures les plus fréquentes dans les adresses des contributions sans mention de l'établissement, avec leur nombre de contributions."""
+    unrecognized_addresses: list[str]
+    """Adresses les plus fréquentes des contributions sans mention de l'établissement ni structure reconnue."""
 
     @property
     def listed(self) -> list[str]:
@@ -358,6 +394,9 @@ def summarize(
     flags = [
         (s.year, {**s.mentions, FULL_NAME: institution.named_in(s.addresses)}) for s in signatures
     ]
+    unmentioned = [s for s in signatures if not s.mentions[INSTITUTION]]
+    structures = Counter(name for s in unmentioned for name in s.structures)
+    addresses = Counter(a for s in unmentioned if not s.structures for a in s.addresses)
     return LabSummary(
         persons=len(members | contributors),
         contributors=len(contributors),
@@ -376,6 +415,12 @@ def summarize(
         fwci_with=_mean([p.fwci for p in with_institution]),
         fwci_without=_mean([p.fwci for p in without]),
         fwci_all=_mean([p.fwci for p in publications]),
+        unmentioned_structures=sorted(structures.items(), key=lambda kv: (-kv[1], kv[0]))[
+            :UNMENTIONED_STRUCTURES
+        ],
+        unrecognized_addresses=[
+            a for a, _ in sorted(addresses.items(), key=lambda kv: (-kv[1], kv[0]))
+        ][:UNMENTIONED_ADDRESSES],
     )
 
 
@@ -459,7 +504,40 @@ def lab_section(
         "",
         *table(["", "Publications", "Part", "FWCI moyen"], publication_rows),
         "",
+        *_unmentioned_section(summary, institution_label),
     ]
+
+
+def _unmentioned_section(summary: LabSummary, institution_label: str) -> list[str]:
+    """Structures les plus fréquentes dans les adresses des contributions sans mention de l'établissement, et adresses sans structure reconnue. Vide sous `UNMENTIONED_MIN_SHARE`."""
+    unmentioned = summary.contributions - summary.mentions[INSTITUTION]
+    if not summary.contributions or unmentioned / summary.contributions < UNMENTIONED_MIN_SHARE:
+        return []
+    lines = [
+        f"### Structures les plus fréquentes dans les adresses sans mention {institution_label}",
+        "",
+        f"{_number(unmentioned)} contributions sans mention {institution_label}.",
+        "",
+    ]
+    if summary.unmentioned_structures:
+        lines += [
+            *table(
+                ["Structure", "Contributions", "Part"],
+                [
+                    [name, _number(n), _share(n, unmentioned)]
+                    for name, n in summary.unmentioned_structures
+                ],
+            ),
+            "",
+        ]
+    if summary.unrecognized_addresses:
+        lines += [
+            "Adresses sans structure reconnue :",
+            "",
+            *(f"- {to_plain_text(a)}" for a in summary.unrecognized_addresses),
+            "",
+        ]
+    return lines
 
 
 def synthesis_table(
@@ -493,9 +571,19 @@ def synthesis_table(
     )
 
 
+def _the(label: str) -> str:
+    """Sigle précédé de l'article élidé devant une voyelle : « l'UCA »."""
+    return f"l'{label}" if label[:1].upper() in "AEIOUYÉÈÊÂÎÔÛ" else label
+
+
 def _of(label: str) -> str:
-    """Complément du nom introduit par « de », élidé devant une voyelle : « de l'UCA »."""
-    return f"de l'{label}" if label[:1].upper() in "AEIOUYÉÈÊÂÎÔÛ" else f"de {label}"
+    """Complément du nom introduit par « de » : « de l'UCA »."""
+    return f"de {_the(label)}"
+
+
+def _at(label: str) -> str:
+    """Complément introduit par « à » : « à l'UCA »."""
+    return f"à {_the(label)}"
 
 
 def _quoted_list(words: Sequence[str]) -> str:
@@ -522,6 +610,11 @@ def _criteria(
         f"- auteur présent dans le **SI RH** {_of(institution.label)}{export} et rattaché au laboratoire.",
         "",
         "Hors de la période de présence de l'auteur au laboratoire, une contribution compte quand elle mentionne le laboratoire.",
+        "",
+        (
+            f"Dans les {ARRIVAL_DELAY_MONTHS} mois qui suivent l'arrivée de l'auteur {_at(institution.label)},"
+            f" une contribution compte quand elle mentionne {_the(institution.label)} ou le laboratoire."
+        ),
         *(
             [
                 "",
@@ -709,7 +802,7 @@ def main() -> int:
             )
             present = lab_member_ids(conn, lab.id, first_day=period[0], last_day=period[1])
             excluded_members[lab.id] = len((present | {s.person_id for s in rows}) & excluded)
-            signatures[lab.id] = [s for s in rows if s.person_id not in excluded]
+            signatures[lab.id] = [s for s in rows if s.person_id not in excluded and counts(s)]
             members[lab.id] = present - excluded
             publications[lab.id] = lab_publications(
                 conn, lab.id, first_year=args.from_year, last_year=args.to_year

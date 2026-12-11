@@ -350,12 +350,18 @@ class ContributionSignature:
     doi: str | None
     title: str
     year: int
+    publication_date: date | None
+    """Premier jour de la date de publication, à l'année, au mois ou au jour."""
+    arrival: date | None
+    """Début de la première période de présence de la personne dans le SI RH."""
     doc_type: str
     serial: str | None
     publisher: str | None
     fwci: float | None
     addresses: list[str]
     """Textes distincts des adresses brutes, dans l'ordre alphabétique."""
+    structures: list[str]
+    """Acronymes, ou noms, des structures rattachées aux adresses, hors rattachements rejetés, dans l'ordre alphabétique."""
     mentions: dict[str, bool]
     """Pour chaque nom du paramètre `mentions` de `scoped_signatures`, vrai quand une adresse de la contribution est rattachée à une des structures associées."""
     publication_mentions: dict[str, bool]
@@ -397,6 +403,7 @@ def scoped_signatures(
             {_scope_cte(scope)},
             signatures AS (
                 SELECT g.id AS contribution_id,
+                       array_agg(DISTINCT a.id) AS address_ids,
                        array_agg(DISTINCT a.raw_text ORDER BY a.raw_text) AS addresses{mention_columns}
                 FROM scope_contributions sg
                 {_ADDRESS_ROWS}
@@ -404,6 +411,16 @@ def scoped_signatures(
                 GROUP BY g.id
             )
             SELECT sig.*, p.id AS publication_id, p.doi, p.title, p.publication_year,
+                   p.publication_date,
+                   (SELECT min(hp.start_date) FROM hr_periods hp
+                    WHERE hp.person_id = pe.id) AS arrival,
+                   ARRAY(
+                       SELECT DISTINCT coalesce(s.acronym, s.name)
+                       FROM address_structures ast
+                       JOIN structures s ON s.id = ast.structure_id
+                       WHERE ast.address_id = ANY(sig.address_ids) AND {_RETAINED_LINK}
+                       ORDER BY 1
+                   ) AS structures,
                    p.doc_type::text AS doc_type, {fwci()} AS fwci,
                    j.title AS serial, pub.name AS publisher, pe.id AS person_id,
                    pe.last_name, pe.first_name
@@ -428,11 +445,14 @@ def scoped_signatures(
             doi=r.doi,
             title=r.title,
             year=r.publication_year,
+            publication_date=r.publication_date,
+            arrival=r.arrival,
             doc_type=r.doc_type,
             serial=r.serial,
             publisher=r.publisher,
             fwci=r.fwci,
             addresses=list(r.addresses),
+            structures=list(r.structures),
             mentions={name: getattr(r, f"mention_{i}") for i, name in enumerate(names)},
             publication_mentions={
                 name: getattr(r, f"publication_mention_{i}")
