@@ -1,12 +1,12 @@
 # STATUS: recurring (reporting)
 """Rapports sur la signature des publications, par institut de l'établissement : un fichier CSV par unité de recherche membre d'un institut, ou fille d'une structure traitée comme un institut (`--extra-institute`), avec une ligne par contribution, et un rapport par institut, avec un tableau de synthèse et une page par unité. Une unité sans contribution est absente.
 
-Les contributions et leurs adresses sont celles de l'onglet « Adresses » des laboratoires : contributions des membres (`lab_members_scope`), adresses brutes des sources lues par les classements, publications de la famille « publications ». Seules les contributions avec au moins une adresse figurent. Une colonne de mention vaut « oui » quand une adresse de la contribution est rattachée à la structure : l'établissement, le laboratoire ou une structure intégrée au laboratoire, un CHU. La dernière colonne vaut « oui » quand une adresse d'un auteur quelconque de la publication est rattachée à l'établissement.
+Les contributions et leurs adresses sont celles de l'onglet « Adresses » des laboratoires : contributions des membres (`lab_members_scope`), adresses brutes des sources lues par les classements, publications de la famille « publications ». Seules les contributions avec au moins une adresse figurent. Une colonne de mention vaut « oui » quand une adresse de la contribution est rattachée à la structure : l'établissement, le laboratoire ou une structure intégrée au laboratoire, un CHU. La colonne « en toutes lettres » vaut « oui » quand une adresse de la contribution contient le nom de l'établissement (`Institution.named_in`). La dernière colonne vaut « oui » quand une adresse d'un auteur quelconque de la publication est rattachée à l'établissement. Les personnes du fichier `--excluded-persons` sont absentes des fichiers.
 
 Le rapport d'un institut existe en Markdown, avec un graphique SVG par laboratoire, et en PDF. La conversion passe par pandoc, puis par l'impression de Chrome sans interface, avec la feuille de style `signature_report.css`.
 
 Usage :
-    uv run python -m interfaces.cli.reporting.signature_report [--institution CODE] [--structure CODE ...] [--extra-institute [CODE ...]] [--from-year 2021] [--to-year AAAA] [--output-dir data/reports/signature/AAAA-MM-JJ]
+    uv run python -m interfaces.cli.reporting.signature_report [--institution CODE] [--structure CODE ...] [--extra-institute [CODE ...]] [--from-year 2021] [--to-year AAAA] [--output-dir data/reports/signature/AAAA-MM-JJ] [--excluded-persons FICHIER]
 
 Les fichiers vont dans `<output-dir>` : `<institut>.md` et `<institut>.pdf`, puis, dans `<institut>/`, `<laboratoire>.csv` et `<laboratoire>.svg`, par codes de structure. Un laboratoire membre de deux instituts figure dans les deux.
 """
@@ -27,7 +27,7 @@ from sqlalchemy import Connection, text
 
 from domain.dates import today
 from domain.documents.doc_types import DOC_TYPE_FAMILIES, DOC_TYPE_LABELS, DocType
-from domain.normalize import to_plain_text
+from domain.normalize import normalize_text, to_plain_text
 from domain.sources.registry import RANKING_SOURCES, source_label
 from domain.structures.relations import StructureRelationType
 from domain.structures.structure import StructureType
@@ -58,6 +58,9 @@ log = setup_logger("signature_report", os.path.dirname(__file__))
 REPORTS_DIR = Path("data/reports/signature")
 """Dossier des fichiers, avec un sous-dossier par date de génération."""
 
+EXCLUDED_PERSONS = REPORTS_DIR / "excluded_persons.txt"
+"""Personnes exclues par défaut (`excluded_persons`)."""
+
 STYLESHEET = Path(__file__).with_suffix(".css")
 
 INSTITUTION = "institution"
@@ -74,6 +77,22 @@ HOSPITAL_MIN_SHARE = 0.10
 class Institution:
     id: int
     label: str
+    name: str
+
+    def named_in(self, addresses: Sequence[str]) -> bool:
+        """Vrai quand une des adresses contient le nom de l'établissement sans son premier mot (« Clermont Auvergne » pour « Université Clermont Auvergne »), en forme de comparaison (`normalize_text`)."""
+        marker = f" {normalize_text(self.name.split(maxsplit=1)[-1])} "
+        return any(marker in f" {normalize_text(a)} " for a in addresses)
+
+
+def excluded_persons(path: Path) -> set[int]:
+    """Identifiants des personnes exclues des rapports, un par ligne. Le texte qui suit « # » est ignoré."""
+    if not path.exists():
+        return set()
+    lines = (
+        line.split("#", 1)[0].strip() for line in path.read_text(encoding="utf-8").splitlines()
+    )
+    return {int(line) for line in lines if line}
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,10 +125,12 @@ class Institute:
 
 def institution(conn: Connection, code: str) -> Institution | None:
     row = conn.execute(
-        text("SELECT id, coalesce(acronym, name) AS label FROM structures WHERE code = :code"),
+        text(
+            "SELECT id, coalesce(acronym, name) AS label, name FROM structures WHERE code = :code"
+        ),
         {"code": code},
     ).one_or_none()
-    return Institution(row.id, row.label) if row else None
+    return Institution(row.id, row.label, row.name) if row else None
 
 
 def institutes(
@@ -183,7 +204,7 @@ def _yes_no(value: bool) -> str:
     return "oui" if value else "non"
 
 
-def signatures_csv(signatures: Sequence[ContributionSignature], institution_label: str) -> str:
+def signatures_csv(signatures: Sequence[ContributionSignature], institution: Institution) -> str:
     """Fichier CSV des contributions : une ligne par contribution, adresses séparées par « | »."""
     writer = CsvWriter()
     header = writer.header(
@@ -200,10 +221,11 @@ def signatures_csv(signatures: Sequence[ContributionSignature], institution_labe
             "Éditeur",
             "FWCI",
             "Signatures",
-            f"Mention {institution_label}",
+            f"Mention {institution.label}",
+            f"{institution.name} en toutes lettres",
             "Mention laboratoire",
             "Mention CHU",
-            f"Mention {institution_label} dans la publication",
+            f"Mention {institution.label} dans la publication",
         ]
     )
     rows = (
@@ -222,6 +244,7 @@ def signatures_csv(signatures: Sequence[ContributionSignature], institution_labe
                 "" if s.fwci is None else f"{s.fwci:.2f}",
                 " | ".join(s.addresses),
                 _yes_no(s.mentions[INSTITUTION]),
+                _yes_no(institution.named_in(s.addresses)),
                 _yes_no(s.mentions[LABORATORY]),
                 _yes_no(s.mentions[HOSPITAL]),
                 _yes_no(s.publication_mentions[INSTITUTION]),
@@ -274,6 +297,8 @@ class LabSummary:
     """Personnes rattachées au laboratoire dans le SI RH pendant la période, et contributeurs."""
     contributors: int
     """Personnes avec au moins une contribution."""
+    excluded: int
+    """Personnes exclues (`excluded_persons`), absentes des autres chiffres."""
     lab_publications: LabPublications
     contributions: int
     mentions: dict[str, int]
@@ -298,6 +323,7 @@ def summarize(
     signatures: Sequence[ContributionSignature],
     years: Sequence[int],
     members: set[int],
+    excluded: int,
     lab_publications: LabPublications,
 ) -> LabSummary:
     """Chiffres du laboratoire. `members` : personnes rattachées au laboratoire pendant la période (`lab_member_ids`). Les contributeurs rattachés au laboratoire hors de la période comptent aussi parmi les personnes."""
@@ -308,6 +334,7 @@ def summarize(
     return LabSummary(
         persons=len(members | contributors),
         contributors=len(contributors),
+        excluded=excluded,
         lab_publications=lab_publications,
         contributions=len(signatures),
         mentions={m: sum(s.mentions[m] for s in signatures) for m in MENTIONS},
@@ -324,6 +351,10 @@ def summarize(
         fwci_without=_mean([p.fwci for p in without]),
         fwci_all=_mean([p.fwci for p in publications]),
     )
+
+
+def _plural(count: int) -> str:
+    return "s" if count > 1 else ""
 
 
 def _share(part: int, whole: int) -> str:
@@ -375,6 +406,12 @@ def lab_section(
         (
             f"**{_number(summary.persons)} personnes** rattachées au laboratoire dans le SI RH,"
             f" dont {_number(summary.contributors)} avec au moins une contribution."
+            + (
+                f" {_number(summary.excluded)} personne{_plural(summary.excluded)}"
+                f" exclue{_plural(summary.excluded)}."
+                if summary.excluded
+                else ""
+            )
         ),
         "",
         (
@@ -433,7 +470,9 @@ def _of(label: str) -> str:
     return f"de l'{label}" if label[:1].upper() in "AEIOUYÉÈÊÂÎÔÛ" else f"de {label}"
 
 
-def _criteria(institution_label: str, years: Sequence[int], hr_export: date | None) -> list[str]:
+def _criteria(
+    institution_label: str, years: Sequence[int], hr_export: date | None, *, exclusions: bool
+) -> list[str]:
     type_labels = [
         DOC_TYPE_LABELS[t].singular.lower() for t in DOC_TYPE_FAMILIES["publications"].types
     ]
@@ -449,6 +488,14 @@ def _criteria(institution_label: str, years: Sequence[int], hr_export: date | No
         f"- auteur présent dans le **SI RH** {_of(institution_label)}{export} et rattaché au laboratoire.",
         "",
         "Hors de la période de présence de l'auteur au laboratoire, une contribution compte quand elle mentionne le laboratoire.",
+        *(
+            [
+                "",
+                "Les personnes exclues signent leurs publications avec un autre laboratoire que leur laboratoire de rattachement dans le SI RH.",
+            ]
+            if exclusions
+            else []
+        ),
         "",
         "Définitions :",
         "",
@@ -476,7 +523,9 @@ def institute_report(
         "",
         f"Données au {long_date(generated_on)}.",
         "",
-        *_criteria(institution_label, years, hr_export),
+        *_criteria(
+            institution_label, years, hr_export, exclusions=any(s.excluded for _, s in rows)
+        ),
         "",
         "## Synthèse",
         "",
@@ -570,6 +619,13 @@ def main() -> int:
     )
     output_dir = REPORTS_DIR / generated_on.isoformat()
     parser.add_argument("--output-dir", type=Path, default=output_dir, help=f"({output_dir})")
+    parser.add_argument(
+        "--excluded-persons",
+        type=Path,
+        default=EXCLUDED_PERSONS,
+        metavar="FICHIER",
+        help=f"identifiants des personnes exclues, un par ligne ({EXCLUDED_PERSONS})",
+    )
     args = parser.parse_args()
     period = (date(args.from_year, 1, 1), date(args.to_year, 12, 31))
 
@@ -596,11 +652,13 @@ def main() -> int:
         hospitals = hospital_ids(conn)
         brand_hue = PerimetersQueries(conn).institution().brand_hue
         hr_export = last_hr_export(conn)
+        excluded = excluded_persons(args.excluded_persons)
         signatures: dict[int, list[ContributionSignature]] = {}
         members: dict[int, set[int]] = {}
+        excluded_members: dict[int, int] = {}
         publications: dict[int, LabPublications] = {}
         for lab in {lab.id: lab for i in selected for lab in i.laboratories}.values():
-            signatures[lab.id] = scoped_signatures(
+            rows = scoped_signatures(
                 conn,
                 lab_members_scope(lab.id),
                 first_year=args.from_year,
@@ -612,7 +670,10 @@ def main() -> int:
                 },
                 publication_mentions={INSTITUTION: [home.id]},
             )
-            members[lab.id] = lab_member_ids(conn, lab.id, first_day=period[0], last_day=period[1])
+            present = lab_member_ids(conn, lab.id, first_day=period[0], last_day=period[1])
+            excluded_members[lab.id] = len((present | {s.person_id for s in rows}) & excluded)
+            signatures[lab.id] = [s for s in rows if s.person_id not in excluded]
+            members[lab.id] = present - excluded
             publications[lab.id] = lab_publications(
                 conn, lab.id, first_year=args.from_year, last_year=args.to_year
             )
@@ -635,10 +696,12 @@ def main() -> int:
                 HOSPITAL: "Mention CHU",
             }
             (folder / f"{lab.code}.csv").write_text(
-                signatures_csv(rows, home.label), encoding="utf-8", newline=""
+                signatures_csv(rows, home), encoding="utf-8", newline=""
             )
             chart = folder / f"{lab.code}.svg"
-            summary = summarize(rows, years, members[lab.id], publications[lab.id])
+            summary = summarize(
+                rows, years, members[lab.id], excluded_members[lab.id], publications[lab.id]
+            )
             chart.write_text(lab_chart(summary, labels, color), encoding="utf-8")
             summaries.append((lab, summary))
             sections += lab_section(

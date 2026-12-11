@@ -3,6 +3,8 @@ from interfaces.cli.reporting.signature_report import (
     HOSPITAL,
     INSTITUTION,
     LABORATORY,
+    Institution,
+    excluded_persons,
     mentions_shown,
 )
 from interfaces.cli.reporting.svg_charts import Part, year_share_panels
@@ -34,6 +36,27 @@ def test_hospital_shown_from_ten_percent_of_contributions() -> None:
 
     assert mentions_shown(ten_percent) == [INSTITUTION, LABORATORY, HOSPITAL]
     assert mentions_shown(under) == [INSTITUTION, LABORATORY]
+
+
+def test_institution_named_without_its_first_word() -> None:
+    """Le nom vaut sans son premier mot, à la casse, aux accents et aux tirets près, et en mots entiers."""
+    uca = Institution(1, "UCA", "Université Clermont Auvergne")
+
+    assert uca.named_in(["Univ Clermont Auvergne, CNRS, LPCA"])
+    assert uca.named_in(["CLERMONT-AUVERGNE UNIV, Inst Pascal"])
+    assert uca.named_in(["LMV", "Université Clermont Auvergne"])
+    assert not uca.named_in(["UCA, CNRS, Clermont-Ferrand"])
+    assert not uca.named_in(["Univ Clermont Auvergnes"])
+
+
+def test_excluded_persons_ignore_comments(tmp_path) -> None:
+    path = tmp_path / "excluded.txt"
+    path.write_text(
+        "12  # signe avec un autre laboratoire\n\n# commentaire\n34\n", encoding="utf-8"
+    )
+
+    assert excluded_persons(path) == {12, 34}
+    assert excluded_persons(tmp_path / "absent.txt") == set()
 
 
 def test_panels_label_share_above_each_non_empty_year() -> None:
