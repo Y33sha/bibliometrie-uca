@@ -12,9 +12,11 @@ from domain.structures.relations import StructureRelationType
 from infrastructure.read_models.addresses.queries import AddressesQueries
 from infrastructure.read_models.addresses.scoped import (
     LabPublications,
-    lab_arrivals,
+    PresencePeriod,
     lab_member_ids,
     lab_members_scope,
+    lab_periods,
+    lab_persons_scope,
     lab_publications,
     scoped_signatures,
 )
@@ -376,8 +378,32 @@ class TestGetLaboratoryAddresses:
             ("Bruno", ["UCA"]),
         ]
 
-    def test_arrivals_at_the_lab(self, sa_sync_conn):
-        """Débuts des périodes de présence au laboratoire seulement : la période de Bruno dans une autre structure est absente."""
+    def test_signatures_of_all_contributions_of_lab_persons(self, sa_sync_conn):
+        """Toutes les contributions d'Alice et de Bruno, pendant et hors de leur présence ; la non-membre est exclue. Une date à l'année vaut du 1er janvier au 31 décembre."""
+        lab, uca, _, _, _ = self._setup(sa_sync_conn)
+
+        rows = scoped_signatures(
+            sa_sync_conn,
+            lab_persons_scope(lab),
+            first_year=2019,
+            last_year=2024,
+            mentions={"uca": [uca]},
+            publication_mentions={},
+        )
+
+        assert sorted((r.last_name, r.publication_date, r.publication_last_day) for r in rows) == [
+            ("Alice", date(2019, 1, 1), date(2019, 12, 31)),
+            ("Alice", date(2021, 5, 1), date(2021, 5, 1)),
+            ("Alice", date(2022, 1, 1), date(2022, 12, 31)),
+            ("Alice", date(2023, 1, 1), date(2023, 12, 31)),
+            ("Bruno", date(2019, 1, 1), date(2019, 12, 31)),
+            ("Bruno", date(2020, 1, 1), date(2020, 12, 31)),
+            ("Bruno", date(2021, 5, 1), date(2021, 5, 1)),
+            ("Bruno", date(2024, 1, 1), date(2024, 12, 31)),
+        ]
+
+    def test_presence_periods_at_the_lab(self, sa_sync_conn):
+        """Périodes de présence au laboratoire seulement : la période de Bruno dans une autre structure est absente."""
         lab, uca, _, _, _ = self._setup(sa_sync_conn)
         alice, bruno = (
             sa_sync_conn.execute(
@@ -388,9 +414,12 @@ class TestGetLaboratoryAddresses:
         insert_hr_period(sa_sync_conn, bruno, structure_id=uca, start_date=date(2015, 9, 1))
         insert_hr_period(sa_sync_conn, alice, structure_id=lab, start_date=date(2024, 1, 1))
 
-        assert lab_arrivals(sa_sync_conn, lab) == {
-            alice: [date(2020, 1, 1), date(2024, 1, 1)],
-            bruno: [date(2021, 1, 1)],
+        assert lab_periods(sa_sync_conn, lab) == {
+            alice: [
+                PresencePeriod(date(2020, 1, 1), date(2022, 6, 30)),
+                PresencePeriod(date(2024, 1, 1), None),
+            ],
+            bruno: [PresencePeriod(date(2021, 1, 1), None)],
         }
 
     def test_members_present_during_the_period(self, sa_sync_conn):

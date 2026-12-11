@@ -1,6 +1,7 @@
+from collections.abc import Collection, Sequence
 from datetime import date
 
-from infrastructure.read_models.addresses.scoped import ContributionSignature
+from infrastructure.read_models.addresses.scoped import ContributionSignature, PresencePeriod
 from interfaces.cli.reporting.signature_report import (
     HOSPITAL,
     INSTITUTION,
@@ -18,7 +19,8 @@ def _signature(
     hospital: bool = False,
     institution: bool = True,
     laboratory: bool = True,
-    published: date | None = None,
+    published: date = date(2024, 6, 15),
+    last_day: date | None = None,
 ) -> ContributionSignature:
     return ContributionSignature(
         contribution_id=1,
@@ -30,6 +32,7 @@ def _signature(
         title="T",
         year=2024,
         publication_date=published,
+        publication_last_day=last_day or published,
         doc_type="article",
         serial=None,
         publisher=None,
@@ -41,23 +44,61 @@ def _signature(
     )
 
 
-def test_contribution_without_mention_ignored_during_first_year_after_each_arrival() -> None:
-    """La personne arrive au laboratoire le 15 mars 2023, puis y revient le 1er octobre 2025."""
-    arrivals = [date(2023, 3, 15), date(2025, 10, 1)]
+PERIODS = [
+    PresencePeriod(date(2023, 3, 15), date(2024, 6, 30)),
+    PresencePeriod(date(2024, 7, 1), date(2025, 3, 31)),
+    PresencePeriod(date(2025, 10, 1), None),
+]
+"""La personne arrive au laboratoire le 15 mars 2023, y reste sans interruption jusqu'au 31 mars 2025, puis revient le 1er octobre 2025."""
 
-    def kept(published: date, *, institution: bool = False, laboratory: bool = False) -> bool:
-        return counts(
-            _signature(institution=institution, laboratory=laboratory, published=published),
-            arrivals,
-        )
 
-    assert not kept(date(2023, 3, 15))
-    assert not kept(date(2024, 3, 14))
-    assert kept(date(2024, 3, 15))
-    assert not kept(date(2026, 1, 1))
-    assert kept(date(2023, 3, 15), institution=True)
-    assert kept(date(2023, 3, 15), laboratory=True)
-    assert kept(date(2023, 3, 14))
+def _kept(
+    published: date,
+    *,
+    last_day: date | None = None,
+    institution: bool = False,
+    laboratory: bool = False,
+    elsewhere: Sequence[PresencePeriod] = (),
+    not_arrivals: Collection[date] = (),
+) -> bool:
+    return counts(
+        _signature(
+            institution=institution,
+            laboratory=laboratory,
+            published=published,
+            last_day=last_day,
+        ),
+        PERIODS,
+        elsewhere,
+        not_arrivals,
+    )
+
+
+def test_contribution_without_mention_ignored_outside_presence_and_during_first_year_after_arrival() -> (
+    None
+):
+    assert not _kept(date(2023, 3, 14))
+    assert not _kept(date(2023, 3, 15))
+    assert not _kept(date(2024, 3, 14))
+    assert _kept(date(2024, 3, 15))
+    assert _kept(date(2024, 7, 15))
+    assert not _kept(date(2025, 6, 1))
+    assert not _kept(date(2026, 1, 1))
+    assert _kept(date(2026, 10, 1))
+    assert not _kept(date(2025, 1, 1), last_day=date(2025, 12, 31))
+    assert _kept(date(2023, 3, 15), not_arrivals={date(2023, 3, 15)})
+
+
+def test_contribution_with_mention_counted_outside_presence_unless_present_in_another_laboratory() -> (
+    None
+):
+    other_lab = [PresencePeriod(date(2025, 4, 1), date(2025, 9, 30))]
+
+    assert _kept(date(2023, 3, 15), institution=True)
+    assert _kept(date(2023, 3, 14), institution=True)
+    assert not _kept(date(2025, 6, 1), institution=True, elsewhere=other_lab)
+    assert _kept(date(2025, 6, 1), laboratory=True, elsewhere=other_lab)
+    assert _kept(date(2025, 6, 1), laboratory=True)
 
 
 def test_hospital_shown_from_ten_percent_of_contributions() -> None:

@@ -86,14 +86,18 @@ _LAB_RAW_ADDRESSES = f"""
 """
 """Adresses brutes rattachées à la structure `:scope_structure_id` ou à une structure intégrée à la structure (`_LAB_STRUCTURES`)."""
 
-_IN_PRESENCE = """
-    p.publication_date >= hp.start_date
-    AND (hp.end_date IS NULL
-         OR p.publication_date
-            + ('1 ' || p.publication_date_precision::text)::interval
-            - interval '1 day' <= hp.end_date)
+_PUBLICATION_LAST_DAY = """
+    CAST(p.publication_date
+         + ('1 ' || p.publication_date_precision::text)::interval
+         - interval '1 day' AS date)
 """
-"""Publication `p` parue pendant la période de présence `hp`. Une date à l'année ou au mois vaut jusqu'au dernier jour de l'année ou du mois."""
+"""Dernier jour de la date de publication de `p` : une date à l'année ou au mois vaut jusqu'au dernier jour de l'année ou du mois."""
+
+_IN_PRESENCE = f"""
+    p.publication_date >= hp.start_date
+    AND (hp.end_date IS NULL OR {_PUBLICATION_LAST_DAY} <= hp.end_date)
+"""
+"""Publication `p` parue pendant la période de présence `hp`, du premier jour au dernier jour de sa date de publication (`_PUBLICATION_LAST_DAY`). Python : `PresencePeriod.covers`."""
 
 
 def laboratory_structure_ids(conn: Connection, structure_id: int) -> list[int]:
@@ -141,6 +145,15 @@ def lab_members_scope(structure_id: int) -> AddressScope:
     )
 
 
+def lab_persons_scope(structure_id: int) -> AddressScope:
+    """Renvoie le périmètre de toutes les contributions des personnes à période de présence dans la structure (`_LAB_PERIODS`)."""
+    return AddressScope(
+        f"""SELECT g.id FROM contributions g
+        WHERE g.person_id IN (SELECT person_id FROM ({_LAB_PERIODS}) hp)""",
+        {"scope_structure_id": structure_id},
+    )
+
+
 def lab_member_ids(
     conn: Connection, structure_id: int, *, first_day: date, last_day: date
 ) -> set[int]:
@@ -157,19 +170,31 @@ def lab_member_ids(
     )
 
 
-def lab_arrivals(conn: Connection, structure_id: int) -> dict[int, list[date]]:
-    """Renvoie, par personne, les débuts de ses périodes de présence dans la structure (`_LAB_PERIODS`), dans l'ordre."""
-    arrivals: dict[int, list[date]] = {}
-    for person_id, start in conn.execute(
+@dataclass(frozen=True, slots=True)
+class PresencePeriod:
+    """Période de présence d'une personne dans une structure. Une fin absente est une borne ouverte."""
+
+    start: date
+    end: date | None
+
+    def covers(self, first_day: date, last_day: date) -> bool:
+        """Vrai quand la période couvre une publication parue du premier au dernier jour de sa date de publication. SQL : `_IN_PRESENCE`."""
+        return self.start <= first_day and (self.end is None or last_day <= self.end)
+
+
+def lab_periods(conn: Connection, structure_id: int) -> dict[int, list[PresencePeriod]]:
+    """Renvoie, par personne, ses périodes de présence dans la structure (`_LAB_PERIODS`) avec une date de début, par date de début."""
+    periods: dict[int, list[PresencePeriod]] = {}
+    for person_id, start, end in conn.execute(
         text(f"""
-            SELECT DISTINCT person_id, start_date FROM ({_LAB_PERIODS}) hp
+            SELECT DISTINCT person_id, start_date, end_date FROM ({_LAB_PERIODS}) hp
             WHERE start_date IS NOT NULL
-            ORDER BY person_id, start_date
+            ORDER BY person_id, start_date, end_date
         """),
         {"scope_structure_id": structure_id},
     ):
-        arrivals.setdefault(person_id, []).append(start)
-    return arrivals
+        periods.setdefault(person_id, []).append(PresencePeriod(start, end))
+    return periods
 
 
 @dataclass(frozen=True, slots=True)
@@ -365,8 +390,10 @@ class ContributionSignature:
     doi: str | None
     title: str
     year: int
-    publication_date: date | None
+    publication_date: date
     """Premier jour de la date de publication, à l'année, au mois ou au jour."""
+    publication_last_day: date
+    """Dernier jour de la date de publication (`_PUBLICATION_LAST_DAY`)."""
     doc_type: str
     serial: str | None
     publisher: str | None
@@ -424,7 +451,7 @@ def scoped_signatures(
                 GROUP BY g.id
             )
             SELECT sig.*, p.id AS publication_id, p.doi, p.title, p.publication_year,
-                   p.publication_date,
+                   p.publication_date, {_PUBLICATION_LAST_DAY} AS publication_last_day,
                    ARRAY(
                        SELECT DISTINCT coalesce(s.acronym, s.name)
                        FROM address_structures ast
@@ -457,6 +484,7 @@ def scoped_signatures(
             title=r.title,
             year=r.publication_year,
             publication_date=r.publication_date,
+            publication_last_day=r.publication_last_day,
             doc_type=r.doc_type,
             serial=r.serial,
             publisher=r.publisher,

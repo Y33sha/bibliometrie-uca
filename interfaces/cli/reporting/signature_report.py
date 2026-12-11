@@ -1,7 +1,7 @@
 # STATUS: recurring (reporting)
 """Rapports sur la signature des publications, par institut de l'établissement : un fichier CSV par unité de recherche membre d'un institut, ou fille d'une structure traitée comme un institut (`--extra-institute`), avec une ligne par contribution, et un rapport par institut, avec un tableau de synthèse et une page par unité. Une unité sans contribution est absente.
 
-Les contributions et leurs adresses sont celles de l'onglet « Adresses » des laboratoires : contributions des membres (`lab_members_scope`), adresses brutes des sources lues par les classements, publications de la famille « publications ». Seules les contributions avec au moins une adresse figurent. Une colonne de mention vaut « oui » quand une adresse de la contribution est rattachée à la structure : l'établissement, le laboratoire ou une structure intégrée au laboratoire, un CHU. La colonne « en toutes lettres » vaut « oui » quand une adresse de la contribution contient le nom de l'établissement (`Institution.named_in`). La dernière colonne vaut « oui » quand une adresse d'un auteur quelconque de la publication est rattachée à l'établissement. Les personnes du fichier `--excluded-persons` sont absentes des fichiers.
+Les contributions sont celles des personnes à période de présence au laboratoire (`lab_persons_scope`) retenues par `counts`, avec les adresses brutes des sources lues par les classements, sur les publications de la famille « publications ». Seules les contributions avec au moins une adresse figurent. Une colonne de mention vaut « oui » quand une adresse de la contribution est rattachée à la structure : l'établissement, le laboratoire ou une structure intégrée au laboratoire, un CHU. La colonne « en toutes lettres » vaut « oui » quand une adresse de la contribution contient le nom de l'établissement (`Institution.named_in`). La dernière colonne vaut « oui » quand une adresse d'un auteur quelconque de la publication est rattachée à l'établissement. Les personnes du fichier `--excluded-persons` sont absentes des fichiers.
 
 Le rapport d'un institut existe en Markdown, avec un graphique SVG par laboratoire, et en PDF. La conversion passe par pandoc, puis par l'impression de Chrome sans interface, avec la feuille de style `signature_report.css`.
 
@@ -21,9 +21,9 @@ import shutil
 import subprocess
 import tempfile
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from sqlalchemy import Connection, text
@@ -39,9 +39,10 @@ from infrastructure.observability.log import setup_logger
 from infrastructure.read_models.addresses.scoped import (
     ContributionSignature,
     LabPublications,
-    lab_arrivals,
+    PresencePeriod,
     lab_member_ids,
-    lab_members_scope,
+    lab_periods,
+    lab_persons_scope,
     lab_publications,
     laboratory_structure_ids,
     scoped_signatures,
@@ -81,7 +82,7 @@ UNIVERSITY_WORDS = ("Université", "University", "Univ")
 """Mots qui accompagnent le nom de l'établissement dans une mention en toutes lettres (`Institution.named_in`)."""
 
 ARRIVAL_DELAY_MONTHS = 12
-"""Délai après l'arrivée d'une personne au laboratoire pendant lequel une contribution compte seulement si elle mentionne l'établissement ou le laboratoire."""
+"""Délai après l'arrivée d'une personne au laboratoire pendant lequel une contribution compte seulement si elle mentionne l'établissement ou le laboratoire (`counts`)."""
 NOT_ARRIVAL = date(2021, 1, 1)
 """Début de période de présence sans délai après l'arrivée, par défaut."""
 
@@ -134,13 +135,38 @@ def _add_months(day: date, months: int) -> date:
     )
 
 
-def counts(signature: ContributionSignature, arrivals: Sequence[date]) -> bool:
-    """Faux pour une contribution parue dans les `ARRIVAL_DELAY_MONTHS` mois qui suivent une arrivée de la personne au laboratoire (`arrivals`), sans mention de l'établissement ni du laboratoire."""
-    published = signature.publication_date
-    if published is None or signature.mentions[INSTITUTION] or signature.mentions[LABORATORY]:
+def arrivals(periods: Sequence[PresencePeriod], not_arrivals: Collection[date]) -> list[date]:
+    """Débuts des périodes qui suivent une absence : aucune autre période ne couvre la veille du début. Les dates de `not_arrivals` sont exclues."""
+    return [
+        p.start
+        for p in periods
+        if p.start not in not_arrivals
+        and not any(
+            q.start < p.start and (q.end is None or q.end >= p.start - timedelta(days=1))
+            for q in periods
+        )
+    ]
+
+
+def counts(
+    signature: ContributionSignature,
+    periods: Sequence[PresencePeriod],
+    elsewhere: Sequence[PresencePeriod],
+    not_arrivals: Collection[date],
+) -> bool:
+    """Vrai quand la contribution compte pour le laboratoire.
+
+    Une contribution qui mentionne le laboratoire compte. Une contribution qui mentionne l'établissement sans le laboratoire compte, sauf quand elle paraît hors des périodes de présence au laboratoire (`periods`) et pendant une période de présence dans un autre laboratoire (`elsewhere`). Une contribution sans ces deux mentions compte quand elle paraît pendant une période de présence au laboratoire, après les `ARRIVAL_DELAY_MONTHS` mois qui suivent une arrivée (`arrivals`).
+    """
+    if signature.mentions[LABORATORY]:
         return True
-    return not any(
-        arrival <= published < _add_months(arrival, ARRIVAL_DELAY_MONTHS) for arrival in arrivals
+    first, last = signature.publication_date, signature.publication_last_day
+    present = any(p.covers(first, last) for p in periods)
+    if signature.mentions[INSTITUTION]:
+        return present or not any(p.covers(first, last) for p in elsewhere)
+    return present and not any(
+        arrival <= first < _add_months(arrival, ARRIVAL_DELAY_MONTHS)
+        for arrival in arrivals(periods, not_arrivals)
     )
 
 
@@ -590,13 +616,10 @@ def _criteria(
         f"- présence d'une **signature institutionnelle** exploitable dans les métadonnées du document (sources {sources} uniquement) ;",
         f"- auteur présent dans le **SI RH** {_of(institution.label)}{export} et rattaché au laboratoire.",
         "",
-        "Sont ignorées, car elles relèvent souvent d'une autre affiliation :",
-        "",
-        "- les contributions parues hors de la période de présence de l'auteur au laboratoire, sauf si elles mentionnent le laboratoire ;",
         (
-            f"- les contributions parues dans les {ARRIVAL_DELAY_MONTHS} mois qui suivent"
-            f" son arrivée au laboratoire, sauf si elles mentionnent {_the(institution.label)}"
-            " ou le laboratoire."
+            f"Les contributions sans mention {_of(institution.label)} ni du laboratoire sont ignorées"
+            " hors de la période de présence de l'auteur au laboratoire et dans les"
+            f" {ARRIVAL_DELAY_MONTHS} mois qui suivent son arrivée."
         ),
         *(
             [
@@ -768,7 +791,12 @@ def main() -> int:
         if unknown_extra := set(args.extra_institutes) - known_extra:
             log.error("Structures inconnues : %s", ", ".join(sorted(unknown_extra)))
             return 1
-        selected = institutes(conn, home.id, period, args.structures, args.extra_institutes)
+        every = institutes(conn, home.id, period, None, args.extra_institutes)
+        selected = (
+            institutes(conn, home.id, period, args.structures, args.extra_institutes)
+            if args.structures
+            else every
+        )
         found = {lab.code for i in selected for lab in i.laboratories}
         unknown = set(args.structures or ()) - found
         if unknown:
@@ -782,10 +810,11 @@ def main() -> int:
         members: dict[int, set[int]] = {}
         excluded_members: dict[int, int] = {}
         publications: dict[int, LabPublications] = {}
+        periods = {lab.id: lab_periods(conn, lab.id) for i in every for lab in i.laboratories}
         for lab in {lab.id: lab for i in selected for lab in i.laboratories}.values():
             rows = scoped_signatures(
                 conn,
-                lab_members_scope(lab.id),
+                lab_persons_scope(lab.id),
                 first_year=args.from_year,
                 last_year=args.to_year,
                 mentions={
@@ -795,17 +824,25 @@ def main() -> int:
                 },
                 publication_mentions={INSTITUTION: [home.id]},
             )
-            present = lab_member_ids(conn, lab.id, first_day=period[0], last_day=period[1])
-            excluded_members[lab.id] = len((present | {s.person_id for s in rows}) & excluded)
-            arrivals = {
-                person_id: [a for a in starts if a not in not_arrivals]
-                for person_id, starts in lab_arrivals(conn, lab.id).items()
-            }
-            signatures[lab.id] = [
+            here = periods[lab.id]
+            counted = [
                 s
                 for s in rows
-                if s.person_id not in excluded and counts(s, arrivals.get(s.person_id, ()))
+                if counts(
+                    s,
+                    here.get(s.person_id, ()),
+                    [
+                        p
+                        for other, persons in periods.items()
+                        if other != lab.id
+                        for p in persons.get(s.person_id, ())
+                    ],
+                    not_arrivals,
+                )
             ]
+            present = lab_member_ids(conn, lab.id, first_day=period[0], last_day=period[1])
+            excluded_members[lab.id] = len((present | {s.person_id for s in counted}) & excluded)
+            signatures[lab.id] = [s for s in counted if s.person_id not in excluded]
             members[lab.id] = present - excluded
             publications[lab.id] = lab_publications(
                 conn, lab.id, first_year=args.from_year, last_year=args.to_year
