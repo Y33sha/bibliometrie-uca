@@ -7,7 +7,12 @@ set -euxo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 uv run python -m deptry .
-uv run python -m pip_audit --skip-editable
+# Failles d'orjson 3.13.0 sans version corrigée : à retirer avec la montée d'orjson.
+uv run python -m pip_audit --skip-editable \
+  --ignore-vuln PYSEC-2026-4403 \
+  --ignore-vuln PYSEC-2026-4404 \
+  --ignore-vuln PYSEC-2026-4405 \
+  --ignore-vuln PYSEC-2026-4406
 uv run python -m ruff check .
 uv run python -m ruff format --check .
 # `import-linter`, sans point d'entrée module, se lance par sa fonction de console.
