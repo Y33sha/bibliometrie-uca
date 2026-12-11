@@ -115,18 +115,21 @@
 {:else if tab.current === 'suspect-attributions'}
 	<SuspectAttributionsList onopenPerson={drawer.open} onchange={loadSuspectAttributionCount} reloadKey={reloadFiles} />
 {:else}
-	{#if isAdmin() && orphanCount > 0}
-		<a href={resolve('admin/orphan-contributions')} class="orphan-link">
-			{formatNumber(orphanCount)} {plural(orphanCount, 'contribution')} {institution.name} {plural(orphanCount, 'orpheline')}
-			({plural(orphanCount, 'non reliée')} à une personne)
-		</a>
-	{/if}
 	<PersonsListView
 		apiKey={`persons-dir-${listVersion}`}
 		basePath="/persons"
 		onopen={isAdmin() ? drawer.open : undefined}
 		activeId={drawer.id}
-	/>
+	>
+		{#snippet banner()}
+			{#if isAdmin() && orphanCount > 0}
+				<a href={resolve('admin/orphan-contributions')} class="orphan-link">
+					{formatNumber(orphanCount)} {plural(orphanCount, 'contribution')} {institution.name} {plural(orphanCount, 'orpheline')}
+					({plural(orphanCount, 'non reliée')} à une personne)
+				</a>
+			{/if}
+		{/snippet}
+	</PersonsListView>
 {/if}
 
 {#if drawer.id !== null}
