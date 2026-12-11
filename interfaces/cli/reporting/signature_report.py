@@ -6,7 +6,7 @@ Les contributions et leurs adresses sont celles de l'onglet « Adresses » des l
 Le rapport d'un institut existe en Markdown, avec un graphique SVG par laboratoire, et en PDF. La conversion passe par pandoc, puis par l'impression de Chrome sans interface, avec la feuille de style `signature_report.css`.
 
 Usage :
-    uv run python -m interfaces.cli.reporting.signature_report [--institution CODE] [--structure CODE ...] [--extra-institute [CODE ...]] [--from-year 2021] [--to-year AAAA] [--output-dir data/reports/signature/AAAA-MM-JJ] [--excluded-persons FICHIER]
+    uv run python -m interfaces.cli.reporting.signature_report [--institution CODE] [--structure CODE ...] [--extra-institute [CODE ...]] [--from-year 2021] [--to-year AAAA] [--output-dir data/reports/signature/AAAA-MM-JJ] [--excluded-persons FICHIER] [--not-arrival AAAA-MM-JJ ...]
 
 Les fichiers vont dans `<output-dir>` : `<institut>.md` et `<institut>.pdf`, puis, dans `<institut>/`, `<laboratoire>.csv` et `<laboratoire>.svg`, par codes de structure. Un laboratoire membre de deux instituts figure dans les deux.
 """
@@ -82,6 +82,8 @@ UNIVERSITY_WORDS = ("Université", "University", "Univ")
 
 ARRIVAL_DELAY_MONTHS = 12
 """Délai après l'arrivée d'une personne au laboratoire pendant lequel une contribution compte seulement si elle mentionne l'établissement ou le laboratoire."""
+NOT_ARRIVAL = date(2021, 1, 1)
+"""Début de période de présence sans délai après l'arrivée, par défaut."""
 
 UNMENTIONED_MIN_SHARE = 0.05
 """Part minimale des contributions sans mention de l'établissement pour que la page du laboratoire liste les structures de leurs adresses."""
@@ -737,7 +739,19 @@ def main() -> int:
         metavar="FICHIER",
         help=f"identifiants des personnes exclues, un par ligne ({EXCLUDED_PERSONS})",
     )
+    parser.add_argument(
+        "--not-arrival",
+        action="append",
+        dest="not_arrivals",
+        type=date.fromisoformat,
+        metavar="AAAA-MM-JJ",
+        help=(
+            "date de début de période de présence sans délai après l'arrivée"
+            f" (option répétable ; {NOT_ARRIVAL} par défaut)"
+        ),
+    )
     args = parser.parse_args()
+    not_arrivals = set(args.not_arrivals or [NOT_ARRIVAL])
     period = (date(args.from_year, 1, 1), date(args.to_year, 12, 31))
 
     with get_sync_engine().connect() as conn:
@@ -783,7 +797,10 @@ def main() -> int:
             )
             present = lab_member_ids(conn, lab.id, first_day=period[0], last_day=period[1])
             excluded_members[lab.id] = len((present | {s.person_id for s in rows}) & excluded)
-            arrivals = lab_arrivals(conn, lab.id)
+            arrivals = {
+                person_id: [a for a in starts if a not in not_arrivals]
+                for person_id, starts in lab_arrivals(conn, lab.id).items()
+            }
             signatures[lab.id] = [
                 s
                 for s in rows
