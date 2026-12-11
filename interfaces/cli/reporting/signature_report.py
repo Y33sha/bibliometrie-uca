@@ -86,8 +86,6 @@ UNMENTIONED_MIN_SHARE = 0.05
 """Part minimale des contributions sans mention de l'établissement pour que la page du laboratoire liste les structures de leurs adresses."""
 UNMENTIONED_STRUCTURES = 10
 """Nombre de structures listées."""
-UNMENTIONED_ADDRESSES = 5
-"""Nombre d'adresses sans structure reconnue citées."""
 
 HOSPITAL_MIN_SHARE = 0.10
 """Part minimale des contributions qui mentionnent un CHU pour que le rapport du laboratoire montre cette mention."""
@@ -369,8 +367,6 @@ class LabSummary:
     fwci_all: float | None
     unmentioned_structures: list[tuple[str, int]]
     """Structures les plus fréquentes dans les adresses des contributions sans mention de l'établissement, avec leur nombre de contributions."""
-    unrecognized_addresses: list[str]
-    """Adresses les plus fréquentes des contributions sans mention de l'établissement ni structure reconnue."""
 
     @property
     def listed(self) -> list[str]:
@@ -396,7 +392,6 @@ def summarize(
     ]
     unmentioned = [s for s in signatures if not s.mentions[INSTITUTION]]
     structures = Counter(name for s in unmentioned for name in s.structures)
-    addresses = Counter(a for s in unmentioned if not s.structures for a in s.addresses)
     return LabSummary(
         persons=len(members | contributors),
         contributors=len(contributors),
@@ -418,9 +413,6 @@ def summarize(
         unmentioned_structures=sorted(structures.items(), key=lambda kv: (-kv[1], kv[0]))[
             :UNMENTIONED_STRUCTURES
         ],
-        unrecognized_addresses=[
-            a for a, _ in sorted(addresses.items(), key=lambda kv: (-kv[1], kv[0]))
-        ][:UNMENTIONED_ADDRESSES],
     )
 
 
@@ -509,7 +501,7 @@ def lab_section(
 
 
 def _unmentioned_section(summary: LabSummary, institution_label: str) -> list[str]:
-    """Structures les plus fréquentes dans les adresses des contributions sans mention de l'établissement, et adresses sans structure reconnue. Vide sous `UNMENTIONED_MIN_SHARE`."""
+    """Structures les plus fréquentes dans les adresses des contributions sans mention de l'établissement. Vide sous `UNMENTIONED_MIN_SHARE`."""
     unmentioned = summary.contributions - summary.mentions[INSTITUTION]
     if not summary.contributions or unmentioned / summary.contributions < UNMENTIONED_MIN_SHARE:
         return []
@@ -528,13 +520,6 @@ def _unmentioned_section(summary: LabSummary, institution_label: str) -> list[st
                     for name, n in summary.unmentioned_structures
                 ],
             ),
-            "",
-        ]
-    if summary.unrecognized_addresses:
-        lines += [
-            "Adresses sans structure reconnue :",
-            "",
-            *(f"- {to_plain_text(a)}" for a in summary.unrecognized_addresses),
             "",
         ]
     return lines
@@ -612,8 +597,10 @@ def _criteria(
         "Hors de la période de présence de l'auteur au laboratoire, une contribution compte quand elle mentionne le laboratoire.",
         "",
         (
-            f"Dans les {ARRIVAL_DELAY_MONTHS} mois qui suivent l'arrivée de l'auteur {_at(institution.label)},"
-            f" une contribution compte quand elle mentionne {_the(institution.label)} ou le laboratoire."
+            f"Les contributions parues dans les {ARRIVAL_DELAY_MONTHS} mois qui suivent l'arrivée"
+            f" de l'auteur {_at(institution.label)} sont ignorées quand elles ne mentionnent"
+            f" ni {_the(institution.label)} ni le laboratoire : elles portent souvent"
+            " l'affiliation précédente de l'auteur."
         ),
         *(
             [
