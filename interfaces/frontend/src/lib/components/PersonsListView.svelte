@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, type Snippet } from 'svelte';
+	import { onMount } from 'svelte';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import PersonsTable from '#lib/components/PersonsTable.svelte';
@@ -29,7 +29,6 @@
 		perPage = 50,
 		onopen,
 		activeId = null,
-		banner,
 	}: {
 		apiKey?: string;
 		/** Contexte labo fixe : restreint l'annuaire aux personnes du laboratoire (période de présence ou contribution), et présélectionne le laboratoire dans la facette Laboratoires. */
@@ -43,8 +42,6 @@
 		onopen?: (personId: number) => void;
 		/** Personne ouverte par la page hôte, dont la ligne est mise en évidence. */
 		activeId?: number | null;
-		/** Bandeau placé entre la barre d'outils et le tableau. */
-		banner?: Snippet;
 	} = $props();
 
 	// Volet de la liste, en session admin quand la page hôte n'en fournit pas : ouvert tant que `?person=<id>` figure dans l'URL.
@@ -108,8 +105,6 @@
 		<ActiveFilterBar filters={FILTERS} bind:values={list.values} options={list.facets.options} onchange={list.onFilterChange} />
 	{/snippet}
 </ListToolbar>
-
-{@render banner?.()}
 
 <FilterLayout bind:open={list.panel.open}>
 	{#snippet panel()}
