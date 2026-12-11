@@ -1,4 +1,15 @@
-import { Chart, registerables, type BarElement, type Element, type FontSpec, type Plugin, type VisualElement } from 'chart.js';
+import {
+	Chart,
+	registerables,
+	Tooltip,
+	type BarElement,
+	type ChartType,
+	type Element,
+	type FontSpec,
+	type Plugin,
+	type TooltipPositionerFunction,
+	type VisualElement,
+} from 'chart.js';
 import { toFont } from 'chart.js/helpers';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
 import type { Context as DataLabelsContext } from 'chartjs-plugin-datalabels';
@@ -55,6 +66,22 @@ tooltip.padding = { x: 10, y: 6 };
 tooltip.cornerRadius = parseFloat(cssVar('radius'));
 tooltip.caretSize = 5;
 tooltip.boxPadding = 4;
+
+declare module 'chart.js' {
+	interface TooltipPositionerMap {
+		aboveOrBelow: TooltipPositionerFunction<ChartType>;
+	}
+}
+
+/**
+ * Infobulle au-dessus de l'élément survolé, ou au-dessous dans la moitié haute du graphique. L'infobulle laisse l'élément visible, même quand elle est trop large pour tenir à côté.
+ */
+Tooltip.positioners.aboveOrBelow = function (items, eventPosition) {
+	const position = Tooltip.positioners.nearest.call(this, items, eventPosition);
+	if (!position || position.y === null) return false;
+	const { top, bottom } = this.chart.chartArea;
+	return { ...position, yAlign: position.y < (top + bottom) / 2 ? 'top' : 'bottom' };
+};
 
 /** Marge intérieure minimale autour d'une étiquette de valeur dans son segment de barre, en pixels. */
 const BAR_LABEL_PADDING = 4;

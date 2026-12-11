@@ -1,0 +1,109 @@
+/* Rapport imprimé de la signature des publications. Les couleurs reprennent celles de l'interface ; `--brand-hue` vient de la configuration de l'instance. */
+
+@page {
+	size: A4;
+	margin: 20mm 18mm 18mm;
+}
+
+:root {
+	--text: #1d2433;
+	--text-secondary: #5b6474;
+	--border: #e3e6ea;
+	--border-strong: #c9ced6;
+	--surface: #f4f5f7;
+	--accent: oklch(0.446 0.064 var(--brand-hue));
+}
+
+body {
+	font-family: "Source Sans 3", system-ui, sans-serif;
+	font-size: 12pt;
+	line-height: 1.5;
+	color: var(--text);
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	font-variant-numeric: tabular-nums;
+}
+
+h1 {
+	color: var(--accent);
+	font-size: 22pt;
+	line-height: 1.25;
+	margin: 0 0 6pt;
+}
+
+/* La date des données, sous le titre. */
+h1 + p {
+	color: var(--text-secondary);
+	margin-bottom: 18pt;
+}
+
+h2 {
+	color: var(--accent);
+	font-size: 17pt;
+	line-height: 1.3;
+	margin: 0 0 14pt;
+	padding-bottom: 6pt;
+	border-bottom: 1px solid var(--border-strong);
+	break-before: page;
+}
+
+p {
+	margin: 0 0 10pt;
+}
+
+ul {
+	margin: 0 0 12pt;
+	padding-left: 18pt;
+}
+
+li {
+	margin-bottom: 3pt;
+}
+
+table {
+	width: 100%;
+	border-collapse: collapse;
+	margin: 6pt 0 18pt;
+	font-size: 11.5pt;
+	break-inside: avoid;
+}
+
+th,
+td {
+	padding: 5pt 10pt;
+	border-bottom: 1px solid var(--border);
+	vertical-align: bottom;
+}
+
+th {
+	background: var(--surface);
+	font-weight: 600;
+	border-bottom: 1px solid var(--border-strong);
+}
+
+th:first-child,
+td:first-child {
+	padding-left: 6pt;
+}
+
+th:last-child,
+td:last-child {
+	padding-right: 6pt;
+}
+
+/* La largeur de chaque graphique, proportionnelle à son nombre de panneaux, vient du Markdown. */
+img {
+	display: block;
+	height: auto;
+	margin: 6pt 0 18pt;
+}
+
+/* pandoc entoure l'image seule de son paragraphe d'une figure légendée par le texte alternatif ; la légende double le titre des panneaux. */
+figure {
+	margin: 0;
+}
+
+figcaption {
+	display: none;
+}

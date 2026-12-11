@@ -11,8 +11,11 @@ from __future__ import annotations
 import json
 import re
 import sys
+from pathlib import Path
 
-from memory_guard import PREFIX, strip_heredocs, strip_quotes
+# `memory_guard` est un hook global de Claude Code.
+sys.path.insert(0, str(Path.home() / ".claude" / "hooks"))
+from memory_guard import PREFIX, strip_heredocs, strip_quotes  # noqa: E402
 
 VITEST = re.compile(r"(?:^|[\s;&|(/])vitest(?=[\s;&|)]|$)")
 

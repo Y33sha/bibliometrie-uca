@@ -27,7 +27,8 @@
 	let identifierConflictCount = $state(0);
 	let nameDuplicateCount = $state(0);
 	let suspectAttributionCount = $state(0);
-	let orphanCount = $state(0);
+	// Nul tant que le nombre n'est pas chargé : le lien des contributions orphelines garde alors sa place, et la barre de recherche reste immobile.
+	let orphanCount = $state<number | null>(null);
 	// Incrémenté après chaque action du volet : recharge la file de triage affichée.
 	let reloadFiles = $state(0);
 	// Incrémenté après chaque action du volet : la clé d'API de la liste change, la liste et ses facettes se rechargent.
@@ -115,7 +116,9 @@
 {:else if tab.current === 'suspect-attributions'}
 	<SuspectAttributionsList onopenPerson={drawer.open} onchange={loadSuspectAttributionCount} reloadKey={reloadFiles} />
 {:else}
-	{#if isAdmin() && orphanCount > 0}
+	{#if isAdmin() && orphanCount === null}
+		<div class="orphan-link placeholder" aria-hidden="true">&nbsp;</div>
+	{:else if isAdmin() && orphanCount}
 		<a href={resolve('admin/orphan-contributions')} class="orphan-link">
 			{formatNumber(orphanCount)} {plural(orphanCount, 'contribution')} {institution.name} {plural(orphanCount, 'orpheline')}
 			({plural(orphanCount, 'non reliée')} à une personne)
@@ -156,5 +159,8 @@
 	}
 	.orphan-link:hover {
 		background: color-mix(in srgb, var(--attention) 20%, white);
+	}
+	.orphan-link.placeholder {
+		visibility: hidden;
 	}
 </style>

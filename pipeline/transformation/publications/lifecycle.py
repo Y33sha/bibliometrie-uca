@@ -64,8 +64,6 @@ def refresh(
 ) -> dict[int, RefreshVerdict]:
     """Recalcule les publications depuis leurs enregistrements sources, par lots (`consolidate`). Supprime celles sans enregistrement source ou de type inadmissible. Renvoie le verdict de chaque publication.
 
-    Les suppressions d'un lot précèdent ses écritures : le DOI d'une publication supprimée passe ainsi à une publication du même lot.
-
     Args:
         on_batch: appelé après chaque lot, avec son nombre de publications.
     """

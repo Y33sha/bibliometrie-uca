@@ -5,7 +5,7 @@
 - Identifiants à plusieurs valeurs : tous les identifiants actifs de rôle autre que `related` des types de `MULTI_VALUED_CONFIRMATION_ID_TYPES`.
 - Bloc de métadonnées : `<type de document>|<titre normalisé>|<année>`, pour un titre assez long. Le type de document dans la clé impose l'égalité des types.
 
-Les valeurs sont celles de l'enregistrement source corrigé (phase `metadata_correction`). Le voisinage SQL de la réconciliation (`_UNIVERSE_SQL`) réécrit ces clés, et `TestUniverseMatchesPythonTokens` vérifie que les deux concordent. Un type d'identifiant de plus demande son entrée dans `CONFIRMATION_ID_TYPES`. Une clé composite demande aussi sa branche dans `_UNIVERSE_SQL`.
+Les valeurs sont celles de l'enregistrement source corrigé (phase `metadata_correction`). Le voisinage SQL de la réconciliation (`_NEIGHBOURS_SQL`, `_DOI_CLOSURE_SQL`) réécrit ces clés, et `TestUniverseMatchesPythonTokens` vérifie que les deux concordent. Un type d'identifiant de plus demande son entrée dans `CONFIRMATION_ID_TYPES`. Une clé composite demande aussi sa branche dans `_NEIGHBOURS_SQL`.
 
 Les clés de partition DOI d'un ensemble d'enregistrements sources (`partition_dois`) coupent cet ensemble à la réconciliation et donnent son DOI à une publication. Un DOI de dépôt (`is_deposit_doi`) est seulement le DOI d'une publication sans clé de partition DOI (`main_deposit_dois`) : un preprint ou une copie rejoint ainsi la publication de sa version publiée.
 """

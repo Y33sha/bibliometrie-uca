@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict wcQ44S1zIoPTtHTzHhz5ByHKLBMH1wTYmmTvRutcaWHvc4X1NLnJra6d5pFnU2a
+\restrict la63GCvFU1ys0rfWxqudxNwB9goPevNSu34hSfPAUu4tLKXbtksJ3DJ0jpkgJbz
 
 -- Dumped from database version 18.7 (Ubuntu 18.7-1.pgdg22.04+5)
 -- Dumped by pg_dump version 19.0 (Ubuntu 19.0-2.pgdg22.04+1)
@@ -4911,7 +4911,7 @@ ALTER TABLE ONLY publications.publications_detail
 --
 
 ALTER TABLE ONLY publications.publications
-    ADD CONSTRAINT publications_doi_key UNIQUE (doi);
+    ADD CONSTRAINT publications_doi_key UNIQUE (doi) DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -7158,5 +7158,5 @@ ALTER TABLE ONLY structures.structure_relations
 -- PostgreSQL database dump complete
 --
 
-\unrestrict wcQ44S1zIoPTtHTzHhz5ByHKLBMH1wTYmmTvRutcaWHvc4X1NLnJra6d5pFnU2a
+\unrestrict la63GCvFU1ys0rfWxqudxNwB9goPevNSu34hSfPAUu4tLKXbtksJ3DJ0jpkgJbz
 

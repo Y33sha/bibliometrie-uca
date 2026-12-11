@@ -6,6 +6,7 @@
 	import LockOpen from '@lucide/svelte/icons/lock-open';
 	import Star from '@lucide/svelte/icons/star';
 	import type { Snippet } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { tooltip } from '#lib/actions/tooltip.svelte.js';
 	import { tabHref, type TabLink } from '#lib/tabs.js';
 	import { api } from '#lib/api/index.js';
@@ -211,6 +212,7 @@
 				value: scatterValue === 'citations' ? p.cited_by_count : Math.round((p.fwci ?? 0) * 100) / 100,
 				label: p.title,
 				detail: p.serial,
+				href: resolve(`publications/${p.id}`),
 			})),
 	);
 

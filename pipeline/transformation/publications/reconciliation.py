@@ -8,7 +8,7 @@ Les enregistrements sources de la file `source_record_keys_queue` et leurs voisi
 
 Les publications qui gagnent ou perdent un enregistrement source sont marquées pour l'alignement de leurs auteurs (`author_grouping`), qui recompose leurs contributions.
 
-Le voisinage direct suffit : l'invariant du marquage garantit que toute arête ajoutée a une extrémité marquée. La passe commence par marquer les enregistrements sources rattachés à la même publication qu'un enregistrement source marqué. Le voisinage couvre ainsi les arêtes retirées comme les ajoutées.
+Le voisinage réunit les enregistrements sources marqués et leurs voisins directs. Le marquage garantit que toute arête ajoutée a une extrémité marquée. La passe commence par marquer les enregistrements sources rattachés à la même publication qu'un enregistrement source marqué. Le voisinage couvre ainsi les arêtes retirées comme les ajoutées. Il s'étend enfin de proche en proche par DOI (`fetch_reconciliation_universe`) : le plan voit tous les enregistrements sources des DOI qu'il attribue.
 
 `reconcile_source_records` applique la même passe à une liste d'enregistrements sources, hors de la file, après une fusion manuelle dans l'administration.
 """
@@ -102,7 +102,7 @@ _COLS = (
     "WHERE mm.source = {a}.source AND mm.source_id = {a}.source_id "
     "ORDER BY mm.manual_merge_id) AS manual_merge_ids"
 )
-"""Colonnes du voisinage direct : enregistrements sources relevés dans la file (orphelins compris) et enregistrements sources partageant une clé de confirmation avec eux. `publication_doi` sert au choix de la publication cible. `in_perimeter` conditionne la création d'une publication pour une partition d'orphelins."""
+"""Colonnes du voisinage : enregistrements sources relevés dans la file (orphelins compris) et enregistrements sources partageant une clé de confirmation avec eux. `publication_doi` sert au choix de la publication cible. `in_perimeter` conditionne la création d'une publication pour une partition d'orphelins."""
 
 _CONFIRMATION_KEY_SQL = (
     "{a}.id_type::text IN "
@@ -125,30 +125,18 @@ _DOI_KEY_SQL = (
 )
 """L'identifiant aliasé `{a}` de `source_record_identifiers` est une clé DOI de la réconciliation : un DOI de rôle autre que `related`, actif ou retiré par la réconciliation elle-même (`reconsidered`)."""
 
-_UNIVERSE_SQL = text(f"""
+_UNIVERSE = "reconcile_universe"
+"""Identifiants des enregistrements sources du voisinage, avec le tour de la fermeture par DOI qui les a ajoutés."""
+
+_NEIGHBOURS_SQL = text(f"""
+    CREATE TEMP TABLE {_UNIVERSE} AS
     WITH dirty AS (
         SELECT sr.id, sr.source, sr.source_id, sr.doc_type, sr.title_normalized, sr.publication_year
         FROM {_SNAPSHOT} m
         JOIN source_records sr ON sr.id = m.id
-    ), neighbours AS (
+    )
+    SELECT id, 0 AS round FROM (
         SELECT id FROM dirty
-        UNION
-        -- DOI : une clé DOI de l'autre enregistrement source égale à une clé DOI de `d`, cible
-        -- appliquée (`doi_targets`), par l'index `idx_source_record_identifiers_value`.
-        SELECT oi.source_record_id
-        FROM dirty d
-        JOIN source_record_identifiers di ON di.source_record_id = d.id AND {_DOI_KEY_SQL.format(a="di")}
-        JOIN source_record_identifiers oi
-          ON oi.id_type = di.id_type AND oi.id_value = {doi_or_target_sql("di.id_value")}
-             AND {_DOI_KEY_SQL.format(a="oi")}
-        UNION
-        -- DOI dont la cible est une clé DOI de `d`.
-        SELECT oi.source_record_id
-        FROM dirty d
-        JOIN source_record_identifiers di ON di.source_record_id = d.id AND {_DOI_KEY_SQL.format(a="di")}
-        JOIN doi_targets t ON t.target_doi = {doi_or_target_sql("di.id_value")}
-        JOIN source_record_identifiers oi
-          ON oi.id_type = di.id_type AND oi.id_value = t.doi AND {_DOI_KEY_SQL.format(a="oi")}
         UNION
         -- Identifiants : même type et même valeur, clé de confirmation de part et d'autre (index
         -- `idx_source_record_identifiers_value`).
@@ -186,13 +174,42 @@ _UNIVERSE_SQL = text(f"""
         JOIN manual_merge_source_records dm ON dm.source = d.source AND dm.source_id = d.source_id
         JOIN manual_merge_source_records m ON m.manual_merge_id = dm.manual_merge_id
         JOIN source_records o ON o.source = m.source AND o.source_id = m.source_id
-    )
+    ) neighbours
+""")
+"""Enregistrements sources relevés et leurs voisins par une clé de confirmation autre que le DOI, ou par une fusion manuelle. Le voisinage s'unit sur les seuls identifiants : une clé partagée par k enregistrements sources produit k² paires. Les colonnes se calculent ensuite une fois par enregistrement source (`_UNIVERSE_SQL`)."""
+
+_DOI_CLOSURE_SQL = text(f"""
+    INSERT INTO {_UNIVERSE} (id, round)
+    SELECT DISTINCT n.id, :round + 1 FROM (
+        -- Une clé DOI de l'autre enregistrement source égale à une clé DOI de `u`, cible appliquée
+        -- (`doi_targets`), par l'index `idx_source_record_identifiers_value`.
+        SELECT oi.source_record_id AS id
+        FROM {_UNIVERSE} u
+        JOIN source_record_identifiers di ON di.source_record_id = u.id AND {_DOI_KEY_SQL.format(a="di")}
+        JOIN source_record_identifiers oi
+          ON oi.id_type = di.id_type AND oi.id_value = {doi_or_target_sql("di.id_value")}
+             AND {_DOI_KEY_SQL.format(a="oi")}
+        WHERE u.round = :round
+        UNION ALL
+        -- DOI dont la cible est une clé DOI de `u`.
+        SELECT oi.source_record_id
+        FROM {_UNIVERSE} u
+        JOIN source_record_identifiers di ON di.source_record_id = u.id AND {_DOI_KEY_SQL.format(a="di")}
+        JOIN doi_targets t ON t.target_doi = {doi_or_target_sql("di.id_value")}
+        JOIN source_record_identifiers oi
+          ON oi.id_type = di.id_type AND oi.id_value = t.doi AND {_DOI_KEY_SQL.format(a="oi")}
+        WHERE u.round = :round
+    ) n
+    ON CONFLICT (id) DO NOTHING
+""")
+"""Ajoute au voisinage les enregistrements sources qui partagent une clé DOI avec un enregistrement source ajouté au tour `round`."""
+
+_UNIVERSE_SQL = text(f"""
     SELECT {_COLS.format(a="o")}
-    FROM neighbours n
-    JOIN source_records o ON o.id = n.id
+    FROM {_UNIVERSE} u
+    JOIN source_records o ON o.id = u.id
     LEFT JOIN publications p ON p.id = o.publication_id
 """)
-"""Le voisinage s'unit sur les seuls identifiants : une clé partagée par k enregistrements sources produit k² paires. Les colonnes se calculent ensuite une fois par enregistrement source."""
 
 
 _SIBLINGS_SQL = f"""
@@ -274,11 +291,20 @@ def delete_processed_marks(conn: Connection) -> None:
 
 
 def fetch_reconciliation_universe(conn: Connection) -> list[ReconcileRow]:
-    """Renvoie le voisinage direct, univers de `connected_components`.
+    """Renvoie le voisinage, univers de `connected_components`.
 
     Le voisinage réunit les enregistrements sources relevés dans la file (orphelins compris) et les enregistrements sources, rattachés ou orphelins, partageant avec eux une clé de confirmation ou une fusion manuelle. Les clés de confirmation sont le DOI, les identifiants de `CONFIRMATION_ID_TYPES` et de `MULTI_VALUED_CONFIRMATION_ID_TYPES`, et le token métadonnée (`doc_type`, `title_normalized`, `publication_year`).
+
+    Le voisinage est fermé par DOI : il contient tous les enregistrements sources de chaque clé DOI de ses membres, DOI retirés par la réconciliation compris. Le plan voit donc tous les enregistrements sources des DOI qu'il attribue, et deux publications ne reçoivent jamais le même DOI.
     """
+    conn.execute(text(f"DROP TABLE IF EXISTS pg_temp.{_UNIVERSE}"))
+    conn.execute(_NEIGHBOURS_SQL)
+    conn.execute(text(f"ALTER TABLE {_UNIVERSE} ADD PRIMARY KEY (id)"))
+    round_ = 0
+    while conn.execute(_DOI_CLOSURE_SQL, {"round": round_}).rowcount:
+        round_ += 1
     rows = conn.execute(_UNIVERSE_SQL).all()
+    conn.execute(text(f"DROP TABLE {_UNIVERSE}"))
     return [
         ReconcileRow(
             r.id,
@@ -503,7 +529,7 @@ def _plan(conn: Connection) -> _Planned:
 
 
 def _apply(conn: Connection, planned: _Planned) -> AppliedReconciliation:
-    """Applique le plan : retraits de DOI, rattachements, détachements, dissolutions, recalcul des publications qui perdent un enregistrement source sans être la cible d'un groupe. Les cibles restent à recalculer."""
+    """Applique le plan : retraits de DOI, rattachements, détachements, dissolutions. Les publications touchées restent à recalculer (`_publications_to_refresh`)."""
     plan, rows_by_source_record = planned.plan, planned.rows_by_source_record
     write_doi_removals(
         conn, list(rows_by_source_record.values()), planned.doi_targets, plan.doi_removals
@@ -544,13 +570,9 @@ def _apply(conn: Connection, planned: _Planned) -> AppliedReconciliation:
             if (p := rows_by_source_record[source_record].publication_id) is not None
         )
 
-    # Dissolutions, avant le recalcul des survivants : la suppression libère le DOI repris par un survivant, refusé sinon par la contrainte unique.
     dissolved_ids = {dissolved.publication_id for dissolved in plan.dissolved}
     for dissolved in plan.dissolved:
         lifecycle.dissolve(conn, dissolved.publication_id, dissolved.successor_publication_id)
-
-    # Publications qui perdent un enregistrement source sans être la cible d'un groupe : recalculées avant les survivants, pour libérer leur DOI, et supprimées si elles restent sans enregistrement source.
-    lifecycle.refresh(conn, sorted(membership_changed - survivors - dissolved_ids))
 
     return AppliedReconciliation(
         survivors=frozenset(survivors),
@@ -575,9 +597,11 @@ def _snapshot_publications(conn: Connection) -> set[int]:
 def _publications_to_refresh(
     conn: Connection, plan: ReconcilePlan, applied: AppliedReconciliation, before: set[int]
 ) -> list[int]:
-    """Renvoie les publications à recalculer : celles des enregistrements sources relevés, avant (`before`) comme après la réconciliation, et les cibles des groupes. Les publications dissoutes sont exclues."""
+    """Renvoie les publications à recalculer : celles des enregistrements sources relevés, avant (`before`) comme après la réconciliation, les cibles des groupes, et les publications qui gagnent ou perdent un enregistrement source. Une publication restée sans enregistrement source est supprimée par le recalcul. Les publications dissoutes sont exclues."""
     dissolved = {d.publication_id for d in plan.dissolved}
-    return sorted((before | _snapshot_publications(conn) | applied.survivors) - dissolved)
+    return sorted(
+        (before | _snapshot_publications(conn) | applied.survivors | applied.changed) - dissolved
+    )
 
 
 def reconcile(conn: Connection, logger: logging.Logger, *, rebuild: bool = False) -> ReconcileStats:

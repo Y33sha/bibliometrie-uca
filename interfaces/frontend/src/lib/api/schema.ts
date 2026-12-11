@@ -539,7 +539,7 @@ export interface paths {
         };
         /**
          * Get Address Publications
-         * @description Renvoie un échantillon de publications liées à une adresse. `person_id` restreint aux publications de la personne, `lab_id` à celles des membres du laboratoire parues pendant leur présence ; les deux lisent les sources des classements, sur la famille « publications ».
+         * @description Renvoie un échantillon de publications liées à une adresse. `person_id` restreint aux publications de la personne, `lab_id` à celles des membres du laboratoire, parues pendant leur présence ou signées avec le laboratoire ; les deux lisent les sources des classements, sur la famille « publications ».
          */
         get: operations["get_address_publications_api_addresses__addr_id__publications_get"];
         put?: never;
@@ -979,7 +979,7 @@ export interface paths {
         };
         /**
          * Get Structure Addresses
-         * @description Liste les adresses brutes des publications des membres de la structure parues pendant leur présence, issues des sources lues par les classements, sur la famille « publications », les plus fréquentes d'abord.
+         * @description Liste les adresses brutes des contributions des membres de la structure, issues des sources lues par les classements, sur la famille « publications », les plus fréquentes d'abord. Une contribution compte quand elle paraît pendant la présence du membre, ou quand une de ses adresses est rattachée à la structure.
          */
         get: operations["get_structure_addresses_api_structures__structure_id__addresses_get"];
         put?: never;
@@ -999,7 +999,7 @@ export interface paths {
         };
         /**
          * Get Structure Address Summary
-         * @description Compte, par année, les publications des membres de la structure parues pendant leur présence avec une adresse brute dans une source lue par les classements, sur la famille « publications », puis, par structure, celles dont une adresse brute est rattachée à la structure.
+         * @description Compte, par année, les publications des membres de la structure avec une adresse brute dans une source lue par les classements, sur la famille « publications », puis, par structure, celles dont une adresse brute est rattachée à la structure. Une contribution compte quand elle paraît pendant la présence du membre, ou quand une de ses adresses est rattachée à la structure.
          */
         get: operations["get_structure_address_summary_api_structures__structure_id__address_summary_get"];
         put?: never;
@@ -6473,7 +6473,7 @@ export interface components {
             has_partners: boolean;
             /**
              * Has Addresses
-             * @description Les publications des membres pendant leur présence ont au moins une adresse brute (`get_structure_addresses`).
+             * @description Les contributions des membres (`lab_members_scope`) ont au moins une adresse brute (`get_structure_addresses`).
              */
             has_addresses: boolean;
         };

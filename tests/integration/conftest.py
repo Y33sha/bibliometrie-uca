@@ -1,16 +1,19 @@
 """Configuration pytest des tests d'intégration.
 
-Avant la session, recrée la base `bibliometrie_test` par `alembic upgrade head` et y crée les rôles de connexion. Les fixtures fournissent des connexions dont la transaction est annulée à la fin de chaque test.
+Avant la session, recrée la base `bibliometrie_test` par `alembic upgrade head` et y crée les rôles de connexion. Les fixtures fournissent des connexions dont la transaction est annulée à la fin de chaque test, après la vérification des contraintes différées.
 
 Tout passe par psycopg, sans commande shell (dropdb, createdb, psql) : la configuration fonctionne en local comme dans Docker.
 """
 
 import pathlib
+from collections.abc import Generator
+from contextlib import contextmanager
 
 import psycopg
 import pytest
 from alembic.config import Config
 from psycopg.rows import dict_row
+from sqlalchemy import Connection, create_engine
 
 from alembic import command
 from tests.integration.helpers.db import (
@@ -136,15 +139,38 @@ def pytest_configure(config):
     _create_test_db()
 
 
+def _check_deferred_constraints(conn: psycopg.Connection) -> None:
+    """Vérifie les contraintes différées, comme le ferait un commit. Une transaction en erreur est laissée telle quelle : le test a déjà échoué."""
+    if conn.info.transaction_status is psycopg.pq.TransactionStatus.INTRANS:
+        conn.execute("SET CONSTRAINTS ALL IMMEDIATE")
+
+
+@contextmanager
+def _rolled_back_connection(identity: str) -> Generator[Connection]:
+    """Ouvre une connexion SQLAlchemy sous le rôle `identity`, dans une transaction. À la sortie, vérifie les contraintes différées, puis annule la transaction."""
+    engine = create_engine(database_url(identity=identity))
+    with engine.connect() as conn:
+        trans = conn.begin()
+        try:
+            yield conn
+            _check_deferred_constraints(conn.connection.dbapi_connection)
+        finally:
+            trans.rollback()
+    engine.dispose()
+
+
 @pytest.fixture
 def db():
-    """Fournit un curseur psycopg sur la base de test, sous le rôle du pipeline ; la transaction est annulée à la fin du test."""
+    """Fournit un curseur psycopg sur la base de test, sous le rôle du pipeline ; la transaction est annulée à la fin du test, après la vérification des contraintes différées."""
     conn = psycopg.connect(**_db_connect_args(), row_factory=dict_row)
     conn.autocommit = False
     cur = conn.cursor()
-    yield cur
-    conn.rollback()
-    conn.close()
+    try:
+        yield cur
+        _check_deferred_constraints(conn)
+    finally:
+        conn.rollback()
+        conn.close()
 
 
 @pytest.fixture(scope="session")
@@ -159,16 +185,8 @@ def sa_sync_conn_owner():
 
     Sert aux rares tests qui, dans une même transaction, posent des données créées par un processus et exercent une opération conduite par un autre. Les droits se vérifient dans les tests connectés sous le rôle de l'opération.
     """
-    from sqlalchemy import create_engine
-
-    engine = create_engine(database_url(identity="owner"))
-    with engine.connect() as conn:
-        trans = conn.begin()
-        try:
-            yield conn
-        finally:
-            trans.rollback()
-    engine.dispose()
+    with _rolled_back_connection("owner") as conn:
+        yield conn
 
 
 @pytest.fixture
@@ -177,16 +195,8 @@ def sa_sync_conn_app():
 
     Sert aux tests d'une opération réservée à l'API, comme l'écriture de la trace d'audit.
     """
-    from sqlalchemy import create_engine
-
-    engine = create_engine(database_url(identity="app"))
-    with engine.connect() as conn:
-        trans = conn.begin()
-        try:
-            yield conn
-        finally:
-            trans.rollback()
-    engine.dispose()
+    with _rolled_back_connection("app") as conn:
+        yield conn
 
 
 @pytest.fixture
@@ -195,8 +205,6 @@ def sa_engine_app():
 
     Sert aux tests d'une dépendance qui ouvre elle-même sa connexion, comme `db_conn`.
     """
-    from sqlalchemy import create_engine
-
     from infrastructure.db.engine import install_engine_guards
 
     engine = create_engine(database_url(identity="app"))
@@ -211,8 +219,6 @@ def sa_engine_pipeline():
 
     Sert aux tests qui exercent un composant ouvrant lui-même sa connexion par `get_sync_engine`.
     """
-    from sqlalchemy import create_engine
-
     from infrastructure.db.engine import set_sync_engine
 
     engine = create_engine(database_url())
@@ -225,13 +231,5 @@ def sa_engine_pipeline():
 @pytest.fixture
 def sa_sync_conn():
     """Fournit une connexion SQLAlchemy sous le rôle du pipeline ; la transaction est annulée à la fin du test."""
-    from sqlalchemy import create_engine
-
-    engine = create_engine(database_url())
-    with engine.connect() as conn:
-        trans = conn.begin()
-        try:
-            yield conn
-        finally:
-            trans.rollback()
-    engine.dispose()
+    with _rolled_back_connection("pipeline") as conn:
+        yield conn

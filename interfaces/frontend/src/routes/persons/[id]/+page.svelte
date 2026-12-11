@@ -166,6 +166,7 @@
 					apiKey={`person-detail-dashboard-${publicationsVersion}`}
 					thesesFigure={false}
 					citationFigure={false}
+					citationScatter
 					figures={thesesCount > 0
 						? [
 								{

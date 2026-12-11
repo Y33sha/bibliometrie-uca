@@ -1,4 +1,4 @@
-"""Scénarios d'intégration : casse des identifiants, consolidation d'une publication, types énumérés PostgreSQL, fusion de personnes."""
+"""Scénarios d'intégration : casse des identifiants, consolidation d'une publication, unicité du DOI des publications, types énumérés PostgreSQL, fusion de personnes."""
 
 from functools import partial
 
@@ -188,6 +188,40 @@ class TestRefreshFromSources:
         ).one()
         assert row.serial_id == serial_id
         assert row.oa_status == "gold"
+
+
+class TestUniqueDoi:
+    """L'unicité du DOI des publications est vérifiée au commit."""
+
+    def test_un_doi_passe_a_une_autre_publication_avant_de_quitter_la_premiere(
+        self, sa_sync_conn, publication_repo
+    ):
+        conn = sa_sync_conn
+        gaining = _seed_publication(publication_repo, "Pub")
+        losing = _seed_publication(publication_repo, "Pub", doi="10.5555/moved")
+        record = insert_source_record(
+            conn, losing, source_id="r", title="Pub", publication_year=2024, doi="10.5555/moved"
+        )
+        insert_source_record(conn, losing, source_id="s", title="Pub", publication_year=2024)
+        conn.execute(
+            text("UPDATE source_records SET publication_id = :p WHERE id = :id"),
+            {"p": gaining, "id": record},
+        )
+
+        refresh(conn, [gaining])
+        refresh(conn, [losing])
+        conn.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
+
+        dois = dict(conn.execute(text("SELECT id, doi FROM publications")).all())
+        assert dois[gaining] == "10.5555/moved"
+        assert dois[losing] is None
+
+    def test_deux_publications_au_meme_doi_sont_refusees(self, sa_sync_conn, publication_repo):
+        _seed_publication(publication_repo, "A", doi="10.5555/twice")
+        _seed_publication(publication_repo, "B", doi="10.5555/twice")
+
+        with pytest.raises(IntegrityError, match="publications_doi_key"):
+            sa_sync_conn.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
 
 
 # ── Types énumérés PostgreSQL ──
