@@ -16,8 +16,8 @@
     "types:gen": "cd ../.. && uv run python -m interfaces.cli.dev.dump_openapi && cd interfaces/frontend && openapi-typescript openapi.json -o src/lib/api/schema.ts && rm openapi.json"
   },
   "devDependencies": {
-    "@sveltejs/adapter-static": "^4.0.1",
-    "@sveltejs/kit": "^3.5.3",
+    "@sveltejs/adapter-static": "^4.0.2",
+    "@sveltejs/kit": "^3.6.0",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@types/katex": "^0.16.8",
     "@types/node": "^26.6.12",
